@@ -1,9 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// An iPhone on a Mac's cable seen from another computer (shared/ios-relay.js). The Mac's side: a
-// viewer's ios.screen.want, its GET (the viewer is the guest), the picture in scrcpy's packets (size,
-// parameter sets, then frames from a keyframe on), its ios.input on the device's session, only from
-// that viewer; ended with its session. The viewer's side: the window's input as ios.input.
-// Run with: node --test shared/test/ios-relay.test.js
+// A phone's screen seen from another computer (shared/phone-relay.js), an iPhone on a Mac's cable here.
+// The host's side: a viewer's ios.screen.want, its GET (the viewer is the guest), the picture in scrcpy's
+// packets (size, parameter sets, then frames from a keyframe on), its ios.input on the device's session,
+// only from that viewer; ended with its session. The viewer's side: the window's input as ios.input.
+// Run with: node --test shared/test/phone-relay.test.js
 'use strict';
 
 const assert = require('assert');
@@ -11,7 +11,7 @@ const { EventEmitter } = require('events');
 const { test } = require('node:test');
 
 const P = require('../protocol.js');
-const { IosRelayScreen, IosScreenHost, PULL } = require('../ios-relay.js');
+const { RelayScreen, ScreenHost, PULL } = require('../phone-relay.js');
 const { HEADER } = require('../nativescreen.js');
 
 const T = P.T;
@@ -25,6 +25,8 @@ function bus() {
     on: (t, fn) => handlers.set(t, fn),
     send: (to, m) => { sent.push([to, m]); return true; },
     fire: (t, m, from) => handlers.get(t)(m, from),
+    onPeer: () => {},
+    connectedIds: () => [],
   };
 }
 
@@ -69,11 +71,11 @@ function host() {
   const b = bus();
   const s = iosSession();
   const used = [];
-  const h = new IosScreenHost({
-    hub: { bus: b, sessions: new Map() },
-    session: (u) => { used.push(['use', u]); return s; },
+  const h = new ScreenHost({ hub: { bus: b, sessions: new Map() } }).add({
+    find: (id) => (id === 'ios-usb-1' ? 'UDID1' : ''),
+    use: (u) => { used.push(['use', u]); return s; },
+    current: () => s,
     done: (u) => used.push(['done', u]),
-    udidOf: (id) => (id === 'ios-usb-1' ? 'UDID1' : ''),
   });
   return { h, b, s, used };
 }
@@ -141,7 +143,7 @@ test('an iPhone not on the cable, or a GET nobody asked for, is refused', () => 
 
 test('the viewer sends its window\'s input as ios.input, across the picture', () => {
   const b = bus();
-  const r = new IosRelayScreen({ hub: { bus: b, sessions: new Map() }, host: 'mac', id: 'ios-usb-1' });
+  const r = new RelayScreen({ hub: { bus: b, sessions: new Map() }, host: 'mac', id: 'ios-usb-1' });
   r.touch(7, -1, 10, 10, 750, 1334); // hover: nothing
   r.touch(0, -2, 375, 667, 750, 1334);
   r.touch(1, -2, 375, 667, 750, 1334);
@@ -151,4 +153,18 @@ test('the viewer sends its window\'s input as ios.input, across the picture', ()
     ['mac', 'touch', 0, 0.5, 0.5], ['mac', 'touch', 1, 0.5, 0.5], ['mac', 'key', 'KeyB', undefined, undefined], ['mac', 'button', 3, undefined, undefined],
   ]);
   assert.ok(b.sent.every(([, m]) => m.t === T.IOS_INPUT && m.id === 'ios-usb-1' && m.key === r.secret));
+});
+
+test('a source that throws ends that viewer with why, and nothing else', () => {
+  const b = bus();
+  const done = [];
+  new ScreenHost({ hub: { bus: b, sessions: new Map() } }).add({
+    find: () => 'DEV',
+    use: () => { throw new TypeError('broken'); },
+    current: () => null,
+    done: (d) => done.push(d),
+  });
+  assert.doesNotThrow(() => b.fire(T.IOS_SCREEN_WANT, { on: true, id: 'android-1', key: KEY, pull: true }, 'ryzen'));
+  assert.deepStrictEqual(b.sent.at(-1), ['ryzen', { t: T.IOS_SCREEN_STATE, key: KEY, on: false, error: 'The phone’s screen couldn’t start here' }]);
+  assert.deepStrictEqual(done, ['DEV']);
 });
