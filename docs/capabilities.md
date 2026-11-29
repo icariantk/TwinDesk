@@ -84,6 +84,8 @@ and start only when the other side answers.
 | `mesh.ask` (phone to computer) | Manage the mesh from the phone (`shared/mesh-manage.js`, `MeshMgr.kt`) | an older computer ignores it, so the phone shows no Multi-device card; a computer with it off refuses each action (`mesh.done {why: off}`) |
 | `tether.state {can: true}` (phone to computer, as its session starts) | Internet over USB (`shared/tether.js`, `Tether.kt`) | an older phone never sends it, so the computer shows no Internet over USB card and never sends `tether`; an older computer ignores it |
 | `drop.hi {ids, gone, since?}` (either way, as a link comes up) | Drop (`shared/drop.js`, `Drop.kt`, `Drop.swift`): each side lists the messages it has; the other sends what's missing (`drop.msgs`), then new ones as `drop.msg` and deletions as `drop.del` | an older app ignores it, so no Drop messages go to or come from it |
+| `ios.links {links}`, `ios.cable {phones}` (computer to computer, as a link comes up and on each change) | iPhone over USB (`shared/ios-links.js`): which iPhone on a USB cable is which app, and the linked ones on the sender's cable now | an older computer ignores them, so it never shows an iPhone's screen through another computer's cable |
+| `phone.screens {phones}` (computer to computer, as a link comes up and on each change) | An Android phone's screen from any computer (`shared/android-relay.js`): the phones the sender serves. A viewer then asks with `ios.screen.want` (`shared/phone-relay.js`; named from when only an iPhone came this way) | an older computer ignores it, so its phones' screens open only where they're connected |
 | `drop.who` (phone to computer; the computer answers `{members}`) | Drop's To picker on a phone: the devices in the conversation, the computer first | an older computer never answers: the phone offers Everyone only |
 | `kvm.take {portal: {target, offset}}` (with `side` and `offset` too) | Cursor portals (`shared/cursor-portals.js`): the Mac places the pointer on the portal's range and arms the way back there (`portalCapabilities` 3 in its helper) | an app without portals places the pointer by `side` and `offset`, as an ordinary crossing |
 
@@ -104,6 +106,7 @@ Each is switched on by a field the computer sends; the messages themselves are d
 | Message | Field | Values | Used for |
 |---|---|---|---|
 | `phone.info` (phone to computer) | `caps` | `mirror.native`: the phone can share its own screen without wireless debugging | the Screen page offers mirroring in Limited mode |
+| `phone.info` (phone to computer) | `caps` | `debug.log`: the app keeps its own log and answers `phone.dbg` ([debug.md](debug.md#phones)) | Debug says the phone keeps no log, without asking it |
 | `peer.info` (phone to phone) | `caps` | `clip`, `notifs`, `files`, `screen`, `photos`, `sound`, and `messages` and `fs` only while that permission is granted | the pages a phone shows for the other phone |
 
 Richer notifications and messages (3.2.1). Each is a field an older app ignores:
