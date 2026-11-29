@@ -218,6 +218,21 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   lists each network, and a paired computer has a Network menu: Automatic or one of them (#236 by MOVE).
 - **Mac with no display** (lid closed, monitor unplugged): screen sharing goes on through a TwinDesk
   virtual display until a real one is back (#219 by [@alexfoxtm](https://github.com/alexfoxtm), #184).
+- **iPhone over USB** (Multi-device, Mac, Windows and Linux): an iPhone or iPad with TwinDesk on a
+  computer's USB cable is linked to its app once (a question on the device) and known to the whole
+  mesh. Show Phone Screen opens its screen through that cable on any computer of the mesh, and with
+  iOS 27 a click is a touch there, with the wheel, keys and buttons too. Windows needs Apple Devices,
+  Linux usbmuxd; Apple's developer disk image comes from Xcode, a Mac of the mesh or a download. A
+  Linux computer that can't decode HEVC shows it as H.264 through ffmpeg. Its other features stay on
+  the computer its app is connected to.
+- **An Android phone's screen from any computer** (Multi-device, Mac, Windows and Linux): the
+  computer a phone is connected to serves its screen to the others, with wireless debugging (or the
+  cable) up while it's watched, whatever the modes there. Its tile on another computer opens it, and
+  touches, wheel, keys, Back and the panels work. Like the iPhone, only the screen comes this way.
+- **A phone's log in Debug** (Multi-device): the Android app keeps its own log (2 MB, rotated), and
+  the computer it's connected to answers Debug for it: its status, its log and, while wireless
+  debugging is up, a screenshot. A code agent reads it too (`device_log`), wherever the phone is
+  connected.
 
 ### Fixes
 
@@ -300,6 +315,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   other computer shows them; and no `adb` process every 2 seconds while a phone is linked.
 - A phone on wireless debugging found by name (`adb-…(2)._adb-tls-connect`) kept its state, and
   Mount no longer took it for a phone on the USB cable.
+- **Multi-device:** a feature's error on a message no longer takes the whole link with it. One such
+  error left a computer's mouse and keyboard unable to reach another until TwinDesk restarted.
 
 ### Fixed
 - Sound sent both ways no longer loops. Windows and Linux captured
