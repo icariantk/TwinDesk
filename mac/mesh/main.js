@@ -222,6 +222,7 @@ function publishState() {
     }
     if (links) state.guest = links.view();
     state.peers = hub ? hub.peers() : [];
+    state.iosScreens = svc && svc.ios ? svc.ios.screens().map((pid) => ({ id: pid, name: (mesh.known().find((x) => x.id === pid) || {}).name || 'iPhone' })) : []; // iPhones whose screen comes through a USB cable of the mesh (the sidebar opens it)
     state.layout = layoutSync ? layoutSync.state() : null; // the shared layout: { rev, by, cells (this Mac's view), grid, targets }
     const c = peer && peer.current;
     state.client = c ? { id: c.deviceId, name: c.name, os: c.os, role: c.role, address: c.address, rttMs: c.rttMs } : null;
@@ -1050,6 +1051,17 @@ app.whenReady().then(() => {
   });
   svc.phone.on('change', pushState);
   svc.phoneViews = svc.phone.viewsProxy; // the windows of the active phone
+  // An iPhone with the app on a USB cable (shared/ios-mesh.js): linked to its app once, known to the
+  // whole mesh, its screen through the cable on any computer (ours, or another's through it).
+  svc.ios = require('../../shared/ios-mesh.js').iosMesh({
+    hub, iosNet: svc.iosNet,
+    store: { get: () => settings.iosLinks || {}, set: (l) => { settings.iosLinks = l; store.saveSettings(settings); } },
+    dir: require('path').join(app.getPath('userData'), 'ios-ddi'),
+    borrow: (udid) => svc.phoneViews.usbSession(udid), onChange: pushState,
+  });
+  svc.phoneViews.cableFor = (phone) => svc.ios.cableFor(phone);
+  svc.phoneViews.makeRelay = svc.ios.makeRelay;
+  svc.phoneViews.onUsbScreen = svc.ios.onUsbScreen;
   // ReZume (shared/rezume.js) with one device of the mesh, picked on the ReZume page and the same on
   // both (shared/rezume-solo.js, settings.rezume.with); a phone alone without a pick. Loaded the
   // first time it's turned on; its offers in the Dock (dockstub.js), the menu bar and a notification.
@@ -1194,7 +1206,7 @@ app.whenReady().then(() => {
   setupNet();
   setupHub();
   const blockEdge = svc.kvm.blockEdge;
-  svc.kvm.blockEdge = () => blockEdge() || svc.phone.focused; // moving inside the phone window never crosses
+  svc.kvm.blockEdge = (side) => blockEdge(side) || svc.phone.blocksEdge(side); // moving inside the phone window never crosses
   svc.apps.setSharing = (on, by) => actions.setSharing(on, by);
   hub.bus.on(P.T.SCREEN_CTL, (m, from) => onScreenCtl(m, from)); // from any device watching this Mac's screen
   hub.bus.on(P.T.SCREEN_PREVIEW_WANT, (m, from, ws) => onPreviewWant(m, from, ws)); // Displays & desktops stills, per device
@@ -1259,7 +1271,7 @@ app.whenReady().then(() => {
   Look.applyTheme(nativeTheme, settings.ui.theme);
   nativeTheme.on('updated', () => pushState());
   setupWeb();
-  actions = setupIpc({ dbg: () => dbg, applyLocalApi, devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, manage: () => manage,
+  actions = setupIpc({ iosScreen: (pid) => { const k = mesh.known().find((x) => x.id === pid); svc.phoneViews.openCable(pid, (k && k.name) || 'iPhone'); }, dbg: () => dbg, applyLocalApi, devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, manage: () => manage,
     syncAction: (f, dir, on) => SYNC_ACTIONS[f] && SYNC_ACTIONS[f](dir, on), // the matrix: the selected device's cell is the settings
     state, settings, pushState, onLanguage: changeLanguage, onLook: applyLook, t, server: peer, pairing, discovery, link: links, ...svc, hub, layoutSync, autoJoin, phoneHub: loadHub, login, refreshPermissions, updates });
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'trayTemplate.png'))); // "Template": macOS tints it

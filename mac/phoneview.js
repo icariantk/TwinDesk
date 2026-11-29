@@ -156,11 +156,36 @@ class PhoneViews extends EventEmitter {
   }
 
   list() {
-    return [...this.views.values()].filter((v) => v.kind !== 'sound' && v.kind !== 'netsound' && v.kind !== 'mic').map((v) => ({ id: v.id, kind: v.kind, app: v.app || null, title: v.title, facing: v.facing || null, torch: !!v.torch, quality: v.kind === 'camera' ? this.camMax || 1920 : undefined, screenOff: !!v.screenOff, native: !!v.native, shown: !!(v.win && !v.win.isDestroyed() && v.win.isVisible()), error: v.error || '' }));
+    return [...this.views.values()].filter((v) => v.kind !== 'sound' && v.kind !== 'netsound' && v.kind !== 'mic').map((v) => ({ id: v.id, kind: v.kind, app: v.app || null, title: v.title, facing: v.facing || null, torch: !!v.torch, quality: v.kind === 'camera' ? this.camMax || 1920 : undefined, screenOff: !!v.screenOff, native: !!v.native, usb: !!v.usb, shown: !!(v.win && !v.win.isDestroyed() && v.win.isVisible()), error: v.error || '' }));
   }
 
   get focused() {
-    return [...this.views.values()].some((v) => v.win && !v.win.isDestroyed() && v.win.isFocused());
+    // Only a window that shows the phone (its picture came, its session runs): one that waits or
+    // says why it closed has nothing to move in.
+    return [...this.views.values()].some((v) => this._live(v) && v.win.isFocused());
+  }
+
+  _live(v) {
+    return !!(v.win && !v.win.isDestroyed() && v.size && v.session && !v.session.closed);
+  }
+
+  // Multi-device: the pointer reached `side` of its screen; moving in a focused phone window never
+  // crosses, so that side is held only when such a window reaches it (the pointer can be in the
+  // window there). Anywhere else it crosses as always. Read from the windows, not the pointer: the
+  // helper has the pointer by then. No side: any focused one.
+  blocksEdge(side) {
+    if (!side) return this.focused;
+    return [...this.views.values()].some((v) => {
+      if (!this._live(v) || !v.win.isFocused()) return false;
+      const b = v.win.getBounds();
+      const d = screen.getDisplayMatching(b).bounds;
+      const near = 3;
+      if (side === 'left') return b.x <= d.x + near;
+      if (side === 'right') return b.x + b.width >= d.x + d.width - near;
+      if (side === 'top') return b.y <= d.y + near;
+      if (side === 'bottom') return b.y + b.height >= d.y + d.height - near;
+      return false;
+    });
   }
 
   openScreen() {
@@ -173,24 +198,61 @@ class PhoneViews extends EventEmitter {
     const w = Math.round(h * Math.min(d.w, d.h) / Math.max(d.w, d.h));
     const name = (this.server.current && this.server.current.name) || this._i18n().t('Phone');
     const titleKey = (this.server.current && this.server.current.name) ? '' : 'Phone';
-    // An iPhone: its cable when it's on one (macOS's own capture, nothing to tap), else its Share Screen.
+    // An iPhone: its cable when it's on one (iosusb.js: the picture, and input with iOS 27), else its Share Screen.
     if (this.server.current && this.server.current.os === 'ios') return void this.openIosScreen({ title: name, titleKey, width: w, height: h });
     // Mirroring › Native (or Automatic without wireless debugging): the phone shares it itself.
     const native = this.bridge.mirrorVia === 'native';
     this._open({ kind: 'screen', native, title: name, titleKey, width: w, height: h, opts: this.bridge.sessionOpts('screen') });
   }
 
+  // An iPhone whose USB cable is on a computer of the mesh (shared/ios-mesh.js cableFor), whichever
+  // computer its app is connected to: its screen through that cable. False: none.
+  openCable(phone, name) {
+    const c = this.cableFor ? this.cableFor(phone) : null;
+    if (!c) return false;
+    const open = [...this.views.values()].find((v) => (c.relay ? v.relay && v.relay.id === phone : v.usb === c.udid));
+    if (open) { open.win.show(); open.win.focus(); return true; }
+    const h = Math.min(860, screen.getPrimaryDisplay().workAreaSize.height - 80);
+    const w = Math.round(h * 9 / 19.5);
+    if (c.relay) return void this._open({ kind: 'screen', relay: { ...c.relay, name }, title: name || 'iPhone', titleKey: '', width: w, height: h, opts: {} }) || true;
+    if (this.onUsbScreen) this.onUsbScreen(c.udid);
+    this._open({ kind: 'screen', usb: c.udid, title: name || 'iPhone', titleKey: '', width: w, height: h, opts: { maxSize: 0, videoBitRate: 12000000, control: c.control } });
+    return true;
+  }
+
+  // The session of the open window of the iPhone on the cable `udid` (mesh/ios-attached.js drives
+  // through it rather than opening a second stream), or null.
+  usbSession(udid) {
+    const v = [...this.views.values()].find((x) => x.usb === udid && x.session && !x.session.closed);
+    return v ? v.session : null;
+  }
+
   // An iPhone's or iPad's screen: over USB when one is on the cable (any, paired or not: it needs no
   // app), else asked of the connected iPhone (its Share Screen, Meet-style).
+  // Multi-device (mesh/main.js cableFor): the app's iPhone through the USB cable it's linked to
+  // (shared/ios-links.js), this Mac's ({udid, control}) or another Mac's ({relay: {host, id}}), else
+  // its Share Screen; any other iPhone on our cable isn't shown.
   async openIosScreen(o = {}) {
-    if ([...this.views.values()].some((v) => v.kind === 'screen')) return this.openScreen();
+    const cur = this.server.current;
+    const ios = cur && cur.os === 'ios';
+    const open = [...this.views.values()].find((v) => v.kind === 'screen' && (v.usb || v.relay || ios)); // not an Android phone's
+    if (open) return open.win.show(), open.win.focus();
+    if (this.cableFor) {
+      const c = ios ? this.cableFor(cur.deviceId) : null;
+      if (c && c.relay) return void this._open({ kind: 'screen', relay: { ...c.relay, name: cur.name }, title: o.title || cur.name, titleKey: o.titleKey || '', width: o.width || 397, height: o.height || 860, opts: {} });
+      if (!c && ios) return void this._open({ kind: 'screen', native: true, title: o.title || cur.name, titleKey: o.titleKey || '', width: o.width || 397, height: o.height || 860, opts: this.bridge.sessionOpts('screen') });
+      if (!c) return;
+      if (this.onUsbScreen) this.onUsbScreen(c.udid);
+      return void this._open({ kind: 'screen', usb: c.udid, title: o.title || (cur && cur.name) || 'iPhone', titleKey: '', width: o.width || 397, height: o.height || 860, opts: { maxSize: 0, videoBitRate: 12000000, control: c.control } });
+    }
     const usb = await iosusb.list();
     const work = screen.getPrimaryDisplay().workAreaSize;
     const h = o.height || Math.min(860, work.height - 80);
     const pad = ((this.phone && this.phone.info) || {}).platform === 'ipados'; // an iPad: 3:4 until its picture says (the window takes its shape)
     const w = o.width || Math.round(h * (pad ? 3 / 4 : 9 / 19.5));
     const opts = { maxSize: 0, videoBitRate: 12000000 };
-    if (usb.length) return void this._open({ kind: 'screen', usb: usb[0].id, title: o.title || usb[0].name, titleKey: '', width: w, height: h, opts });
+    if (usb.length && this.onUsbScreen) this.onUsbScreen(usb[0].id); // the background input session gives way (one stream per device)
+    if (usb.length) return void this._open({ kind: 'screen', usb: usb[0].id, title: o.title || usb[0].name, titleKey: '', width: w, height: h, opts: { ...opts, control: usb[0].control } });
     if (this.server.current && this.server.current.os === 'ios') this._open({ kind: 'screen', native: true, title: o.title || this.server.current.name, titleKey: o.titleKey || '', width: w, height: h, opts: this.bridge.sessionOpts('screen') });
   }
 
@@ -383,8 +445,8 @@ class PhoneViews extends EventEmitter {
     return I18n.create(I18n.resolveLanguage(settings.ui && settings.ui.language, app.getLocale()));
   }
 
-  _open({ kind, app, title, titleKey = '', titleName = '', width, height, opts, hidden = false, sink = '', native = false, net = false, usb = '' }) {
-    if (!this.bridge.serial && kind !== 'netsound' && !net && !native && !usb) {
+  _open({ kind, app, title, titleKey = '', titleName = '', width, height, opts, hidden = false, sink = '', native = false, net = false, usb = '', relay = null }) {
+    if (!this.bridge.serial && kind !== 'netsound' && !net && !native && !usb && !relay) {
       // Through Bluetooth: the phone's hotspot first (main.js), then this window.
       if (kind !== 'mic' && this.onNoAdb && this.onNoAdb({ kind, app, title, titleKey, titleName, width, height, opts, hidden })) return;
       return this.bridge.emit('popup', 'home', 'Set up wireless debugging on the Phone page first');
@@ -395,7 +457,7 @@ class PhoneViews extends EventEmitter {
       titleBarStyle: 'hiddenInset', backgroundColor: '#000000',
       webPreferences: { preload: path.join(__dirname, 'preload-phoneview.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
     });
-    const v = { id, kind, app, title, win, sink, native, net, usb, session: null, keys: new KeyState(), size: null, ready: false, queue: [], screenOff: false, eaten: new Set() };
+    const v = { id, kind, app, title, win, sink, native, net, usb, relay, session: null, keys: new KeyState(), size: null, ready: false, queue: [], screenOff: false, eaten: new Set() };
     this._send(v, 'phoneview:opts', this._opts(v));
     this.views.set(id, v);
     if (kind === 'app') setImmediate(() => this._stubs());
@@ -455,11 +517,11 @@ class PhoneViews extends EventEmitter {
     const dark = v.kind === 'app' && !v.native && this.getSettings().phone?.keepPanelOff === true;
     const appOwner = v.app && !v.native && !dark ? this.appPanel.capture() : null;
     v.keepPanelOff = dark;
-    const s = v.usb ? new iosusb.IosUsbScreen({ ...opts, id: v.usb }) : v.native ? new NativeScreen(this.server, opts)
+    const s = v.relay ? this.makeRelay(v.relay) : v.usb ? new iosusb.IosUsbScreen({ ...opts, id: v.usb }) : v.native ? new NativeScreen(this.server, opts)
       : new Session(adb, serial, dark ? { ...opts, powerOn: false, keepActive: true } : opts);
     const current = () => this.views.get(v.id) === v && v.session === s && !v.ending && !s.closed
       && this.bridge.serial === serial && !v.win.isDestroyed();
-    const via = v.native || v.usb ? null : this.bridge.via;
+    const via = v.native || v.usb || v.relay ? null : this.bridge.via;
     if (v.native && !v.usb) setImmediate(() => this.bridge._sound()); // its sound, when it plays it
     if (v.native) s.on('waiting', () => this._send(v, 'phoneview:status', { error: 'Tap Start on the phone to share its screen', errorKey: 'Tap Start on the phone to share its screen' }));
     v.session = s;
@@ -647,6 +709,7 @@ class PhoneViews extends EventEmitter {
         break;
       case 'key': {
         if (typeof m.code !== 'string') return;
+        if (typeof s.keyCode === 'function') { s.keyCode(m.code, !!m.down); break; } // an iPhone on the cable: a HID keyboard, its own layout (iosusb.js)
         const swap = P.keySwapNeeded(P.OS.MAC, P.OS.ANDROID) && this.getSettings().keys?.swapCtrlCmd !== false;
         let code = swap ? P.mapKeyFromOtherPlatform(m.code) : m.code;
         if (this._special(v, code, !!m.down)) break;
