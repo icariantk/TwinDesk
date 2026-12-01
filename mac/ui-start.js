@@ -14,8 +14,8 @@
   // The sidebar's order and groups (the same as the PC's and Linux's): the device and Connection,
   // the phone's own things, screens, input, sharing, media; Multi-device, General and About below a
   // line. A tab not named here keeps its own order and group.
-  const GROUP = { overview: 0, connection: 0, messages: 1, calls: 1, media: 1, papps: 1, mirror: 2, receive: 2, share: 2, apps: 2, cursor: 3, keyboard: 3, remote: 3, deck: 3, clipboard: 4, notifications: 4, files: 4, pfiles: 4, mount: 4, audio: 5, camera: 5, rezume: 5, terminal: 5 };
-  const ORDER = { overview: 0, connection: 1, messages: 5, calls: 6, media: 7, papps: 8, mirror: 10, receive: 11, share: 12, apps: 13, cursor: 20, keyboard: 21, remote: 22, deck: 23, clipboard: 40, notifications: 41, files: 42, pfiles: 43, mount: 44, audio: 60, camera: 61, rezume: 62, terminal: 63, multi: 95, general: 100, about: 110 };
+  const GROUP = { overview: 0, connection: 0, messages: 1, calls: 1, media: 1, papps: 1, mirror: 2, receive: 2, share: 2, apps: 2, cursor: 3, keyboard: 3, remote: 3, deck: 3, activity: 4, clipboard: 4, notifications: 4, files: 4, pfiles: 4, mount: 4, audio: 5, camera: 5, rezume: 5, terminal: 5 };
+  const ORDER = { overview: 0, connection: 1, messages: 5, calls: 6, media: 7, papps: 8, mirror: 10, receive: 11, share: 12, apps: 13, cursor: 20, keyboard: 21, remote: 22, deck: 23, activity: 39, clipboard: 40, notifications: 41, files: 42, pfiles: 43, mount: 44, audio: 60, camera: 61, rezume: 62, terminal: 63, multi: 95, general: 100, about: 110 };
   const ALIAS = { phone: 'overview', display: 'share' }; // older names (saved, the tray, a popup)
   const orderOf = (d) => ORDER[UI.baseOf(d)] ?? d.order ?? 50; // a kind's own version of a page (variantOf): the page's place
   let lastGroup = null;
@@ -25,12 +25,14 @@
     if (custom) def.group = 0;
     else if (UI.baseOf(def) in GROUP) def.group = GROUP[UI.baseOf(def)];
     if (def.navHidden) { // reached another way (the phone tile)
-      views.set(def.id, { def, ...buildPage(def), navBtn: el('button'), stateEl: el('span') });
+      views.set(def.id, UI.lazyView(def, buildPage, { navBtn: el('button'), stateEl: el('span') }));
       continue;
     }
     if (def.bottom && !nav.querySelector('.sep')) nav.append(el('li', { class: 'sep', attrs: { role: 'presentation' } })); // one line above General and About
     // Groups (System Settings style): a small gap before each, no heading, icons in one column.
-    if (def.group !== lastGroup && !def.bottom && nav.children.length) nav.append(gap = el('li', { class: 'gap', attrs: { role: 'presentation' } }));
+    // Custom order (Arrange): its own spaces and separators; else a space between the default groups.
+    const split = custom ? UI.arrangeGapBefore(UI.baseOf(def)) : def.group !== lastGroup;
+    if (split && !def.bottom && nav.children.length) nav.append(gap = el('li', { class: split === 'rule' ? 'gap rule' : 'gap', attrs: { role: 'presentation' } })); // a space; a line only where Arrange put one
     lastGroup = def.group;
     const stateEl = el('span', { class: 'state' });
     const tile = el('span', { class: 'tile' }, [UI.icon(def.icon || def.id)]);
@@ -46,7 +48,7 @@
     if (def.bottom) navBtn.dataset.bottom = '1';
     navBtn.onclick = () => show(def.id, true);
     nav.append(el('li', {}, [navBtn]));
-    views.set(def.id, { def, ...buildPage(def), navBtn, stateEl, gap });
+    views.set(def.id, UI.lazyView(def, buildPage, { navBtn, stateEl, gap }));
   }
   UI.arrangeHold(nav);
 
@@ -147,6 +149,7 @@
       try {
         if (v.def.master) off = !v.def.master.get(s);
       } catch (e) { /* its state isn't there yet */ }
+      if (!off && v.art.seen) v.art.seen(); // turned on once: Share screen's introduction is done
       v.art.set(off);
       v.body.hidden = !v.art.el.hidden;
     }

@@ -17,7 +17,7 @@ UI.tab({
     const { el, api } = UI;
     const t = (...args) => I18n.t(...args);
     const language = UI.select([
-      { value: 'en', label: '🇬🇧 English' }, { value: 'zh-CN', label: '🇨🇳 简体中文' }, { value: 'ru', label: '🇷🇺 Русский' }, { value: 'tr', label: '🇹🇷 Türkçe' }, { value: 'pt-BR', label: '🇧🇷 Português (Brasil)' },
+      { value: 'en', label: '🇬🇧 English' }, { value: 'zh-CN', label: '🇨🇳 简体中文' }, { value: 'ru', label: '🇷🇺 Русский' }, { value: 'tr', label: '🇹🇷 Türkçe' }, { value: 'pt-BR', label: '🇧🇷 Português (Brasil)' }, { value: 'de', label: '🇩🇪 Deutsch' }, { value: 'es', label: '🇪🇸 Español' },
     ], (v) => api.setLanguage(v));
     language.set(I18n.locale);
     const startup = UI.switch((v) => api.setStartup(v), { label: t('Start with Windows') });
@@ -31,6 +31,10 @@ UI.tab({
     const awakeSeg = UI.segmented([
       { value: 'off', label: t('Off') }, { value: 'connected', label: t('While connected') }, { value: 'always', label: t('Always') },
     ], (v) => api.setApp({ keepAwake: v !== 'off', keepAwakeAlways: v === 'always' })); // #240, shared/keepawake.js
+    const proximityLabel = t('Lock this computer when the phone disconnects');
+    const proximitySw = UI.switch((v) => api.setProximityLock(v), { label: proximityLabel, disabled: true });
+    const proximityHint = t('If the last paired phone disconnects unexpectedly, you have 15 seconds to cancel.');
+    const proximityRow = UI.row(proximityLabel, proximityHint, [proximitySw]);
     const lockSw = UI.switch((v) => api.setApp({ lockTogether: v }), { label: t('Lock together') }); // #322, shared/locksync.js
     const fwPill = el('span', { class: 'pill' });
     const fwCheck = UI.button(t('Check again'), () => api.checkFirewall(), 'small');
@@ -57,6 +61,9 @@ UI.tab({
     const tailRow = UI.row(t('Connect through Tailscale'), '', [tailSw]);
     const tailHere = UI.row(t('This computer on Tailscale'), '', []);
     const tailHow = UI.row(t('How to set it up'), t('To connect away from home, also from a phone on mobile data: install Tailscale on both devices and sign in to the same account. Pair them once on the same network, or with Connect by address and the other one’s Tailscale address (100.x.y.z). Afterwards, while Tailscale is on, TwinDesk reconnects through it when the other device isn’t on this network.'), []);
+    // Network fallback (shared/netlink.js, off by default; one-to-one): a Wi-Fi link when the network drops.
+    const fallbackSw = UI.switch((v) => api.setNet({ fallback: v }), { label: t('Network fallback') });
+    const fallbackRow = UI.row(t('Network fallback'), '', [fallbackSw]);
     const bleWifiSw = UI.switch((v) => api.setNet({ bleWifiOff: v }), { label: t('Turn off Bluetooth on Wi-Fi connections') });
     const bleWifiRow = UI.row(t('Turn off Bluetooth on Wi-Fi connections'), '', [bleWifiSw]);
     // What Windows has to allow, in one place (each is also asked for where a feature needs it).
@@ -106,6 +113,10 @@ UI.tab({
     // Local API (shared/localapi.js): the person's own scripts on this computer.
     const apiSw = UI.switch((v) => api.setApp({ localApi: v }), { label: t('Local API') });
     const apiRow = UI.row(t('Local API'), '', [apiSw], { literalHint: true });
+    // Task alerts: twindesk-notify (bin/ in TwinDesk's folder) runs a command and tells the phone when it ends (shared/task-alerts.js)
+    let notifyCmd = '';
+    const notifyRow = UI.row(t('Task alerts'), '', [UI.button(t('Copy'), () => notifyCmd && api.copyText(notifyCmd), 'small')], { literalHint: true });
+    notifyRow.hidden = true;
     const engines = UI.enginesRows(); // Engines in use, while connected (shared/ui-engines.js)
     const modules = UI.modulesCard ? UI.modulesCard() : { card: null, update() {} }; // General › Modules (shared/ui-modules.js; not in Multi-device)
     const portable = UI.portableCard ? UI.portableCard() : { card: null, update() {} }; // TwinDesk Portable (shared/ui-portable.js)
@@ -118,6 +129,7 @@ UI.tab({
         UI.row(t('Keep the display awake'), '', [awakeSeg.el]),
         UI.row(t('Lock together'), t('This computer locks when another connected computer locks, and the other way round. On each computer'), [lockSw]),
       ]),
+      UI.card(t('Security'), [proximityRow]),
       UI.card(t('Appearance'), [
         styleRow,
         themeRow,
@@ -135,11 +147,11 @@ UI.tab({
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
       UI.card(t('Overview'), partRows),
-      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, wakeRow, sendToRow]),
+      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, sendToRow]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow, vddRow]),
-      UI.card(t('Connections'), [pingRow, apiRow]),
+      UI.card(t('Connections'), [pingRow, apiRow, notifyRow]),
       ...(modules.card ? [modules.card] : []),
       UI.card(t('Advanced'), [protoRow, ...(api.setEncoder ? [encRow] : []), ...engines.rows]),
     ]);
@@ -173,9 +185,16 @@ UI.tab({
       startup.set(s.startup);
       hudSw.set(s.app.hud);
       awakeSeg.set(s.app.keepAwake === false ? 'off' : s.app.keepAwakeAlways === true ? 'always' : 'connected');
+      const canLock = s.proximityLockSupported === true;
+      proximitySw.disable(!canLock);
+      proximitySw.set(canLock && s.app.proximityLock === true);
+      proximityRow.setHint(canLock ? proximityHint : t('Automatic screen locking is unavailable on this desktop.'));
       lockSw.set(s.app.lockTogether === true);
       pingSw.set(s.app.keepPinging === true);
       apiRow.hidden = !s.localApi;
+      notifyCmd = s.localApi && s.localApi.on && s.localApi.notify ? (/\s/.test(s.localApi.notify) ? `"${s.localApi.notify}"` : s.localApi.notify) : '';
+      notifyRow.hidden = !notifyCmd;
+      if (notifyCmd) notifyRow.setHint(t('Put {cmd} before a command in a terminal, and the phone tells you when it ends. Turn on Task alerts in the phone’s Notifications', { cmd: notifyCmd }));
       if (s.localApi) {
         apiSw.set(!!s.localApi.on);
         apiRow.setHint(s.localApi.on ? t('For your own scripts here: its address and key are in {file}, and the key changes each time it starts', { file: s.localApi.file }) : t('Lets your own scripts on this computer send files and set the clipboard. Nothing from a browser'));
@@ -218,6 +237,10 @@ UI.tab({
         : radio || t('A phone nearby connects through Bluetooth; files and screens switch to Wi-Fi Direct for a moment'));
       blePcSw.set(n.blePc === true);
       bleWifiSw.set(n.bleWifiOff !== false);
+      fallbackRow.hidden = typeof location !== 'undefined' && /\/mesh\//.test(location.pathname); // one-to-one for now
+      fallbackSw.set(n.fallback === true);
+      fallbackRow.setHint(n.fallback === true ? t('When the Wi-Fi drops, the phone makes a Wi-Fi Direct link and this computer joins it, so screens, sound and files go on. Back on the usual Wi-Fi when the phone sees it again')
+        : t('Off: when the Wi-Fi drops, the session goes on through Bluetooth only'));
       tailSw.set(n.tailscale !== false);
       tailRow.setHint(n.tailscale === false ? t('Off: only this network, Bluetooth and the cable') : t('When the other device isn’t on this network, TwinDesk tries its Tailscale address'));
       tailHere.setHint((n.tailnet || []).length ? n.tailnet.join(', ') : t('Not on Tailscale now'));

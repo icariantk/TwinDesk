@@ -58,6 +58,8 @@ object Proto {
         const val CLIP_IMAGE_PART = "clip.image.part" // either way {id, i, data (base64)}
         const val NOTIF = "notif"
         const val NOTIF_POLICY = "notif.policy"
+        const val TASK_ALERT = "task.alert"
+        const val TASK_ALERT_POLICY = "task.alert.policy"
         const val FILE_OFFER = "file.offer"
         const val FILE_ACCEPT = "file.accept"
         const val FILE_REFUSE = "file.refuse"
@@ -140,6 +142,7 @@ object Proto {
         const val NET_JOINED = "net.joined"
         const val NET_RELEASE = "net.release"
         const val NET_HOTSPOT = "net.hotspot"
+        const val NET_LAN = "net.lan" // phone->computer: this phone's own Wi-Fi is back while it hosts a fallback link
         const val DRAG_START = "drag.start"
         // Calls, Messages and Media on the computer (Hub.kt, shared/phonehub.js)
         const val HUB_POLICY = "hub.policy"
@@ -164,6 +167,11 @@ object Proto {
         const val MEDIA_VIEW = "media.view"
         const val MEDIA_SAVE = "media.save"
         const val MEDIA_DELETE = "media.delete"
+        // Photo backup (the computer's shared/photo-backup.js): only while hub.policy says backup.
+        const val MEDIA_INDEX = "media.index"
+        const val MEDIA_HAS = "media.has"
+        const val MEDIA_BACKUP = "media.backup"
+        const val MEDIA_CHANGED = "media.changed"
         const val FS_LIST = "fs.list"
         const val FS_DO = "fs.do"
         const val FS_DONE = "fs.done"
@@ -174,6 +182,8 @@ object Proto {
         const val SHARE_SET = "share.set" // phone->computer {serve}: the computer's folder for this phone on or off (its setting)
         const val TETHER = "tether" // computer->phone {on, port, token}: Internet over USB, its relay on our 127.0.0.1:<port> (Tether.kt)
         const val TETHER_STATE = "tether.state" // phone->computer {can, state, why}
+        const val PHONENET = "phonenet" // computer->phone {on, token}: this phone's internet for the computer (PhoneNet.kt, #361)
+        const val PHONENET_STATE = "phonenet.state" // phone->computer {can, state, why, port, addrs, vpn}
         const val TETHER_SET = "tether.set" // phone->computer {on: false}: Stop here, or the VPN permission refused
     }
 

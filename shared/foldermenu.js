@@ -19,11 +19,14 @@ const MAX_PATH = 1000; // as the settings keep it
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 
 // argv with --td share <folder>: the folder ('' when the argument isn't a folder), or null when it isn't ours.
+// A running TwinDesk gets a second copy's argv from Chromium with the switches first, so --td can be
+// apart from share <folder> (`… --td --allow-file-access-from-files <app> share <folder>`).
 function fromArgv(argv) {
   const list = Array.isArray(argv) ? argv : [];
   const i = list.indexOf(ARG);
-  if (i < 0 || list[i + 1] !== 'share') return null;
-  const dir = String(list[i + 2] || '').replace(/"$/, '');
+  const j = i < 0 ? -1 : list.indexOf('share', i + 1);
+  if (j < 0) return null;
+  const dir = String(list[j + 1] || '').replace(/"$/, '');
   return path.isAbsolute(dir) && dir.length <= MAX_PATH && isDir(dir) ? path.resolve(dir) : '';
 }
 
@@ -38,4 +41,17 @@ function fromUrl(url) {
   return path.isAbsolute(dir) && dir.length <= MAX_PATH && isDir(dir) ? path.resolve(dir) : '';
 }
 
-module.exports = { ARG, fromArgv, fromUrl };
+// macshare://send-files?h=… (Finder › Send with TwinDesk): the file or folder ('' when it isn't one), or null.
+function sendFromUrl(url) {
+  let u;
+  try { u = new URL(String(url)); } catch { return null; }
+  if (u.host !== 'send-files' && u.pathname.replace(/^\/+/, '') !== 'send-files') return null;
+  const h = u.searchParams.get('h') || '';
+  if (!/^(?:[0-9a-fA-F]{2}){1,1000}$/.test(h)) return '';
+  const p = Buffer.from(h, 'hex').toString('utf8');
+  let ok = false;
+  try { fs.statSync(p); ok = true; } catch { /* gone */ }
+  return path.isAbsolute(p) && p.length <= MAX_PATH && ok ? path.resolve(p) : '';
+}
+
+module.exports = { ARG, fromArgv, fromUrl, sendFromUrl };

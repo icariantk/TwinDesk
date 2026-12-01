@@ -47,7 +47,7 @@ func spaceHoldWhy(_ input: PollInput) -> String {
   }
 }
 
-let virtualDisplay = VirtualDisplay()
+let virtualDisplays = VirtualDisplays()
 let injector = Injector()
 let pasteboardWatch = PasteboardWatch()
 
@@ -92,6 +92,7 @@ func handle(_ line: String) {
     Capture.shared.emergencyShortcut = EmergencyShortcut((msg["emergencyKeys"] as? String) ?? EmergencyShortcut.fallback)
     Capture.shared.edgeZones = zones(msg["zones"])
     Capture.shared.crossingModifier = (msg["crossingModifier"] as? String) ?? ""
+    Capture.shared.stayFullscreen = (msg["stayFullscreen"] as? Bool) ?? false // #373
     Capture.shared.takeBack = (msg["takeBack"] as? Bool) ?? true
     Capture.shared.portals = ((msg["portals"] as? [[String: Any]]) ?? []).compactMap { value in
       guard let id = value["id"] as? String, let source = value["source"] as? [String: Any],
@@ -137,7 +138,10 @@ func handle(_ line: String) {
   case "capture":
     if (msg["on"] as? Bool) == true {
       Capture.shared.startCapture(mouse: (msg["mouse"] as? Bool) ?? true, keyboard: (msg["keyboard"] as? Bool) ?? true)
-      Flash.shared.leave(at: CGEvent(source: nil)?.location ?? .zero, side: nil) // the hotkey
+      let at = CGEvent(source: nil)?.location ?? .zero
+      // File Shelf's portal: the files dragged from the shelf go on as a drag there, so the drag here ends quietly.
+      if (msg["swallowDrag"] as? Bool) == true { DragIn.shared.swallowLocalDrag(at: at) }
+      Flash.shared.leave(at: at, side: nil) // the hotkey
     } else {
       Capture.shared.stopCapture(side: msg["side"] as? String, offset: (msg["offset"] as? NSNumber)?.doubleValue)
     }
@@ -243,6 +247,8 @@ func handle(_ line: String) {
       "inputMonitoring": IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted,
       "screen": CGPreflightScreenCaptureAccess(),
     ])
+  case "shelfWatch": // File Shelf: shake a dragged file to open it (ShelfShake.swift)
+    ShelfShake.set(on: (msg["on"] as? Bool) ?? false)
   case "notifWatch":
     NotifWatch.shared.set(on: (msg["on"] as? Bool) ?? false)
     reply(id, ["readable": NotifWatch.shared.readable()])
@@ -271,7 +277,8 @@ func handle(_ line: String) {
     let hiDPI = (msg["hiDPI"] as? Bool) ?? false
     let hz = (msg["hz"] as? NSNumber)?.doubleValue ?? 60
     let name = (msg["name"] as? String) ?? "TwinDesk"
-    virtualDisplay.create(width: width, height: height, hiDPI: hiDPI, hz: hz, name: name) { result in
+    let slot = min(max((msg["slot"] as? NSNumber)?.intValue ?? 0, 0), VirtualDisplays.maxSlot)
+    virtualDisplays.at(slot).create(width: width, height: height, hiDPI: hiDPI, hz: hz, name: name) { result in
       switch result {
       case .success(let info): reply(id, info)
       case .failure(let err): replyError(id, err.message)
@@ -344,6 +351,14 @@ func handle(_ line: String) {
     reply(id, ["present": UsbWatch.shared.start()])
   case "clipboardInfo":
     reply(id, PasteboardWatch.info())
+  case "clipboardText":
+    // A Universal Clipboard item is fetched from the other device when it is first read, which can
+    // take seconds: read it off the main thread so input and other requests go on meanwhile (#364).
+    DispatchQueue.global(qos: .userInitiated).async {
+      let pb = NSPasteboard.general
+      let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+      reply(id, ["text": pb.string(forType: .string) ?? "", "files": urls.map { $0.path }])
+    }
   case "audioCapture":
     AudioCapture.shared.set(on: (msg["on"] as? Bool) ?? false) { err in
       if let err = err { replyError(id, err) } else { reply(id) }
@@ -380,6 +395,8 @@ func handle(_ line: String) {
   case "deckAudio", "deckAudioDefault", "deckVolume", "deckBt", "deckBtRadio", "deckBtConnect", "deckBright", "deckBrightSet",
        "deckWins", "deckWinFrame", "deckWinOp", "deckSys", "deckState": // the Deck (Deck.swift)
     Deck.handle(cmd, msg, id)
+  case "touchCan", "touchCreate", "touchWrap", "touchSign", "touchDelete": // Biometric unlock from this Mac (Unlock.swift)
+    TouchUnlock.handle(cmd, msg, id)
   case "appWindows":
     let pids = Set(((msg["pids"] as? [NSNumber]) ?? []).map { $0.intValue })
     reply(id, ["windows": Apps.windows(pids: pids, popups: (msg["popups"] as? Bool) ?? false)])
@@ -416,7 +433,7 @@ func handle(_ line: String) {
     DragIn.shared.written(drag: (msg["drag"] as? String) ?? "", index: (msg["index"] as? NSNumber)?.intValue ?? -1,
                           error: msg["error"] as? String)
   case "destroyDisplay":
-    virtualDisplay.destroy()
+    virtualDisplays.destroy(min(max((msg["slot"] as? NSNumber)?.intValue ?? 0, 0), VirtualDisplays.maxSlot))
     reply(id)
   case "bleStart":
     BlePeripheral.shared.start(info: Data(((msg["info"] as? String) ?? "{}").utf8))
@@ -467,7 +484,7 @@ DispatchQueue.global().async {
     SpaceOverview.shared.shutdown()
     Capture.shared.stopCapture(side: nil, offset: nil) // also shows the pointer again
     injector.releaseAll()
-    virtualDisplay.destroy()
+    virtualDisplays.destroyAll()
     exit(0)
   }
 }

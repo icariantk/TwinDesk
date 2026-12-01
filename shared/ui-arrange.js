@@ -22,12 +22,23 @@
   };
 
   UI.navCustom = () => !!read();
+  // In the saved order: a space between pages, and a separator (a line). An order saved before the two
+  // were apart has only '|', the space the groups have by default.
+  const SPACE = '|', RULE = '||';
+  const MARK = new Set([SPACE, RULE]);
+
+  // Custom order: what comes right before this page: 'space', 'rule' (a separator) or ''.
+  UI.arrangeGapBefore = (id) => {
+    const saved = read() || [];
+    const i = saved.indexOf(id);
+    return i > 0 && MARK.has(saved[i - 1]) ? (saved[i - 1] === RULE ? 'rule' : 'space') : '';
+  };
 
   // defs in their default order → in the saved one (bottom pages unmoved, at the end).
   UI.arrangeSort = (defs) => {
     const saved = read();
     if (!saved) return defs;
-    const rank = new Map(saved.map((id, i) => [id, i]));
+    const rank = new Map(saved.filter((id) => !MARK.has(id)).map((id, i) => [id, i]));
     const keyed = [];
     let last = -1;
     for (const d of defs) {
@@ -45,19 +56,25 @@
   function current() {
     const nav = document.getElementById('nav');
     const items = new Map();
+    const out = [];
     if (!nav) return [];
     const web = new Set(UI.tabs.filter((d) => d.web).map((d) => UI.baseOf(d))); // a web device's own pages: not in the sidebar's list
-    for (const b of nav.querySelectorAll('.nav-item[data-base]')) {
-      if (b.dataset.bottom || web.has(b.dataset.base)) continue;
-      const li = b.closest('li');
-      const shown = !(li && li.hidden);
+    for (const li of nav.children) {
+      // A space or a separator between pages (one at a time, never first).
+      if (li.classList.contains('gap')) { if (out.length && !MARK.has(out[out.length - 1].id)) out.push({ id: li.classList.contains('rule') ? RULE : SPACE }); continue; }
+      const b = li.querySelector('.nav-item[data-base]');
+      if (!b || b.dataset.bottom || web.has(b.dataset.base)) continue;
+      const shown = !li.hidden;
       const had = items.get(b.dataset.base);
-      if (had && (had.shown || !shown)) continue;
+      if (had) { if (!had.shown && shown) had.shown = true; continue; }
       const label = b.querySelector('.label');
       const tile = b.querySelector('.tile');
-      items.set(b.dataset.base, { id: b.dataset.base, shown, label: label ? label.textContent : b.dataset.base, tile: tile ? tile.cloneNode(true) : null });
+      const it = { id: b.dataset.base, shown, label: label ? label.textContent : b.dataset.base, tile: tile ? tile.cloneNode(true) : null };
+      items.set(it.id, it);
+      out.push(it);
     }
-    return [...items.values()];
+    while (out.length && MARK.has(out[out.length - 1].id)) out.pop();
+    return out;
   }
 
   let open = null;
@@ -72,7 +89,24 @@
       li.querySelector(by < 0 ? '.arrange-up' : '.arrange-down').focus();
     };
     let dragging = null;
+    // A space or a separator (a line) in the sidebar between pages; the cross removes it.
+    const sepItem = (id) => {
+      const rule = id === RULE;
+      const gone = rule ? t('Remove separator') : t('Remove space');
+      const x = el('button', { class: 'arrange-btn', text: '\u00d7', attrs: { 'aria-label': gone, title: gone } });
+      const li = el('li', { class: 'arrange-item arrange-sep' + (rule ? '' : ' arrange-blank'), attrs: { draggable: 'true', 'data-id': id } }, [
+        el('span', { class: 'arrange-grip', text: '\u22ee\u22ee', attrs: { 'aria-hidden': 'true' } }),
+        el('span', { class: 'arrange-rule', attrs: { 'aria-hidden': 'true' } }),
+        el('span', { class: 'arrange-label', text: rule ? t('Separator') : t('Space') }),
+        x,
+      ]);
+      x.onclick = () => li.remove();
+      li.addEventListener('dragstart', (e) => { dragging = li; li.classList.add('dragging'); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); } catch (_) { /* fine */ } });
+      li.addEventListener('dragend', () => { li.classList.remove('dragging'); dragging = null; });
+      return li;
+    };
     for (const it of current()) {
+      if (MARK.has(it.id)) { list.append(sepItem(it.id)); continue; }
       const up = el('button', { class: 'arrange-btn arrange-up', text: '↑', attrs: { 'aria-label': t('Move up'), title: t('Move up') } });
       const down = el('button', { class: 'arrange-btn arrange-down', text: '↓', attrs: { 'aria-label': t('Move down'), title: t('Move down') } });
       const li = el('li', { class: 'arrange-item' + (it.shown ? '' : ' muted'), attrs: { draggable: 'true', 'data-id': it.id } }, [
@@ -99,7 +133,21 @@
 
     const close = () => { if (!open) return; open.remove(); open = null; document.removeEventListener('keydown', onKey, true); };
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
-    const done = () => { write([...list.children].map((li) => li.dataset.id)); close(); location.reload(); };
+    const done = () => {
+      // Spaces and separators only between pages, one at a time (a separator wins over a space beside it).
+      const ids = [];
+      for (const li of list.children) {
+        const id = li.dataset.id;
+        if (MARK.has(id)) {
+          if (!ids.length) continue;
+          if (MARK.has(ids[ids.length - 1])) { if (id === RULE) ids[ids.length - 1] = RULE; continue; }
+        }
+        ids.push(id);
+      }
+      while (ids.length && MARK.has(ids[ids.length - 1])) ids.pop();
+      write(ids); close(); location.reload();
+    };
+    const add = (id) => { const li = sepItem(id); list.append(li); li.scrollIntoView({ block: 'nearest' }); };
     const reset = () => { write(null); close(); location.reload(); };
     const pop = el('div', { class: 'arrange-pop', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Arrange the sidebar') } }, [
       el('h2', { text: t('Arrange the sidebar') }),
@@ -107,6 +155,8 @@
       list,
       el('div', { class: 'arrange-actions' }, [
         UI.button(t('Reset'), reset, 'small'),
+        UI.button(t('Add space'), () => add(SPACE), 'small'),
+        UI.button(t('Add separator'), () => add(RULE), 'small'),
         el('span', { class: 'arrange-space' }),
         UI.button(t('Cancel'), close, 'small'),
         UI.button(t('Done'), done, 'small primary'),

@@ -197,6 +197,7 @@ namespace MacShare
             SoundCapture.Shutdown();
             invoker.BeginInvoke((MethodInvoker)delegate
             {
+                SysProxy.RestorePending(); // after any proxy command still queued: the user's own proxy back
                 capture.Shutdown();
                 injector.ReleaseAll();
                 Application.Exit();
@@ -333,6 +334,7 @@ namespace MacShare
                         capture.DoubleTapMs = (int)Json.Num(c, "doubleTapMs", 400);
                         capture.Gestures = Json.Bool(c, "gestures", true);
                         capture.CrossingModifier = Json.Str(c, "crossingModifier", "");
+                        capture.StayFullscreen = Json.Bool(c, "stayFullscreen", false); // #373 (FullscreenGuard.cs)
                         capture.Emergency = new EmergencyShortcut(Json.Str(c, "emergencyKeys", EmergencyShortcut.Fallback));
                         break;
                     case "crossingWatch": capture.WatchCrossingFlags(); break; // hold-to-cross (Crossing.cs)
@@ -357,6 +359,7 @@ namespace MacShare
                         break;
                     case "crossingFlags": capture.RemoteCrossingBits = (int)Json.Num(c, "flags", 0) & 15; break;
                     case "emergencyActive": capture.SetEmergencyActive(Json.Bool(c, "on", false)); break;
+                    case "shelfWatch": capture.ShelfWatch = Json.Bool(c, "on", false); break; // File Shelf: a shaken drag opens it
                     case "capture":
                         if (Json.Bool(c, "on", false)) capture.Begin(Json.Bool(c, "mouse", true), Json.Bool(c, "keyboard", true));
                         else capture.Stop(Json.Has(c, "offset") ? Json.Str(c, "side", null) : null, Json.Num(c, "offset", 0));
@@ -409,6 +412,8 @@ namespace MacShare
                         break;
                     case "touch": touch.Set(Json.Str(c, "p", "")); break; // a viewer's fingers on this PC's screen (Touch.cs)
                     case "displays": c["displays"] = Display.List(); break;
+                    case "sysProxyGet": c["proxy"] = SysProxy.Get(); break; // the phone's internet here (SysProxy.cs, phonenet.js)
+                    case "sysProxySet": SysProxy.Set(Json.Bool(c, "enable", false), Json.Str(c, "server", ""), Json.Str(c, "bypass", ""), Json.Str(c, "pac", "")); c["ok"] = true; break;
                     case "usbWatch": c["present"] = UsbWatch.Present(); break; // current ADB phone state; UsbWatch.cs fires usbAdb events on change
                     case "wlanProfile": // add a Wi-Fi profile from inline XML — no temp file (wifi.js)
                         string wlanXml = Json.Str(c, "xml", "");
@@ -425,6 +430,13 @@ namespace MacShare
                         {
                             string dc = cmd;
                             Async(c, delegate (Dictionary<string, object> r) { DeckSys.Dispatch(dc, c, r); }, dc == "deckApps" || dc == "deckAppOpen");
+                            return;
+                        }
+                    // Biometric unlock from this PC (Hello.cs): Windows Hello keys, prompts on their own thread
+                    case "helloCan": case "helloCreate": case "helloSign": case "helloDelete": case "helloProtect": case "helloUnprotect":
+                        {
+                            string hc = cmd;
+                            Async(c, delegate (Dictionary<string, object> r) { Hello.Dispatch(hc, c, r); });
                             return;
                         }
                     case "icons":

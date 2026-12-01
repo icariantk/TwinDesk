@@ -25,6 +25,9 @@ Every call needs `Authorization: Bearer <key>`. Bodies are JSON (`Content-Type: 
 | `GET /v1/status` | | `{"connected": true, "device": "Pixel"}` |
 | `POST /v1/send` | `{"paths": ["/full/path/a.pdf", …]}` | `{"ok": true, "status": "sent"}`, or `"queued"` when the device isn't connected and Keep files to send is on |
 | `POST /v1/clipboard` | `{"text": "…"}` | `{"ok": true}`; it then goes to the other device by Clipboard's own rules |
+| `POST /v1/task-alert/start` | `{"title": "Build"}` | `{"ok": true, "id": "…32 hex characters…"}` when a connected phone has Task alerts on |
+| `POST /v1/task-alert/finish` | `{"id": "…", "ok": true}` | `{"ok": true}` when the completion was submitted to that same connection |
+| `POST /v1/task-alert/cancel` | `{"id": "…"}` | `{"ok": true}`; drops a pending watch without alerting the phone |
 
 ```sh
 f="$HOME/Library/Application Support/TwinDesk/local-api.json"   # the path under the switch
@@ -33,6 +36,33 @@ curl -s -H "Authorization: Bearer $key" "${url}status"
 curl -s -H "Authorization: Bearer $key" -H 'Content-Type: application/json' \
   -d '{"paths":["/Users/me/Desktop/report.pdf"]}' "${url}send"
 ```
+
+## Terminal task alerts
+
+On the computer (Mac, Windows or Linux, one-to-one or Multi-device), turn on **General › Local API**.
+On the phone, turn on **Notifications › Task alerts** for that computer and allow TwinDesk to post
+notifications. Then put `twindesk-notify` before a command, and the phone tells you when it
+finishes or fails:
+
+```sh
+twindesk-notify make                          # the label is "Terminal task"
+twindesk-notify --title "Build" -- npm run build
+```
+
+General › Local API shows the launcher's full path with a Copy button. It is in TwinDesk's own folder
+(`bin/twindesk-notify`, or `bin\twindesk-notify.cmd` on Windows) and runs with TwinDesk's own
+runtime, so no Node.js is needed. Add that `bin` folder to your `PATH` to type just `twindesk-notify`.
+TwinDesk writes the launcher again each time the API starts, so it follows the app when it moves or updates.
+
+The label can have up to 80 characters. The command runs here with its normal input, output,
+exit code and signal. On Windows anything but an `.exe` runs through `cmd`, so `npm` and `gradlew` work
+as they do in a terminal. Only the label and success or failure go to the phone, never the command or
+its output. The address and key are read from `local-api.json` on each call.
+
+Every connected phone that turned Task alerts on gets the alert, on the session it asked on. A watch
+expires after 24 hours, and the computer holds up to 32 at once. With no phone left, pending watches are
+dropped. The command still runs when the API is off or the alert is refused, and the wrapper prints the
+reason. Interrupting the wrapper cancels its alert. The phone decides whether to show it (at most 8 a minute).
 
 ## What it refuses
 

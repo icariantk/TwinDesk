@@ -35,7 +35,8 @@ function normOuts(v) {
     const id = str(o.id, 200);
     if (seen.has(id)) continue;
     seen.add(id);
-    out.push({ id, vol: vol(o.vol) });
+    const delay = Math.max(0, Math.min(1000, Math.round(Number(o.delay) || 0)));
+    out.push({ id, vol: vol(o.vol), ...(delay ? { delay } : {}) });
     if (out.length >= MAX_OUTS) break;
   }
   return out;
@@ -70,6 +71,7 @@ class Routes {
     Object.assign(this, { send, toWin, peerId, cfg, save, onChange, receiving });
     this.remote = null; // what the receiver told us: {outs, route, lat}
     this.local = { outs: [], lat: 0 }; // what our window plays the peer's sound on
+    this.own = []; // this computer's speakers as its settings window lists them (shown before any sound plays)
     this.sync = 0; // the sender's Keep speakers in sync (ms), for its sound here
     this.told = '';
   }
@@ -98,6 +100,7 @@ class Routes {
   onRoute(m) {
     if (!m || typeof m !== 'object') return;
     if ('sync' in m) this.sync = normSync(m.sync);
+    if (m.clear === true && this.clear()) return; // System default again (an older receiver takes the outs below instead)
     const outs = 'outs' in m ? normOuts(m.outs) : null;
     if (outs && this.setLocal(outs)) return; // kept, played and said
     this.push();
@@ -118,10 +121,25 @@ class Routes {
     return true;
   }
 
+  // System default: no route of ours for its sound, the default speaker at the Volume (as before the mixer).
+  clear() {
+    const id = this.peerId();
+    if (!id) return false;
+    const c = this.cfg();
+    const r = normRoutes(c.routes);
+    delete r[id];
+    c.routes = r;
+    this.save();
+    this.push();
+    this.tell(true);
+    this.onChange();
+    return true;
+  }
+
   // audio.outs from the receiver.
   onOuts(m) {
     if (!m || typeof m !== 'object') return;
-    this.remote = { outs: normList(m.outs), route: normOuts(m.route), lat: Math.max(0, Math.min(5000, Math.round(Number(m.lat) || 0))) };
+    this.remote = { outs: normList(m.outs), route: normOuts(m.route), lat: Math.max(0, Math.min(5000, Math.round(Number(m.lat) || 0))), custom: m.custom === true, choose: typeof m.custom === 'boolean' };
     this.onChange();
   }
 
@@ -138,10 +156,27 @@ class Routes {
     }
   }
 
-  // To the sender: our speakers, its route and the delay. Only while its sound plays here.
+  // Our speakers as the settings window lists them: the sender's mixer shows them before any sound plays.
+  setOwn(list) {
+    const next = normList(list);
+    if (JSON.stringify(next) === JSON.stringify(this.own)) return;
+    this.own = next;
+    this.tell();
+    this.onChange();
+  }
+
+  // Our speakers: the sound window's while it plays, else the settings window's list.
+  speakers() {
+    return this.local.outs.length ? this.local.outs : this.own;
+  }
+
+  // To the sender: our speakers, its route and the delay. Whenever connected, so its mixer lists them
+  // all before its sound plays here (said again when they change).
   tell(force) {
-    if (!this.receiving()) return;
-    const m = { t: T.AUDIO_OUTS, outs: this.local.outs, route: this.playing(), lat: this.local.lat };
+    const list = this.speakers();
+    if (!list.length) return;
+    const route = this.route() || this.playing();
+    const m = { t: T.AUDIO_OUTS, outs: list, route: route.length ? route : (list.find((o) => o.def) ? [{ id: list.find((o) => o.def).id, vol: 1 }] : []), lat: this.receiving() ? this.local.lat : 0, custom: !!this.route() };
     const key = JSON.stringify(m);
     if (!force && key === this.told) return;
     this.told = key;
@@ -154,6 +189,16 @@ class Routes {
     if (!n) return false;
     if (this.remote) this.remote = { ...this.remote, route: n }; // shown at once; the receiver confirms
     this.send({ t: T.AUDIO_ROUTE, outs: n });
+    this.onChange();
+    return true;
+  }
+
+  // From the sender's mixer: the receiver back on its system default. An older receiver ignores clear and
+  // takes its default speaker as the route (the same sound, only pinned to that speaker).
+  clearRemote() {
+    const def = this.remote && (this.remote.outs.find((o) => o.def) || this.remote.outs[0]);
+    if (this.remote) this.remote = { ...this.remote, custom: false, route: def ? [{ id: def.id, vol: 1 }] : [] };
+    this.send({ t: T.AUDIO_ROUTE, clear: true, ...(def ? { outs: [{ id: def.id, vol: 1 }] } : {}) });
     this.onChange();
     return true;
   }
@@ -171,8 +216,14 @@ class Routes {
     this.told = '';
   }
 
+  // The link is up again: what we have, said once more.
+  hello() {
+    this.told = '';
+    this.tell(true);
+  }
+
   view() {
-    return { remote: this.remote, local: { outs: this.local.outs, lat: this.local.lat, route: this.playing() } };
+    return { remote: this.remote, local: { outs: this.speakers(), lat: this.local.lat, route: this.playing(), custom: !!this.route() } };
   }
 }
 

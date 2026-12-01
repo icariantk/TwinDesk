@@ -18,7 +18,7 @@ const chat = require('../shared/phonechat');
 const { Session, ACTION, TYPE } = require('./scrcpy');
 const { NativeScreen } = require('../shared/nativescreen.js');
 const { HevcToH264 } = require('../shared/hevc-h264.js'); // an iPhone's HEVC for a window that can't decode it
-const { IosUsbScreen } = require('../shared/iosusb.js'); // an iPhone on our own USB cable (iOS 27: picture and input)
+const IosUsbScreen = function (o) { return new (require('../shared/iosusb.js').IosUsbScreen)(o); }; // an iPhone on our own USB cable (iOS 27: picture and input), loaded when one is opened
 const { uhidKey } = require('../shared/uhidkbd.js');
 const { KeyState, ANDROID } = require('./android-keys');
 const { MirrorSave } = require('../shared/mirror-save.js');
@@ -165,6 +165,9 @@ class PhoneViews extends EventEmitter {
     return [...this.views.values()].some((v) => {
       if (!this._live(v) || !v.win.isFocused()) return false;
       const b = v.win.getBounds();
+      // A native Wayland window doesn't know where it is (0,0 always): it can't be said to reach
+      // the side, so the edge crosses as without the window (#356).
+      if (process.env.XDG_SESSION_TYPE === 'wayland' && !b.x && !b.y) return false;
       const d = screen.getDisplayMatching(b).bounds;
       const near = 3;
       if (side === 'left') return b.x <= d.x + near;
@@ -430,6 +433,7 @@ class PhoneViews extends EventEmitter {
     });
     win.on('focus', () => this.emit('focus'));
     win.on('blur', () => this.emit('focus'));
+    win.on('moved', () => this.emit('focus')); // moved to or off the crossing side (#356)
     // Its warnings in the log (a decoder that failed: the picture that never came).
     win.webContents.on('console-message', (e, level, message) => {
       const lvl = e && e.level !== undefined ? e.level : level;
@@ -538,10 +542,11 @@ class PhoneViews extends EventEmitter {
     } else if (chat.isEnter(code)) {
       done = chat.enter({
         on: ph.enterSends !== false,
+        all: ph.enterAll === true,
         pkg: v.app || this.activeApp,
         shift: v.keys.held.has('ShiftLeft') || v.keys.held.has('ShiftRight'),
         a11y: this.a11y,
-        phoneSend: () => this.server.sendToClient({ t: T.PHONE_SEND }),
+        phoneSend: (all) => this.server.sendToClient(all ? { t: T.PHONE_SEND, all: true } : { t: T.PHONE_SEND }),
         tap: (k) => !s.closed && s.tap(k),
         text: (t) => s.text(t),
       });

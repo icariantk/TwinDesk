@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Overview of another computer (Mac, PC and Linux), shown once one is connected; its tile at the
 // top of the sidebar opens it too. Before that, Connection is the start.
-//   Both computers and the link; Ring, Lock, Sleep, Wi-Fi Direct and Disconnect; Quick actions as
+//   Both computers and the link; Mesh manager (its power actions and Unlock, while this one manages it); Unlock (Biometric unlock, while it's locked), Ring, Lock, Sleep, Wi-Fi Direct and Disconnect; Quick actions as
 //   tiles, customized in place (D.tiles); its Bluetooth, Do
 //   not disturb and volume; what plays there; ReZume's offer; then what each feature that's on has
 //   (shared/ui-device-parts.js). The switches themselves are on each feature's page.
@@ -31,9 +31,14 @@
       const ring = D.ring(doIt);
       const lockBtn = D.button(t('Lock'), 'lock', () => doIt({ do: 'lock' }));
       const sleepBtn = D.button(t('Sleep'), 'sleep', () => doIt({ do: 'sleep' }));
+      // Biometric unlock from this computer (shared/unlock-client.js): a mesh manager accepted there for it,
+      // or one-to-one with Allow computers on there. Shown only while that computer is locked.
+      let unlockId = '';
+      const unlockBtn = D.button(t('Unlock'), 'lock', () => unlockId && api.unlocker && api.unlocker('unlock', unlockId));
+      unlockBtn.hidden = true;
       const wifi = D.wifi();
       const discBtn = D.button(t('Disconnect'), 'disconnect', () => api.disconnect());
-      const hero = D.hero([ring.btn, lockBtn, sleepBtn, wifi.btn, discBtn], ring.note);
+      const hero = D.hero([unlockBtn, ring.btn, lockBtn, sleepBtn, wifi.btn, discBtn], ring.note);
       const notConnected = UI.note('info', '');
       // ---- quick actions: tiles, customized in place (D.tiles) ----
       const quick = D.tilesCard(t('Quick actions'), { key: 'pc.quick', standard: QA_STANDARD });
@@ -50,14 +55,20 @@
 
       const rezume = D.rezume();
       const lower = D.lower(row);
+      // While this computer is a mesh manager: that computer's power actions and Unlock (shared/ui-meshmgr.js).
+      // Made on the first render: ui-meshmgr.js loads after this file.
+      const mgrSlot = UI.el('div');
+      let mgr = null;
       const airplay = D.airplay();
-      body.append(notConnected, hero.el, ...(airplay ? [airplay.el] : []), quick.el, media.el, pcCard, ...(rezume ? [rezume.el] : []), lower.el);
+      body.append(notConnected, hero.el, ...(airplay ? [airplay.el] : []), mgrSlot, quick.el, media.el, pcCard, ...(rezume ? [rezume.el] : []), lower.el);
 
       return (s) => {
         if (airplay) airplay.update(s);
         const on = D.linked(s);
         notConnected.set(on ? '' : t('Nothing is connected. Connect a phone or computer on the Connection page.'));
         for (const x of [hero.el, quick.el, media.el, pcCard, lower.el]) x.hidden = !on;
+        if (!mgr && window.MeshManagers && MeshManagers.forDevice) { mgr = MeshManagers.forDevice(); mgrSlot.append(mgr.el); }
+        if (mgr) mgr.render(on ? s : null, (s.peer && s.peer.id) || ((s.peers || []).find((x) => x && x.selected) || {}).id || '');
         if (!on) return;
         const p = UI.peer(s);
         const ctl = s.peerCtl || null; // what the other side can do (deviceDo), null: an older TwinDesk
@@ -68,7 +79,7 @@
         const devName = (s.peer && s.peer.name) || (s.client && s.client.name) || p.name;
         h1.textContent = devName;
         hero.name.textContent = devName;
-        hero.pic.className = 'device big ' + UI.osClass(p.os);
+        hero.pic.className = 'device big ' + UI.osClass(p.ico || p.os);
         hero.pic.style.removeProperty('--phone-wall');
         const rtt = s.link ? s.link.rtt : s.client && s.client.rttMs;
         const via = D.viaOf(s);
@@ -78,6 +89,12 @@
         ring.update(ctl);
         lockBtn.hidden = !can('lock');
         sleepBtn.hidden = !can('sleep');
+        const selId = (s.peer && s.peer.id) || ((s.peers || []).find((x) => x && x.selected) || {}).id || '';
+        const u = s.unlocker;
+        const target = u && u.on && selId ? (u.targets || []).find((x) => x.id === selId) : null;
+        unlockId = target && target.set && target.on && target.locked ? selId : '';
+        unlockBtn.hidden = !unlockId;
+        unlockBtn.disabled = !!(u && u.busy);
         wifi.update(s);
         hero.setFacts([
           [t('System'), s.peer && s.peer.osVersion],

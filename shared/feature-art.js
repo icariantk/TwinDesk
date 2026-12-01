@@ -14,11 +14,11 @@
 //   FeatureArt.picture(scene, { color }) -> a scene alone, part of a page (Full KVM's, shared/ui-fullkvm.js)
 (function () {
   const t = (text) => window.I18n ? window.I18n.t(text) : text;
-  const FREE = ['overview', 'android-overview', 'ios-overview', 'multi', 'debug', 'general', 'about', 'phone', 'calls', 'messages', 'media', 'pfiles', 'web', 'airplay', 'iossign', 'wd-overview', 'wd-share', 'wd-receive', 'wd-remote', 'wd-clipboard', 'wd-notifications', 'wd-files', 'wd-drop', 'wd-audio', 'wd-camera']; // web, airplay, wd-*: TwinDesk Web (shared/ui-web.js), its own server; iossign: TwinDesk iPhone, on its own
+  const FREE = ['overview', 'android-overview', 'ios-overview', 'multi', 'debug', 'activity', 'general', 'about', 'phone', 'calls', 'messages', 'media', 'pfiles', 'web', 'airplay', 'iossign', 'wd-overview', 'wd-share', 'wd-receive', 'wd-remote', 'wd-clipboard', 'wd-notifications', 'wd-files', 'wd-drop', 'wd-audio', 'wd-camera']; // web, airplay, wd-*: TwinDesk Web (shared/ui-web.js), its own server; iossign: TwinDesk iPhone, on its own
 
   // Nothing connected: a switch of a feature can't be turned on or off (it shows dimmed, styled from
   // .no-peer). Held here, before the page's own handler, so each page keeps setting its switches as it does.
-  const HELD = '.page:not(.free) .switch, .page.free .dir-card .switch';
+  const HELD = '.page:not(.free) .switch:not(.local-setting), .page.free .dir-card .switch';
   document.addEventListener('click', (e) => {
     if (document.body.classList.contains('no-peer') && e.target.matches && e.target.matches(HELD)) e.preventDefault();
   }, true);
@@ -432,6 +432,9 @@
     } catch (e) { /* not kept: it comes back next time */ }
   }
 
+  // Every page with a switch: its introduction closes once the switch is on, and stays closed for good after
+  // (the feature has been used: turning it off again shows the settings, not the introduction).
+
   function create(tabId, { color, keep = false, onDismiss }) {
     const id = base(tabId); // the scene, words and dismissal; tabId: this page's own (the SVG's ids are unique per page)
     const el = document.createElement('div');
@@ -440,7 +443,7 @@
     const [c1, c2] = String(color || '').match(/#[0-9a-f]{3,8}\b/gi) || [];
     if (c1) el.style.setProperty('--fa1', c1); // CSSOM: the CSP allows it, style attributes it doesn't
     if (c1) el.style.setProperty('--fa2', c2 || c1);
-    let gone = keep && dismissed(id); // dismissed (before, when kept), or now even where that can't be kept
+    let gone = dismissed(id); // dismissed (kept), or turned on once (seen)
     let built = false;
     function build() {
       built = true;
@@ -476,6 +479,12 @@
     }
     return {
       el,
+      // The page's switch is on: its introduction never shows again.
+      seen() {
+        if (gone) return;
+        gone = true;
+        dismiss(id);
+      },
       set(show) {
         show = !!show && !gone;
         if (show && !built) build();

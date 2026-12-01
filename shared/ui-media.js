@@ -4,6 +4,8 @@
 // files here (into Downloads, as Send does); Remove deletes them from the phone (asks once more
 // here; without All files access the phone shows Android's own confirmation too). On USB, Wi-Fi or Wi-Fi Direct; over Bluetooth it says
 // so and loads nothing (thumbnails there slowed everything else down).
+// The settings button opens Photo backup (shared/photo-backup.js on the app's side): the albums
+// picked, copied into a folder here, all off until it's switched on.
 'use strict';
 
 (() => {
@@ -24,6 +26,7 @@ UI.tab({
   badge: (s) => (s.hub && s.hub.media ? 'on' : ''),
   build(body, page) {
     const { el } = UI;
+    const winPc = /Win/.test(navigator.platform || navigator.userAgent);
     const top = UI.hubTop('media');
     let kind = 'all';
     const filter = UI.segmented([
@@ -40,8 +43,13 @@ UI.tab({
     }, 'small');
     const canRemove = () => !!(UI.state && UI.state.hub && UI.state.hub.perm && UI.state.hub.perm.media && UI.state.hub.perm.media.remove);
     const status = el('span', { class: 'hint hub-media-status', attrs: { 'data-literal': '' } });
-    const folderBtn = UI.saveFolderButton();
-    const bar = el('div', { class: 'hub-media-bar' }, [filter.el, el('span', { class: 'hub-grow' }), status, folderBtn, removeBtn, saveBtn, selectBtn]);
+    const folderRow0 = UI.saveFolderRow(); // Download location, in the settings (the gear)
+    // Photo backup's settings (this computer's side; phones that can say hub.state media.backup).
+    const backup = backupView();
+    const gearWrap = el('span', { class: 'gear-with-new' }, [UI.gearButton(() => backup.show(true))]);
+    const gearNew = UI.newPill ? UI.newPill('photo-backup') : null;
+    if (gearNew) gearWrap.append(gearNew);
+    const bar = el('div', { class: 'hub-media-bar' }, [filter.el, el('span', { class: 'hub-grow' }), status, removeBtn, saveBtn, selectBtn, gearWrap]);
     const grid = el('div', { class: 'hub-grid' });
     const sentinel = el('div', { class: 'hub-sentinel' });
     // Albums (a phone that lists them: media.albums): All, then each with its cover and count. The
@@ -80,7 +88,7 @@ UI.tab({
     let confirmBig = false;
     const bigRemove = UI.button(tr('Remove'), () => {
       if (!viewing) return;
-      if (!confirmBig) { confirmBig = true; bigRemove.textContent = tr('Remove from the phone?'); bigRemove.classList.add('danger'); return; }
+      if (!confirmBig) { confirmBig = true; bigRemove.say(tr('Remove from the phone?')); bigRemove.classList.add('danger'); return; }
       remove([viewing.id]);
     });
     // Copy and Share: the picture shown (the phone's large one, up to 1600 px), once it's here.
@@ -88,8 +96,8 @@ UI.tab({
     const bigCopy = UI.button(tr('Copy'), () => {
       if (!viewing || !bigData) return;
       Promise.resolve(UI.api.hub({ do: 'copyImage', data: bigData })).then(() => {
-        bigCopy.textContent = tr('Copied');
-        setTimeout(() => { bigCopy.textContent = tr('Copy'); }, 1500);
+        bigCopy.say(tr('Copied'));
+        setTimeout(() => bigCopy.say(tr('Copy'), false), 1500);
       }).catch(() => {});
     });
     const bigShare = UI.button(tr('Share'), () => {
@@ -99,14 +107,134 @@ UI.tab({
     // Open: in this computer's own app for pictures; on Windows also Open with (its list of apps).
     const bigOpen = UI.button(tr('Open'), () => viewing && bigData && UI.api.hub({ do: 'openImage', data: bigData, name: viewing.name }));
     bigOpen.title = tr('Open it in this computer’s app for pictures');
-    const winPc = /Win/.test(navigator.platform || navigator.userAgent);
     const bigOpenWith = UI.button(tr('Open with…'), () => viewing && bigData && UI.api.hub({ do: 'openImage', data: bigData, name: viewing.name, with: true }));
     const closeBtn = UI.button(tr('Close'), () => view(null));
+    // The bar's buttons as icons (their names as tooltips); a button that says something (Copied, Remove from
+    // the phone?, Save to …) shows its words beside the icon (.says).
+    const ICON = {
+      remove: 'M4 5.5h12 M8 5.5V4h4v1.5 M5.5 5.5l.8 11h7.4l.8-11 M8.5 8.5v5 M11.5 8.5v5',
+      copy: 'M7 7h9v9H7z M4 13V4h9',
+      open: 'M11 4h5v5 M16 4l-7 7 M14 11.5V16H4V6h4.5',
+      openWith: 'M4 4h5v5H4z M11 4h5v5h-5z M4 11h5v5H4z M11 11h5v5h-5z',
+      share: 'M10 3v10 M6.5 6.5L10 3l3.5 3.5 M5 10v6h10v-6',
+      save: 'M10 3v9 M6.5 8.5L10 12l3.5-3.5 M4 15.5h12',
+      close: 'M5 5l10 10 M15 5L5 15',
+    };
+    const iconize = (b, key, says) => {
+      const name = b.textContent;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 20 20');
+      svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', ICON[key]);
+      svg.append(path);
+      const label = el('span', { class: 'ibtn-label', text: name });
+      b.textContent = '';
+      b.append(svg, label);
+      b.classList.add('ibtn');
+      b.classList.toggle('says', !!says);
+      b.title = b.title || name;
+      b.setAttribute('aria-label', name);
+      // Its words: b.say(text, shown) keeps the icon.
+      b.say = (text, shown = true) => { label.textContent = text; b.setAttribute('aria-label', text); b.classList.toggle('says', shown); };
+      return b;
+    };
+    iconize(bigRemove, 'remove'); iconize(bigCopy, 'copy'); iconize(bigOpen, 'open'); iconize(bigOpenWith, 'openWith');
+    iconize(bigShare, 'share'); iconize(bigSave, 'save', true); iconize(closeBtn, 'close');
     const viewer = el('div', { class: 'hub-viewer', hidden: true }, [
       el('div', { class: 'hub-viewer-stage' }, [prev, bigImg, next]),
       el('div', { class: 'hub-viewer-bar' }, [el('div', { class: 'hub-grow' }, [bigName, bigSub]), bigRemove, bigCopy, bigOpen, bigOpenWith, bigShare, bigSave, closeBtn]),
     ]);
-    body.append(top.el, wrap, viewer);
+    const mainView = el('div', { class: 'gear-main' }, [top.el, wrap, viewer]);
+    body.append(mainView, backup.el);
+
+    // ---- Photo backup ----
+    function backupView() {
+      const backTo = UI.button(tr('Back'), () => show(false), 'small');
+      const onSw = UI.switch((v) => UI.api.hub({ do: 'backup', a: 'set', on: v }), { label: tr('Photo backup') });
+      const vidSw = UI.switch((v) => UI.api.hub({ do: 'backup', a: 'set', videos: v }), { label: tr('Videos too') });
+      const delSw = UI.switch((v) => UI.api.hub({ do: 'backup', a: 'set', deletes: v }), { label: tr('Remove here what’s removed on the phone') });
+      const note = el('div', { class: 'note warn', hidden: true, attrs: { 'data-literal': '' } });
+      const onRow = UI.row(tr('Back up to {me}'), tr('Copies the albums you pick into a folder on {me}, a folder for each album. New photos follow whenever the phone is connected over USB or Wi-Fi.'), [onSw]);
+      const vidRow = UI.row(tr('Videos too'), tr('Off: photos only.'), [vidSw]);
+      const delRow = UI.row(tr('Remove here what’s removed on the phone'), winPc ? tr('Moves {me}’s copy to the Recycle Bin. Only copies this backup made and that weren’t changed here.')
+        : tr('Moves {me}’s copy to the Trash. Only copies this backup made and that weren’t changed here.'), [delSw]);
+      const showBtn = UI.button(tr('Show'), () => UI.api.hub({ do: 'backup', a: 'show' }), 'small');
+      const changeBtn = UI.button(tr('Change…'), () => UI.api.hub({ do: 'backup', a: 'folder' }), 'small');
+      const defBtn = UI.button(tr('Default'), () => UI.api.hub({ do: 'backup', a: 'default' }), 'small');
+      const folderRow = UI.row(tr('Folder'), '', [showBtn, changeBtn, defBtn], { literalHint: true });
+      const nowBtn = UI.button(tr('Back up now'), () => UI.api.hub({ do: 'backup', a: 'now' }), 'small');
+      const stateRow = UI.row(tr('Status'), '', [nowBtn], { literalHint: true });
+      const settingsCard = UI.card(tr('Photo backup'), [onRow, vidRow, delRow, folderRow, stateRow]);
+      const albumBox = el('div');
+      const albumsCard = UI.card(tr('Albums'), [albumBox]);
+      const saveCard = UI.card(tr('Saving'), [folderRow0]);
+      const view = el('div', { class: 'gear-settings', hidden: true }, [el('div', { class: 'feed-back' }, [backTo]), saveCard, note, settingsCard, albumsCard]);
+      let open = false;
+      let picked = {};
+      let albumKey = '';
+      function show(on) {
+        open = on;
+        view.hidden = !on;
+        mainView.hidden = on;
+        if (!on) return;
+        if (UI.newSeen) UI.newSeen('photo-backup');
+        if (gearNew) gearNew.remove();
+        UI.api.hub({ do: 'backup', a: 'load' }); // its code loads now (nothing runs until it's on)
+        if (!albums.length && UI.hubReady(UI.state, 'media') && !UI.onBle(UI.state)) UI.hubAsk({ t: 'media.albums' });
+        render(UI.state);
+      }
+      function paintAlbums(b) {
+        const on = !!(b && b.on);
+        const key = JSON.stringify([albums.map((a) => [a.id, a.n]), picked, on]);
+        if (key === albumKey) return;
+        albumKey = key;
+        if (!albums.length) {
+          albumBox.replaceChildren(UI.row(tr('No albums yet'), tr('They show here once the phone is connected over USB or Wi-Fi.')));
+          return;
+        }
+        albumBox.replaceChildren(...albums.map((a) => {
+          const sw = UI.switch((v) => {
+            const next = { ...picked };
+            if (v) next[a.id] = a.name; else delete next[a.id];
+            picked = next;
+            UI.api.hub({ do: 'backup', a: 'set', albums: next });
+          }, { label: a.name });
+          sw.set(!!picked[a.id]);
+          return UI.row(a.name, tr(a.n === 1 ? '1 item' : '{count} items', { count: a.n.toLocaleString() }), [sw], { literal: true, literalHint: true });
+        }));
+      }
+      function render(s) {
+        if (!open || !s) return;
+        const h = s.hub || {};
+        const b = h.backup && h.backup.loaded !== false ? h.backup : null;
+        const phone = UI.phoneName(s);
+        let why = '';
+        if (!h.media) why = tr('Switch on Photos at the top of this page first.');
+        else if (!h.connected) why = tr('Connect {phone} to set up Photo backup.', { phone });
+        else if (UI.onBle(s)) why = tr('Photo backup works over USB or Wi-Fi, not Bluetooth.');
+        else if (h.perm && h.perm.media && !h.perm.media.backup) why = tr('Update TwinDesk on {phone} to use Photo backup.', { phone });
+        note.textContent = why;
+        note.hidden = !why;
+        if (!b) return;
+        picked = b.albums || {};
+        onSw.set(b.on); vidSw.set(b.videos); delSw.set(b.deletes);
+        for (const x of [onSw, vidSw, delSw]) x.disable(!b.can && !b.on);
+        folderRow.setHint(b.folder);
+        defBtn.hidden = !b.custom;
+        const n = Object.keys(picked).length;
+        stateRow.setHint(!b.on ? tr('Off')
+          : !n ? tr('Pick the albums to back up below.')
+            : b.state === 'copying' ? tr('Copying, {count} to go', { count: b.left })
+              : b.state === 'looking' ? tr('Looking for new photos…')
+                : b.state === 'error' ? tr('The folder can’t be written. Choose another one.')
+                  : !b.can ? tr('Waiting for the phone')
+                    : tr(b.done === 1 ? '1 item backed up' : '{count} items backed up', { count: b.done.toLocaleString() }));
+        nowBtn.disabled = !b.on || !n || !b.can || b.state === 'copying' || b.state === 'looking';
+        paintAlbums(b);
+      }
+      return { el: view, show, render };
+    }
 
     let items = []; // {id, video, at, w, h, size, name, dur, album}
     let nextKey = '';
@@ -248,8 +376,9 @@ UI.tab({
       viewing = it;
       viewer.hidden = !it;
       confirmBig = false;
-      bigRemove.textContent = tr('Remove');
+      bigRemove.say(tr('Remove'), false);
       bigRemove.classList.remove('danger');
+      zoomTo(1);
       bigRemove.hidden = !canRemove();
       bigData = '';
       paintBig();
@@ -280,8 +409,88 @@ UI.tab({
       if (i + d >= items.length - 6 && more && !asking) page1();
     }
 
+    // Zoom and pan: Ctrl+scroll zooms around the pointer, a double click zooms in (and back), a drag pans
+    // while zoomed. Scrolling without Ctrl goes to the next or previous one (pans while zoomed).
+    const stage = bigImg.parentElement;
+    let zoom = 1, tx = 0, ty = 0;
+    const paintZoom = () => {
+      bigImg.style.transform = zoom === 1 ? '' : `translate(${tx}px, ${ty}px) scale(${zoom})`;
+      bigImg.classList.toggle('zoomed', zoom > 1);
+    };
+    // Zoom to z keeping the point (cx, cy) of the stage (default its centre) where it is.
+    function zoomTo(z, cx, cy) {
+      z = Math.min(8, Math.max(1, z));
+      if (z === 1) { zoom = 1; tx = 0; ty = 0; return paintZoom(); }
+      const r = bigImg.getBoundingClientRect();
+      const ox = (cx == null ? r.left + r.width / 2 : cx) - (r.left + r.width / 2);
+      const oy = (cy == null ? r.top + r.height / 2 : cy) - (r.top + r.height / 2);
+      const k = z / zoom;
+      tx -= ox * (k - 1);
+      ty -= oy * (k - 1);
+      zoom = z;
+      paintZoom();
+    }
+    let wheelAt = 0;
+    stage.addEventListener('wheel', (e) => {
+      if (viewer.hidden) return;
+      e.preventDefault();
+      if (e.ctrlKey) return zoomTo(zoom * Math.pow(1.0018, -e.deltaY), e.clientX, e.clientY);
+      if (zoom > 1) { tx -= e.deltaX; ty -= e.deltaY; return paintZoom(); }
+      const now = Date.now();
+      if (now - wheelAt < 280 || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 4) return; // one photo per flick
+      wheelAt = now;
+      step((Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) > 0 ? 1 : -1);
+    }, { passive: false });
+    bigImg.addEventListener('dblclick', (e) => zoomTo(zoom > 1 ? 1 : 2.5, e.clientX, e.clientY));
+    bigImg.draggable = false;
+    bigImg.addEventListener('pointerdown', (e) => {
+      if (zoom === 1 || e.button !== 0) return;
+      e.preventDefault();
+      bigImg.setPointerCapture(e.pointerId);
+      let x = e.clientX, y = e.clientY;
+      const move = (ev) => { tx += ev.clientX - x; ty += ev.clientY - y; x = ev.clientX; y = ev.clientY; paintZoom(); };
+      const up = () => { bigImg.removeEventListener('pointermove', move); bigImg.removeEventListener('pointerup', up); bigImg.removeEventListener('pointercancel', up); };
+      bigImg.addEventListener('pointermove', move);
+      bigImg.addEventListener('pointerup', up);
+      bigImg.addEventListener('pointercancel', up);
+    });
+    // Right click: what the bar does, and zoom.
+    let menu = null;
+    const closeMenu = () => { if (menu) { menu.remove(); menu = null; } };
+    stage.addEventListener('contextmenu', (e) => {
+      if (viewer.hidden || !viewing) return;
+      e.preventDefault();
+      closeMenu();
+      const items = [
+        [zoom > 1 ? tr('Actual size') : tr('Zoom in'), () => zoomTo(zoom > 1 ? 1 : 2, e.clientX, e.clientY)],
+        null,
+        ...[[bigCopy, tr('Copy')], [bigOpen, tr('Open')], [bigOpenWith, tr('Open with…')], [bigShare, tr('Share')], [bigSave, bigSave.getAttribute('aria-label') || tr('Save')]]
+          .filter(([b]) => !b.hidden).map(([b, label]) => [label, () => b.click(), b.disabled]),
+        ...(bigRemove.hidden ? [] : [null, [tr('Remove from the phone'), () => { confirmBig = true; bigRemove.click(); }]]),
+      ];
+      menu = el('div', { class: 'hub-menu', attrs: { role: 'menu' } }, items.map((x) => {
+        if (!x) return el('div', { class: 'hub-menu-sep' });
+        const b = el('button', { class: 'hub-menu-item', text: x[0], attrs: { role: 'menuitem' } });
+        b.disabled = !!x[2];
+        b.onclick = () => { closeMenu(); x[1](); };
+        return b;
+      }));
+      document.body.append(menu);
+      const r = menu.getBoundingClientRect();
+      menu.style.left = Math.min(e.clientX, window.innerWidth - r.width - 8) + 'px';
+      menu.style.top = Math.min(e.clientY, window.innerHeight - r.height - 8) + 'px';
+      const first = menu.querySelector('button:not([disabled])');
+      if (first) first.focus();
+    });
+    document.addEventListener('mousedown', (e) => { if (menu && !menu.contains(e.target)) closeMenu(); }, true);
+    window.addEventListener('blur', closeMenu);
+
     document.addEventListener('keydown', (e) => {
       if (viewer.hidden || page.hidden) return;
+      if (menu && e.key === 'Escape') return closeMenu();
+      if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) { e.preventDefault(); return zoomTo(zoom * 1.25); }
+      if ((e.ctrlKey || e.metaKey) && e.key === '-') { e.preventDefault(); return zoomTo(zoom / 1.25); }
+      if ((e.ctrlKey || e.metaKey) && e.key === '0') { e.preventDefault(); return zoomTo(1); }
       if (e.key === 'Escape') view(null);
       else if (e.key === 'ArrowLeft') step(-1);
       else if (e.key === 'ArrowRight') step(1);
@@ -308,10 +517,11 @@ UI.tab({
     });
     UI.hubOn('media.albums', (m) => {
       albums = (Array.isArray(m.items) ? m.items : []).filter((a) => a && typeof a.id === 'string' && typeof a.name === 'string')
-        .map((a) => ({ id: a.id.slice(0, 24), name: a.name.slice(0, 100), n: Math.max(0, Number(a.n) || 0), cover: typeof a.cover === 'string' ? a.cover.slice(0, 40) : '' }));
+        .map((a) => ({ id: a.id.slice(0, 80), name: a.name.slice(0, 100), n: Math.max(0, Number(a.n) || 0), cover: typeof a.cover === 'string' ? a.cover.slice(0, 40) : '' }));
       if (album && !albums.some((a) => a.id === album)) { album = ''; reset(); }
       for (const a of albums) if (a.cover && !thumbs.get(a.cover)) covers.add(a.cover);
       paintAlbums();
+      backup.render(UI.state);
       askCovers();
     });
     UI.hubOn('media.delete', (m) => {
@@ -348,8 +558,9 @@ UI.tab({
 
     return (s) => {
       top.render(s);
-      folderBtn.update(s);
-      bigSave.textContent = tr('Save to {me}', { me: UI.fill('{me}') });
+      backup.render(s);
+      folderRow0.update(s);
+      bigSave.say(tr('Save to {me}', { me: UI.fill('{me}') }));
       const ready = UI.hubReady(s, 'media') && !UI.onBle(s); // over Bluetooth: the Wi-Fi Direct note only
       wrap.hidden = !ready;
       if (!ready) { loaded = false; view(null); return; }

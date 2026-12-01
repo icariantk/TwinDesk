@@ -34,11 +34,14 @@ test('start codes of 3 and 4 bytes', () => {
   assert.deepStrictEqual(nals(Buffer.concat([AUD, Buffer.from([0, 0, 1, 0x41, 1])])), [0, 6]);
 });
 
-test('ffmpeg’s H.264 as the windows’ packets', async () => {
+// (the stand-in is a #! script, which Windows can't run: there it is left out)
+test('ffmpeg’s H.264 as the windows’ packets', { skip: process.platform === 'win32' }, async () => {
   const t = new HevcToH264({ bin: fake(Buffer.concat([AUD, SPS, PPS, IDR, AUD, P1, AUD])) });
   const got = [];
   t.on('video', (p) => got.push(p));
-  await new Promise((r) => setTimeout(r, 400));
+  // The stand-in is a node process: its start takes longer than the 30 ms between its pieces.
+  for (let i = 0; i < 100 && got.length < 3; i++) await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 100));
   t.close();
   assert.strictEqual(got.length, 3);
   assert.deepStrictEqual([got[0].config, got[0].data], [true, Buffer.concat([SPS, PPS])]);

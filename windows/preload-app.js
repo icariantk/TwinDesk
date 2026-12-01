@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('macshare', {
   connectAddress: call('connectAddress'),
   refreshFound: call('refreshFound'),
   copyText: call('copyText'),
+  copyLiteral: call('copyLiteral'), // Activity: a notification or a call, text only
   deviceDo: call('deviceDo'),
   iosSign: call('iosSign'), iosSignIpa: call('iosSignIpa'), // TwinDesk iPhone (shared/iossign.js)
   setOverview: call('setOverview'),
@@ -47,6 +48,7 @@ contextBridge.exposeInMainWorld('macshare', {
   identifyDisplays: call('identifyDisplays'),
   setKeys: call('setKeys'),
   setApp: call('setApp'),
+  setProximityLock: call('setProximityLock'),
   setUpdates: call('setUpdates'),
   skipUpdate: call('skipUpdate'),
   unskipUpdate: call('unskipUpdate'),
@@ -63,12 +65,14 @@ contextBridge.exposeInMainWorld('macshare', {
   setMulti: call('setMulti'),
   setModules: call('setModules'), // General › Modules
   drop: call('drop'), // Drop (shared/drop-host.js)
-  soundRoute: call('soundRoute'), soundVolume: call('soundVolume'), // Audio › the mixer
+  unlocker: call('unlocker'), // Unlock other computers (shared/unlock-client.js)
+  soundRoute: call('soundRoute'), soundSpeakers: call('soundSpeakers'), soundOwn: call('soundOwn'), soundVolume: call('soundVolume'), // Audio › the mixer
   deckSave: call('deckSave'), deckTry: call('deckTry'), deckApps: call('deckApps'), deckState: call('deckState'), deckObs: call('deckObs'), deckSetObs: call('deckSetObs'), deckRun: call('deckRun'), deckPick: call('deckPick'), // the Deck page
   relaunch: call('relaunch'),
   setEncoder: call('setEncoder'),
   setAudio: call('setAudio'),
   camera: call('camera'),
+  setPads: call('setPads'), padState: (st) => ipcRenderer.send('padState', st), // Controller sharing (shared/pad-share.js)
   phoneMedia: call('phoneMedia'),
   phoneBtPick: call('phoneBtPick'),
   setTerminal: call('setTerminal'),
@@ -89,6 +93,8 @@ contextBridge.exposeInMainWorld('macshare', {
   resumeSend: call('resumeSend'),
   forgetSend: call('forgetSend'),
   clearFiles: call('clearFiles'),
+  showFileShelf: call('showFileShelf'),
+  revealDrop: call('revealDrop'), // Activity: show a received file by its index
   setShareOn: call('setShareOn'),
   chooseReceivedFolder: call('chooseReceivedFolder'),
   resetReceivedFolder: call('resetReceivedFolder'),
@@ -111,6 +117,7 @@ contextBridge.exposeInMainWorld('macshare', {
   phoneScreen: call('phoneScreen'),
   phoneCamera: call('phoneCamera'),
   takePhoto: call('takePhoto'),
+  scanDocument: call('scanDocument'),
   phoneListCameras: call('phoneListCameras'),
   phoneOpenApp: call('phoneOpenApp'),
   phoneCloseView: call('phoneCloseView'),

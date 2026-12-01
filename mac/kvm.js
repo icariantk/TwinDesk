@@ -31,6 +31,7 @@ class Kvm extends EventEmitter {
   constructor({ server, helper, getSettings, clipboard, input, drop, fileSend }) {
     super();
     Object.assign(this, { server, helper, getSettings, clipboard, input, drop, fileSend });
+    this.modMap = new (require('../shared/modmap.js').Mapper)(() => getSettings().keys.modMap); // Keyboard › Modifier keys; a key comes up as it went down
     this.dragOut = null; // id of our file drag while it is on the PC and not yet dropped
     this.dragOutPaths = null; // …and its files, for when it comes back home still held (kvm.home drag.back)
     this.heldMove = null; // moves while a drag from the PC is starting here (dragin.js arming)
@@ -307,6 +308,7 @@ class Kvm extends EventEmitter {
       .request('kvmConfig', {
         side: k.pcSide, resistancePx: k.resistancePx, keyboard: !!k.keyboard,
         crossingModifier: k.portalsOn ? '' : k.crossingModifier || '', // portals have their own keys
+        stayFullscreen: !!k.stayFullscreen, // #373 (FullscreenGuard.swift)
         driveOther: !!(portalsReady && this.linked && k.driveOther && k.mouse && this.server.current && this.server.current.os !== P.OS.IOS && !this.paused && !(this.locked && this.mode === 'home')),
         hotkey: this.getSettings().keys.hotkey || P.HOTKEY_MAC,
         emergencyKeys: require('./emergency-shortcut').valid(this.getSettings().keys.emergencyKeys),
@@ -452,6 +454,7 @@ class Kvm extends EventEmitter {
     if (prev !== mode) this.lockKey.reset();
     if (prev !== mode) this.helper.send('emergencyActive', { on: mode !== 'home' });
     if (prev !== mode) { // crossing either way: what our keys type (the layout may have changed)
+      this.modMap.reset();
       this.keys.reset();
       if (mode !== 'home') this.keys.refresh();
     }
@@ -508,6 +511,16 @@ class Kvm extends EventEmitter {
     this.acceptTimer = setTimeout(() => {
       if (this.mode === 'driving' && this.route === route) this.goHome(this._them('{them} didn’t answer'));
     }, P.KVM_TAKE_TIMEOUT_MS);
+  }
+
+  // File Shelf's portal (shared/file-shelf.js): files held over a device's Portal go on as a drag there,
+  // the pointer with them (as a file drag pushed through the screen edge), still held: let go drops them.
+  canPortalDrag() { return !!this.portalsReady && this._canDrive() && !!this.cfg.mouse && !this.locked && !!this.fileSend.dragOn && !!this.fileSend.peerDrag; }
+  portalDrag(paths) {
+    if (!this.canPortalDrag() || !Array.isArray(paths) || !paths.length) return false;
+    this.helper.send('capture', { on: true, mouse: true, keyboard: !!this.cfg.keyboard, swallowDrag: true });
+    this._take({ mouse: true, where: { side: P.opposite(this.cfg.pcSide), offset: 0.5 }, paths });
+    return true;
   }
 
   // Row 9: take our input home (helper stops capturing). Tells the PC unless it refused.
@@ -794,7 +807,7 @@ class Kvm extends EventEmitter {
           if (m.t === P.T.K_KEY_DOWN) this.drop.dragIn.cancel();
           return;
         }
-        ev = { t: m.t, code: this.server.keySwap(this.getSettings()) ? P.mapKeyFromOtherPlatform(m.code) : m.code };
+        { const swap = this.server.keySwap(this.getSettings()); ev = { t: m.t, code: this.modMap.map(m.t === P.T.K_KEY_DOWN, m.code, (c) => (swap ? P.mapKeyFromOtherPlatform(c) : c)) }; }
         if (this._lockKeyHere(ev)) return;
         ev.code = this.keys.code(m.t === P.T.K_KEY_DOWN, ev.code, m.ch, m.tx, m.im); // a shortcut's letter: our key for it
         if (!ev.code) return; // another alphabet's letter: typed as it is

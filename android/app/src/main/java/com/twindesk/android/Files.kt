@@ -95,6 +95,12 @@ class Files(core: Core) : Feature(core) {
     private val outgoing = java.util.concurrent.ConcurrentLinkedQueue<Outgoing>()
     private val outBatches = ConcurrentHashMap<String, OutBatch>()
     val recent = java.util.concurrent.CopyOnWriteArrayList<String>() // newest first, one line each
+    val recentAt = java.util.concurrent.CopyOnWriteArrayList<Long>() // when each of recent happened (Activity, ActivityPage.kt)
+    private fun logLine(line: String) {
+        recent.add(0, line); recentAt.add(0, System.currentTimeMillis())
+        while (recent.size > 20) recent.removeAt(recent.size - 1)
+        while (recentAt.size > recent.size) recentAt.removeAt(recentAt.size - 1)
+    }
     private val drags = ConcurrentHashMap<String, Int>() // drag id -> files announced (drag.start)
     private val dropped = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>()) // batches cancelled here: the rest of their offers refused
 
@@ -222,8 +228,7 @@ class Files(core: Core) : Feature(core) {
                 core.send(msg(Proto.T.FILE_CANCEL, "id" to f.id))
             }
             Notify.cancelFiles(core.ctx, b.key)
-            recent.add(0, tr("Cancelled sending {file}", "file" to b.name))
-            while (recent.size > 20) recent.removeAt(recent.size - 1)
+            logLine(tr("Cancelled sending {file}", "file" to b.name))
             core.changed()
         }
         batches[batchId]?.let { b ->
@@ -238,6 +243,7 @@ class Files(core: Core) : Feature(core) {
 
     fun clearRecent() {
         recent.clear()
+        recentAt.clear()
         core.changed()
     }
 
@@ -249,7 +255,7 @@ class Files(core: Core) : Feature(core) {
     fun activeLine(): String? {
         val inb = batches.values.firstOrNull()
         if (inb != null) return tr("Receiving {files} · {percent}%", "files" to trCount(inb.count, "file"), "percent" to pct(inb.got, inb.bytes))
-        val outb = outBatches.values.firstOrNull()
+        val outb = outBatches.values.firstOrNull { it.kind != "backup" } // Photo backup's: quiet
         if (outb != null) return tr("Sending {file} · {percent}%", "file" to outb.name, "percent" to pct(outb.sent, outb.bytes))
         return null
     }
@@ -645,13 +651,11 @@ class Files(core: Core) : Feature(core) {
         val what = if (b.tops.size == 1) b.tops.first() else trCount(b.tops.size, "item")
         if (b.paused) { // paused on the computer: not a failure, the rest comes on Resume there
             Notify.cancelFiles(core.ctx, b.key)
-            recent.add(0, tr("{what} from {from}: paused", "what" to what, "from" to from))
-            while (recent.size > 20) recent.removeAt(recent.size - 1)
+            logLine(tr("{what} from {from}: paused", "what" to what, "from" to from))
             core.changed()
             return
         }
-        recent.add(0, if (b.ok) tr("Received {what} from {from}", "what" to what, "from" to from) else tr("Some of {what} from {from}", "what" to what, "from" to from))
-        while (recent.size > 20) recent.removeAt(recent.size - 1)
+        logLine(if (b.ok) tr("Received {what} from {from}", "what" to what, "from" to from) else tr("Some of {what} from {from}", "what" to what, "from" to from))
         if (b.target.onDone != null) {
             Notify.cancelFiles(core.ctx, b.key)
             b.target.onDone.invoke(b)
@@ -927,7 +931,7 @@ class Files(core: Core) : Feature(core) {
         b.lastNote = now
         core.changed()
         // Over 5 MB: a notification with a live progress bar, as for files coming in.
-        if (b.bytes > 5L * 1024 * 1024) {
+        if (b.bytes > 5L * 1024 * 1024 && b.kind != "backup") { // Photo backup's: quiet
             b.shown = true
             Notify.files(core.ctx, b.key, tr("Sending {file} to {name}", "file" to b.name, "name" to (core.host?.name ?: tr("your computer"))), "${pct(b.sent, b.bytes)}%", pct(b.sent, b.bytes), null, up = true, cancel = b.id, pause = if (b.kind == "send") b.id else null)
             if (outBatches[b.id] == null) Notify.cancelFiles(core.ctx, b.key) // cancelled meanwhile
@@ -943,13 +947,13 @@ class Files(core: Core) : Feature(core) {
         outgoing.removeIf { it.batch == b.id }
         forgetOut(b.id)
         val to = core.host?.name ?: tr("your computer")
+        if (b.kind == "backup") { core.changed(); return } // Photo backup's: no line, no notification
         if (b.shown) Notify.files(core.ctx, b.key, if (m.optBoolean("ok")) tr("Sent {file}", "file" to b.name) else tr("Some files weren’t delivered"), tr("On {name}", "name" to to), null, null, up = true)
-        recent.add(0, if (m.optBoolean("ok")) tr("Sent {file} to {name}", "file" to b.name, "name" to to) else tr("{file} didn’t all arrive on {name}", "file" to b.name, "name" to to))
-        while (recent.size > 20) recent.removeAt(recent.size - 1)
+        logLine(if (m.optBoolean("ok")) tr("Sent {file} to {name}", "file" to b.name, "name" to to) else tr("{file} didn’t all arrive on {name}", "file" to b.name, "name" to to))
         core.changed()
     }
 
-    val sending: List<OutBatch> get() = outBatches.values.toList()
+    val sending: List<OutBatch> get() = outBatches.values.filter { it.kind != "backup" } // Photo backup's aren't shown
     val receiving: List<Batch> get() = batches.values.toList()
 
     companion object {

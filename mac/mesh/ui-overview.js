@@ -110,6 +110,7 @@ UI.tab({
     // QR code, and the full app over the standard one. It follows the selected phone.
     const adb = UI.adbCard();
     const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui-adb.js)
+    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui-adb.js)
     const qrPair = UI.qrPairCard ? UI.qrPairCard() : null; // pair a phone with a QR code (shared/ui-qrpair.js)
     const pairedList = el('div');
     const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui-web.js)
@@ -117,20 +118,31 @@ UI.tab({
     const devicesList = el('div');
 
     const doctor = UI.connectionDoctor ? UI.connectionDoctor('mac') : null;
-    body.append(
-      permCard,
-      UI.card('', [addrRow, ipRow]),
-      UI.card(tr('Nearby'), [discRow, foundList, ...bleRows], { actions: [refresh] }),
-      ...(qrPair ? [qrPair.el] : []),
-      hero,
-      ...(doctor ? [doctor.el] : []),
-      adb.el,
-      ...(tether ? [tether.el] : []),
-      UI.pair(UI.dir('m2w', m2w.map((x) => x.row)), UI.dir('w2m', w2m.map((x) => x.row))),
-      UI.card(tr('Devices'), [devicesList]),
-      UI.card(tr('Paired'), [pairedList]),
-      ...(webCard ? [webCard.el] : []),
-    );
+    // Three groups, as General's list: Nearby (this computer's addresses, who's around, pairing), Paired (and TwinDesk Web), Settings.
+    body.append(UI.groupedSections([
+      { id: 'nearby', title: tr('Nearby'), cards: [
+          permCard,
+          UI.card('', [addrRow, ipRow]),
+          UI.card(tr('Nearby'), [discRow, foundList], { actions: [refresh] }),
+          ...(qrPair ? [qrPair.el] : []),
+          hero,
+      ] },
+      { id: 'paired', title: tr('Paired'), cards: [
+          UI.pair(UI.dir('m2w', m2w.map((x) => x.row), { route: true }), UI.dir('w2m', w2m.map((x) => x.row), { route: true })),
+          UI.card(tr('Devices'), [devicesList]),
+          UI.card(tr('Paired'), [pairedList]),
+          ...(webCard ? [webCard.el] : []),
+      ] },
+      // An Android phone's wireless debugging, a page of its own (shared/ui-adb.js; hidden, and its link with it,
+      // without a connected phone).
+      { id: 'adb', title: tr('Wireless debugging'), cards: [adb.el] },
+      { id: 'settings', title: tr('Settings'), cards: [
+          UI.card(tr('Bluetooth'), bleRows),
+          ...(doctor ? [doctor.el] : []),
+          ...(tether ? [tether.el] : []),
+          ...(phoneNet ? [phoneNet.el] : []),
+      ] },
+    ]));
 
     let foundKey = '';
     let pairedKey = '';
@@ -160,7 +172,7 @@ UI.tab({
               dv.connected && !dv.selected ? UI.button(tr('Use'), () => api.selectPeer(dv.id), 'small') : null,
               dv.state === 'via' ? el('span', { class: 'pill muted', text: tr('via {name}', { name: (dv.via || [])[0] || tr('device') }) }) : UI.button(tr('Forget'), () => api.forgetPeer(dv.id), 'small'),
             ], { literal: true });
-            r.querySelector('.text').prepend(UI.osIcon(dv.os));
+            r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(dv) : dv.os));
             r.classList.add('with-ico');
             return r;
           })
@@ -201,7 +213,7 @@ UI.tab({
           const btn = label && UI.button(tr(label), () => api.pairWith(dev.id), `small${dev.invited ? ' primary' : ''}`);
           const r = UI.row(dev.name, dev.invited ? tr('{address} · wants to connect', { address: dev.address }) : dev.address,
             [online ? el('span', { class: 'pill good', text: tr('Connected') }) : known ? el('span', { class: 'pill muted', text: tr('Paired') }) : null, btn], { literal: true });
-          r.querySelector('.text').prepend(UI.osIcon(dev.os));
+          r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(dev) : dev.os));
           r.classList.add('with-ico');
           return r;
         });
@@ -212,7 +224,7 @@ UI.tab({
       // hero
       macName.textContent = s.macName;
       peerName.textContent = c ? c.name : p.Name;
-      peerDev.className = `device ${UI.osClass(p.os)}`;
+      peerDev.className = `device ${UI.osClass(p.ico || p.os)}`;
       if (UI.phoneWall && p.phone) peerDev.style.setProperty('--phone-wall', UI.phoneWall);
       else peerDev.style.removeProperty('--phone-wall');
       linkLine.className = `hero-link ${c ? 'up' : ''}`;
@@ -243,6 +255,8 @@ UI.tab({
       adb.update(s);
 
       if (tether) tether.update(s); // the phone's wireless debugging (shared/ui-adb.js)
+
+      if (phoneNet) phoneNet.update(s);
       if (qrPair) qrPair.update(s);
 
       for (const x of quick) {
@@ -267,7 +281,7 @@ UI.tab({
               // Switch to it (nearby): whatever the session is now, it ends.
               !online && near.has(x.id) ? UI.button(c ? tr('Switch') : tr('Connect'), () => api.pairWith(x.id), 'small') : null,
               UI.button(tr('Forget'), () => api.forget(x.id), 'small')], { literal: true });
-          r.querySelector('.text').prepend(UI.osIcon(x.os));
+          r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(x) : x.os));
           r.classList.add('with-ico');
           return r;
         })

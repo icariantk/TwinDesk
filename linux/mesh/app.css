@@ -163,7 +163,9 @@ select { padding: 3px 24px 3px 8px; border-radius: 6px; border: 1px solid var(--
 .banner-actions { display: flex; gap: 8px; }
 
 /* ---------- Windows additions ---------- */
-#nav li.gap { height: 10px; }
+#nav li.gap { height: 10px; } /* between groups: a space (the line is above General and About) */
+#nav li.gap.rule { height: 15px; position: relative; } /* a separator put in with Arrange */
+#nav li.gap.rule::after { content: ''; position: absolute; left: 14px; right: 14px; top: 7px; border-top: 1px solid var(--line); opacity: .7; }
 .nav-item .state.warn::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 input[type="text"], input[type="search"] { padding: 4px 8px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--control); box-shadow: var(--shadow); min-width: 190px; user-select: text; }
 input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
@@ -172,6 +174,8 @@ input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow
 .dir-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; align-items: start; }
 @media (max-width: 900px) { .dir-pair { grid-template-columns: 1fr; } }
 .dir-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+/* Stacked (one column, or the two directions one under the other): the same space as between cards */
+:not(.dir-pair) > .dir-card { margin-bottom: 16px; }
 .dir-head { display: flex; align-items: center; gap: 12px; padding: 13px 16px 12px; border-bottom: 1px solid var(--row-line); }
 /* Route head — device + name, a line ending in an arrowhead, the other device. */
 .route { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
@@ -224,7 +228,7 @@ input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow
 @keyframes drop-in { from { opacity: 0; transform: translateY(-10px) scale(0.98); } to { opacity: 1; transform: none; } }
 
 .dot { transition: background-color 0.3s; }
-.dot.good { animation: breathe 2.8s ease-in-out infinite; }
+.dot.good { animation: breathe 2.8s ease-in-out 3; }
 @keyframes breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(48, 185, 77, 0.45); } 50% { box-shadow: 0 0 0 3px rgba(48, 185, 77, 0); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -321,7 +325,7 @@ input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow
 .feature-art .fa-fold { fill: none; stroke: var(--fa2); stroke-width: 2; stroke-linejoin: round; }
 .feature-art .fa-band { fill: none; stroke: var(--fa2); stroke-width: 4; stroke-linecap: round; }
 .feature-art .fa-band.thin { stroke-width: 2.5; }
-.feature-art .fa-dash { fill: none; stroke: var(--fa2); stroke-width: 2.5; stroke-dasharray: 3 7; stroke-linecap: round; animation: fa-march 0.9s linear infinite; }
+.feature-art .fa-dash { fill: none; stroke: var(--fa2); stroke-width: 2.5; stroke-dasharray: 3 7; stroke-linecap: round; animation: fa-march 0.9s linear 8; }
 .feature-art .fa-orbit { fill: none; stroke: var(--fa2); stroke-width: 1.5; stroke-dasharray: 2 6; opacity: 0.6; }
 .feature-art .fa-ptr { fill: #fff; stroke: #1d1d1f; stroke-width: 1.2; stroke-linejoin: round; }
 .feature-art .fa-key { fill: var(--fa1); opacity: 0.45; }
@@ -344,8 +348,8 @@ input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow
 @keyframes fa-march { to { stroke-dashoffset: -20; } }
 @media (prefers-reduced-motion: reduce) { .feature-art .fa-dash { animation: none; } }
 /* With nothing connected, the switches of what needs a device are dimmed and can't be changed (shared/feature-art.js) */
-.no-peer .page:not(.free) .switch, .no-peer .page.free .dir-card .switch { opacity: 0.45; cursor: not-allowed; }
-.no-peer .page:not(.free) .switch:checked, .no-peer .page.free .dir-card .switch:checked { background: var(--faint); }
+.no-peer .page:not(.free) .switch:not(.local-setting), .no-peer .page.free .dir-card .switch { opacity: 0.45; cursor: not-allowed; }
+.no-peer .page:not(.free) .switch:not(.local-setting):checked, .no-peer .page.free .dir-card .switch:checked { background: var(--faint); }
 
 /* The dark icon on a dark appearance (the light one above). */
 @media (prefers-color-scheme: dark) {
@@ -356,3 +360,11 @@ input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow
    are see-through, which left it white with white text in dark mode. Solid colours for the list. */
 select option, select optgroup { background-color: #ffffff; color: #1d1d1f; }
 @media (prefers-color-scheme: dark) { select option, select optgroup { background-color: #2c2c2e; color: #f5f5f7; } }
+/* The sidebar's Show more: offline devices folded away (shared/sidebar-model.js fold) */
+.phones-more { display: block; width: 100%; margin: 2px 0 6px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--accent, #0a84ff); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.phones-more:hover { background: rgba(127, 127, 127, 0.12); }
+/* Mesh managers (shared/ui-meshmgr.js) and TwinDesk Professional's pill (shared/ui-fullkvm.js) */
+.mgr-gray .text { opacity: 0.55; }
+.mgr-sub-row { padding-left: 32px; }
+.mgr-sub { padding: 12px 16px 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.6; }
+.app-name .pro-pill, .pro-offer .pro-pill { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; vertical-align: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; line-height: 1.3; color: #fff; background: linear-gradient(#ff9f0a, #d2691e); white-space: nowrap; }

@@ -53,6 +53,10 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
     enabled: () => s().streamInput !== false && (!kvm || kvm.mode === 'home'),
     // Every device watching this Mac's stream (its own Stream has a session), each with its own key swap.
     bus: meshHub.bus, takes: (id) => stream.watching(id),
+    targetFor: (id, ch) => { // an extra stream's window: its display
+      const x = stream.extras && stream.extras.get(id) && stream.extras.get(id).get(ch);
+      return x && x.choice && x.choice.mode === 'mirror' ? displays.list().find((d) => Number(d.id) === Number(x.choice.displayId)) || null : null;
+    },
     swapKeys: (id) => { const x = id && meshHub.sessions.get(id); return s().keys.swapCtrlCmd !== false && P.keySwapNeeded(P.OS.MAC, x && x.peerOs); }, // never between two Macs
   });
   // The pair a device's queued copies belong to (While away): the one its session authenticated now.
@@ -153,13 +157,14 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
     selectedId: () => meshHub.selectedId, viewAs: 'getter', empty: { ready: false, why: null, user: null, alias: SshConfig.ALIAS },
     all: ['applySettings'], selected: ['openShell'],
   });
+  let sshAlias = (pid, name) => SshConfig.aliasFor(name, pid); // main.js: the mesh's nicknames (shared/term-names.js)
   const sshUnit = (pid) => {
     const x = meshHub.sessions.get(pid);
     if (!x || P.isPhoneOs(x.peerOs)) return;
     sshClient.ensure(pid, () => {
       const p = new (require('./phones').ScopedPhonePeer)(meshHub, meshHub.server, null);
       const u = new SshClient(p, s, {
-        alias: SshConfig.aliasFor(x.displayName(), pid), isDefault: () => meshHub.selectedId === pid,
+        alias: sshAlias(pid, x.displayName()), isDefault: () => meshHub.selectedId === pid,
         enabled: () => (consent ? consent.get(pid, 'terminal', 'in') : !!s().terminal.connectPc),
       });
       p.bind(pid); // after it listens: its 'client' now
@@ -176,6 +181,10 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   const audioPeer = new Peer(meshHub.audioRoute(), meshHub.server);
   // Sound: an Audio per device, both ways at once (audioset.js); the audio route stays the microphone's.
   const audio = new AudioSet({ Audio, Peer, hub: meshHub, audioHub: hub, stream, getSettings: s, saveSettings: () => store.saveSettings(s()) });
+  // This Mac's sound on more of its own speakers (Audio › This device › Choose devices), from the helper's capture,
+  // which leaves TwinDesk out: nothing played here is heard again.
+  const ownSound = new (require('../../shared/own-sound.js').OwnSound)({ settings: s, save: () => store.saveSettings(s()), onChange: () => audio.emit('change'), capture: hub, dir: require('path').join(__dirname, '..'), unsupported: 'The Mac’s sound capture isn’t running (Screen Recording for TwinDesk?), so nothing plays on more speakers' });
+  ownSound.apply();
   // Monitor 2 (another computer's screen here): its own route, as on Windows and Linux (hub.sticky). While
   // its window is open it stays with the device it shows, so a crossing that changes the selection doesn't
   // end the picture; open and showing nothing, it follows a device that starts sharing (#256); closed, it
@@ -188,7 +197,27 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
     viewTo = keep ? viewTo : h.selectedId;
     return viewTo;
   }, { remember: ['screen.state'] }); // whether that device shares its screen
-  const pcView = new PcView({ server: new Peer(viewRoute, meshHub.server), getSettings: s, saveSettings: () => store.saveSettings(s()) });
+  const { channel: screenCh } = require('../../shared/screen-ch.js');
+  const pcView = new PcView({ server: screenCh(new Peer(viewRoute, meshHub.server), 0), multi: true, getSettings: s, saveSettings: () => store.saveSettings(s()) });
+  // More screens of one computer (screen.state with ch): a window per stream, made when the first one
+  // starts and kept for the next time (at most 3 per computer). Nothing until then.
+  const extraViews = new Map(); // `${device}#${ch}` -> PcView
+  meshHub.bus.on(P.T.SCREEN_STATE, (m, from) => {
+    const ch = m && Number.isInteger(m.ch) && m.ch > 0 && m.ch <= 3 ? m.ch : 0;
+    if (!ch) return;
+    const k = from + '#' + ch;
+    let v = extraViews.get(k);
+    if (!v) {
+      if (m.on !== true) return;
+      const { ScopedPhonePeer } = require('./phones');
+      const peer = new ScopedPhonePeer(meshHub, meshHub.server, from);
+      v = new PcView({ server: screenCh(peer, ch), getSettings: s, saveSettings: () => store.saveSettings(s()) });
+      extraViews.set(k, v);
+      peer.inject(m); // it was made after this message went to the others
+    }
+    if (m.on === true && !v.isOpen) v.show();
+    else if (m.on !== true && v.isOpen) v.win.close(); // that stream stopped: its window goes
+  });
   pcViewRef = pcView;
   pcView.on('change', () => setImmediate(() => viewRoute.refresh())); // closed: it follows the selection again (later: never inside a move)
   meshHub.bus.on(P.T.SCREEN_STATE, (m, from) => {
@@ -292,6 +321,8 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   helper.start();
 
   return {
+    ownSound,
+    setSshAlias: (fn) => { sshAlias = fn; },
     helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, filesRelay, smb, apps, sshClient, audio, audioPeer, pcView, pcApps, hub, fileSend, notifs, history, fileClip, wake, appSend, updateAwake,
     shutdown() {
       pcView.shutdown();

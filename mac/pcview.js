@@ -15,6 +15,8 @@
 // Events: 'change' — this.view changed.
 'use strict';
 
+const Place = require('../shared/screen-place.js');
+
 const path = require('path');
 const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const { EventEmitter } = require('events');
@@ -26,9 +28,10 @@ const T = P.T;
 const POINTER = new Set([T.IN_MOVE, T.IN_DOWN, T.IN_UP, T.IN_WHEEL]);
 
 class PcView extends EventEmitter {
-  constructor({ server, getSettings, saveSettings }) {
+  // multi: Multi-device, it says in screen.policy that a window per extra stream opens (shared/screen-ch.js).
+  constructor({ server, getSettings, saveSettings, multi = false }) {
     super();
-    Object.assign(this, { server, getSettings, saveSettings });
+    Object.assign(this, { server, getSettings, saveSettings, multi });
     this.win = null;
     this.ready = false;
     this.queue = [];
@@ -48,7 +51,8 @@ class PcView extends EventEmitter {
     });
     server.on(`t:${T.SCREEN_STATE}`, (m) => {
       const was = this.remote;
-      this.remote = { on: !!m.on, mode: String(m.mode || ''), remote: m.remote !== false, modes: Array.isArray(m.modes) ? m.modes.slice(0, 4).map(String) : [] };
+      this.remote = { on: !!m.on, mode: String(m.mode || ''), remote: m.remote !== false, modes: Array.isArray(m.modes) ? m.modes.slice(0, 4).map(String) : [], place: typeof m.place === 'string' ? m.place.slice(0, 40) : '' };
+      this._place();
       if (!this.remote.on) this.startedByUs = false;
       this._toWin({ t: 'remote', ...this.remote });
       if (this.wantStart && this.remote.remote && !this.remote.on) this.control({ share: true });
@@ -114,7 +118,7 @@ class PcView extends EventEmitter {
     const d = screen.getPrimaryDisplay();
     const even = (v) => Math.round(v / 2) * 2;
     const watching = this.isOpen && !this.win.isMinimized();
-    this.server.sendToClient({ t: T.SCREEN_POLICY, accept: watching, width: even(d.size.width), height: even(d.size.height) });
+    this.server.sendToClient({ t: T.SCREEN_POLICY, accept: watching, width: even(d.size.width), height: even(d.size.height), ...(this.multi ? { multi: true } : {}) });
   }
 
   // Start/stop the PC's sharing or switch its mode (it obeys when its "remote" setting allows).
@@ -170,9 +174,17 @@ class PcView extends EventEmitter {
     return I18n.create(I18n.resolveLanguage(settings.ui && settings.ui.language, app.getLocale()));
   }
 
+  // Multi-device: the sharer's map put this screen on one of this Mac's monitors (shared/screen-place.js).
+  _place() {
+    const w = this.win && !this.win.isDestroyed() ? this.win : null;
+    if (!w) return Place.drop(this);
+    Place.set(this, w, this.remote && this.remote.on ? this.remote.place : '');
+  }
+
   _open() {
     if (this.win && !this.win.isDestroyed()) {
       this.win.show();
+      this._place();
       return;
     }
     const name = this.server.current && this.server.current.name;
@@ -213,6 +225,7 @@ class PcView extends EventEmitter {
         return true;
       },
     });
+    this._place();
     win.on('minimize', () => this._policy()); // paused: the PC stops capturing
     win.on('restore', () => this._policy());
     win.on('blur', () => {
@@ -220,6 +233,7 @@ class PcView extends EventEmitter {
       this._toWin({ t: 'blur' });
     });
     win.on('closed', () => {
+      Place.drop(this);
       this._releaseKeys();
       if (this.win === win) this.win = null;
       this.ready = false;

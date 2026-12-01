@@ -83,6 +83,7 @@ class Kvm {
     this.selBack = null; // the device selected before a crossing selected the partner, until it accepts (#245)
     this.lockAt = 0;
     this.lockKey = new CL.LockKey(() => this.settings.keys.lockKeys);
+    this.jumpKeys = new (require('../../shared/jumpkeys.js').JumpKeys)(() => this.cfg.jumps, (id) => this.jumpTo(id)); // jump shortcuts while driving
 
     const hub = this.hub;
     const bus = hub.bus;
@@ -399,6 +400,7 @@ class Kvm {
       resistancePx: k.resistancePx,
       hotkey: this.settings.keys.hotkey || P.HOTKEY_WIN,
       crossingModifier: Crossing.modifier(k.crossingModifier),
+      stayFullscreen: !!k.stayFullscreen, // #373
       emergencyKeys: Crossing.emergency(this.settings.keys.emergencyKeys),
       driveOther: sides.length > 0,
       keyboard: !!k.keyboard,
@@ -525,7 +527,7 @@ class Kvm {
       case 'hotkey': {
         const k = this.cfg;
         if (!this.hub.bus.connectedIds().length) break; // nothing connected: the hotkey does nothing (no sharing to switch)
-        if (k.hotkeySwitch && !k.mouse && k.keyboard && this.linked) {
+        if (false && k.hotkeySwitch && !k.mouse && k.keyboard && this.linked) { // keyboard-only switching is one-to-one only
           if (this.mode !== 'home') this.home();
           else if (!this._canDrive()) {
             if (this.connected && !k.driveOther) this._note('Mouse and keyboard to the other computer is off');
@@ -560,10 +562,11 @@ class Kvm {
         if (this.mode === 'driven' && !this.locked && !this.cfg.syncPads) this._sendHome(undefined, '');
         break;
       case 'return':
-        if (this.mode === 'driven' && !this.locked) this._onReturn(msg);
+        if (this.mode === 'driven' && !this.locked) { this._flash(E.SIDES.includes(msg.side) ? msg.side : null, true); this._onReturn(msg); }
         break;
       case 'ev':
         if (this.mode === 'driving' && msg.ev && K_TYPES.has(msg.ev.t)) {
+          if (this.jumpKeys.intercept(msg.ev)) break; // a jump shortcut: to that device, not typed there
           if (this.local && this.local.drives(this.partner) && this._lockKeyHere(msg.ev)) break; // a phone has no lock key: ours counts there
           if (this.fileClip && this.fileClip.intercept(msg.ev)) { this.lanes.drive.skip(msg.ev, this._driveWss); break; } // copy/paste shortcut: done over there
           if (msg.ev.t === T.K_MOVE) { // moves are summed (shared/kvm-moves.js)
@@ -610,6 +613,8 @@ class Kvm {
     const drag = paths.length ? this.fileDrop.prepareDrag(paths) : null;
     if (msg.drag) console.log('[drag] out to ' + this._dragName(id) + ': ' + (drag ? drag.count + ' item(s)' : 'not sent (' + this._dragWhyNot(id, paths) + ')'));
     this._take({ side: P.opposite(side), offset: r.offset, ...(drag ? { drag: { count: drag.count } } : {}) }, id, before);
+    this._flash(side, true);
+    this.leftBy = side; // the pointer comes back across it (the arriving animation)
     if (!drag && msg.moving && this.onMoveWindow) this.onMoveWindow(msg, id); // a window grabbed with the move key (main.js)
     if (drag) { // order: kvm.take, drag.start, then the files
       this.fileDrop.beginDrag(drag);
@@ -806,7 +811,16 @@ class Kvm {
     if (m.mouse !== false) {
       this.helper.send('place', E.SIDES.includes(m.side) ? { side: m.side, offset: Number(m.offset) || 0 } : { center: true });
       this._armReturn();
+      this._flash(E.SIDES.includes(m.side) ? m.side : null, false);
     }
+  }
+
+  // The crossing animation (../edgeflash.js, X11 with a compositor): arriving, once the helper placed
+  // the pointer.
+  _flash(side, leaving) {
+    if (!this.helper.composited) return;
+    const go = () => require('../edgeflash').play({ side: side || null, leaving, composited: true });
+    if (leaving) go(); else setTimeout(go, 60);
   }
 
   // The sides of this computer that have a device behind them (the layout): the helper watches them while
@@ -1021,6 +1035,23 @@ class Kvm {
     this.helper.send('emergencyActive', { on: false });
   }
 
+  // Jump shortcuts (kvm.jumps; Mouse › Screen and Keyboard): the pointer straight to device `id`, coming in by
+  // its edge that faces this computer (its middle), as if it had crossed; 'self' brings everything home.
+  jumpTo(id) {
+    if (id === 'self') { this.home(); return true; }
+    if (!id || this.mode === 'driven' || this.locked || !this.cfg.mouse || !this._canDriveTo(id)) return false;
+    if (this.mode === 'driving') {
+      if (this.partner === id) return true;
+      this._release('');
+    }
+    const before = this.hub.selectedId;
+    if (!this.hub.select(id)) return false;
+    const side = this._sideOf(id);
+    this.helper.send('capture', { on: true, mouse: true, keyboard: !!this.cfg.keyboard });
+    this._take({ side: side ? P.opposite(side) : 'left', offset: 0.5 }, id, before);
+    return true;
+  }
+
   home() {
     if (this.mode === 'driving') this._release('');
     else if (this.mode === 'driven') this._sendHome(undefined);
@@ -1057,6 +1088,7 @@ class Kvm {
     if (mode !== 'driving') this.moves.drop();
     if (was !== mode) console.log('[kvm] ' + was + ' -> ' + mode + ' (partner ' + (this.partner || '-') + ')' + (message ? ': ' + message : ''));
     if (mode === 'home') this.partner = null;
+    if (was === 'driving' && mode === 'home' && this.cfg && this.cfg.mouse) this._flash(this.leftBy || null, false); // the pointer is back
     if (was !== mode && this.onWhere) this.onWhere(mode, was); // the switching popup (main.js)
     if (mode === 'home' && this.dragPending) { // went home before releasing: the files don't go
       this.dragPending = false;

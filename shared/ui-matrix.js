@@ -4,7 +4,7 @@
 // receivers in columns; a cell is on when the row's device sends it and the column's takes it, lit when
 // they're connected now; the reason on hover. This computer's row (what it sends) and column (what it
 // takes) are switches; every other device's cells are theirs, shown as they told.
-//   const mx = MeshMatrix.create({ toggle(id, feature, dir, on) })
+//   const mx = MeshMatrix.create({ toggle(id, feature, dir, on), feature? })   feature: that one only (a feature page's grid)
 //   body.append(mx.el); mx.render(state.matrix)
 // Notifications are not in it: the Notifications page has their grid (MeshMatrix.notifs), where a cell
 // says All, the number of apps, or Off, and selecting one of this computer's cells opens its panel.
@@ -20,7 +20,7 @@
   function create(opts) {
     const t = (k, v) => I18n.t(k, v);
     const el = UI.el('div', { class: 'mx' });
-    let feature = 'clipboard';
+    let feature = opts.feature || 'clipboard'; // opts.feature: one feature only (its page's grid), no picker
     let last = null;
     const seg = UI.segmented(Object.keys(LABELS).map((k) => ({ value: k, label: t(LABELS[k]) })), (v) => {
       feature = v;
@@ -28,12 +28,13 @@
       draw();
     });
     seg.set(feature);
+    if (opts.feature) seg.el.hidden = true;
     const grid = UI.el('div', { class: 'mx-grid', attrs: { role: 'grid' } });
     const hint = UI.note('info', t('Rows send to columns. This computer’s row and column can be changed here.'));
     el.append(seg.el, grid, hint);
 
     const head = (d) => {
-      const h = UI.el('div', { class: 'mx-head' + (d.self ? ' self' : ''), attrs: { 'data-literal': '' } }, [UI.osIcon(d.os), UI.el('span', { text: d.name })]);
+      const h = UI.el('div', { class: 'mx-head' + (d.self ? ' self' : ''), attrs: { 'data-literal': '' } }, [UI.osIcon(UI.osOf ? UI.osOf(d) : d.os), UI.el('span', { text: d.name })]);
       h.title = d.name;
       return h;
     };
@@ -167,11 +168,33 @@
       if (mode !== 'some') return;
       const apps = appsOf(from);
       if (!apps.length) { panel.append(UI.el('div', { class: 'hint', text: t('Apps appear after their first notification') })); return; }
-      for (const a of apps) {
+      // Which apps: in a pop-up, so the grid keeps its room (Configure).
+      const shown = apps.length - hiddenOf(from);
+      panel.append(UI.el('div', { class: 'hint', text: t('{shown} of {count} apps', { shown, count: apps.length }) }),
+        UI.button(t('Configure'), () => configure(from, to), 'small'));
+    }
+
+    // The apps of one cell in a centred pop-up: a switch each, applied as it's changed; Done closes it.
+    function configure(from, to) {
+      const el = UI.el;
+      const list = UI.card('', appsOf(from).map((a) => {
         const sw = UI.switch((v) => opts.setApp(from, a.app, a.name, v), { label: a.name });
         sw.set(!a.hidden);
-        panel.append(UI.row(a.name, '', [sw], { literal: true }));
-      }
+        return UI.row(a.name, '', [sw], { literal: true });
+      }), { cls: 'ng-apps keep-on' });
+      const dlg = el('dialog', { class: 'sf-dialog' });
+      const close = () => { try { dlg.close(); } catch (_) { /* gone */ } dlg.remove(); };
+      dlg.append(el('div', { class: 'sf-sheet', attrs: { role: 'dialog', 'aria-modal': 'true' } }, [
+        el('div', { class: 'sf-editor', attrs: { 'data-literal': '' } }, [
+          el('h2', { text: `${nameOf(from)} → ${nameOf(to)}` }),
+          el('div', { class: 'hint', text: t('Notifications from these apps show here') }),
+          list,
+          el('div', { class: 'sf-foot' }, [el('span', { class: 'sf-grow' }), UI.button(t('Done'), close, 'primary')]),
+        ]),
+      ]));
+      dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+      document.body.append(dlg);
+      dlg.showModal();
     }
 
     function draw() { drawGrid(); drawPanel(); }

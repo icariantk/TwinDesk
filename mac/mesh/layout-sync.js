@@ -53,6 +53,10 @@ class LayoutSync {
     this.online = opts.online || (() => true);
     this.myDisplays = opts.myDisplays || (() => []);
     this.displaysStorage = opts.displaysStorage || null;
+    // phoneDisplays optional () -> { phoneId: displays } of the phones connected here (#375): sent with
+    // ours, so every device draws a phone or tablet at its real size and way round
+    this.phoneDisplays = opts.phoneDisplays || (() => ({}));
+    this._phonesKey = '';
     this.onChange = opts.onChange || (() => {});
     this.pool = new Pool({ name: 'layout', selfId: this.selfId, peers: () => this._peers() });
     this.dpool = new Pool({ name: 'displays', selfId: this.selfId, peers: () => this._peers() });
@@ -84,7 +88,7 @@ class LayoutSync {
 
   // Every device's displays: ours now, the others' as they sent them (none: a usual screen).
   allDisplays() {
-    return { ...this.displays, [this.selfId]: normalizeDisplays(this.myDisplays()) };
+    return { ...this.displays, ...this._phonesNow(), [this.selfId]: normalizeDisplays(this.myDisplays()) };
   }
 
   // Our displays changed (plugged, turned, scaled): every device gets them.
@@ -94,7 +98,28 @@ class LayoutSync {
   }
 
   _publishDisplays() {
-    this.dpool.publish({ t: DISPLAYS, displays: normalizeDisplays(this.myDisplays()) });
+    const phones = this._phonesNow();
+    this.dpool.publish({ t: DISPLAYS, displays: normalizeDisplays(this.myDisplays()), ...(Object.keys(phones).length ? { phones } : {}) });
+  }
+
+  // The phones connected here, with a screen they reported (at most 8).
+  _phonesNow() {
+    const out = {};
+    const all = this.phoneDisplays() || {};
+    for (const id of Object.keys(all).slice(0, 8)) {
+      const list = normalizeDisplays(all[id]);
+      if (id && id !== this.selfId && list.length) out[id] = list;
+    }
+    return out;
+  }
+
+  // A phone here connected, left or turned: the others hear of it only when its screen changed.
+  phonesChanged() {
+    const key = JSON.stringify(this._phonesNow());
+    if (key === this._phonesKey) return;
+    this._phonesKey = key;
+    this._publishDisplays();
+    this.onChange();
   }
 
   _onDisplays(m, from) {
@@ -102,7 +127,18 @@ class LayoutSync {
     if (!r.fresh || !r.msg || typeof r.msg.o !== 'string' || r.msg.o === this.selfId) return;
     const list = normalizeDisplays(m.displays);
     const id = r.msg.o;
-    if (JSON.stringify(this.displays[id] || []) === JSON.stringify(list)) return;
+    // The phones on that device: only phones (a computer describes its own screens), kept as last seen
+    let phonesChanged = false;
+    if (m.phones && typeof m.phones === 'object') {
+      for (const pid of Object.keys(m.phones).slice(0, 8)) {
+        if (!pid || pid === this.selfId || pid === id || !this._isPhone(pid)) continue;
+        const pl = normalizeDisplays(m.phones[pid]);
+        if (!pl.length || JSON.stringify(this.displays[pid] || []) === JSON.stringify(pl)) continue;
+        this.displays[pid] = pl;
+        phonesChanged = true;
+      }
+    }
+    if (!phonesChanged && JSON.stringify(this.displays[id] || []) === JSON.stringify(list)) return;
     if (list.length) this.displays[id] = list;
     else delete this.displays[id];
     if (this.displaysStorage) this.displaysStorage.set({ ...this.displays });
@@ -136,7 +172,7 @@ class LayoutSync {
     const v = this.view();
     const ids = Object.keys(v.cells);
     if (!ids.includes(id)) return { left: [], right: [], top: [], bottom: [] };
-    return W.stretches(this.world(), this.allDisplays(), ids, id, (x) => this._present(x), (x) => this._isPhone(x), this.skips());
+    return W.stretches(this.world(), this.allDisplays(), ids, id, (x) => this._present(x), (x) => this._isPhone(x), this._crossOpts());
   }
 
   // For the helper: the sides with somewhere to go, and the zones along them (only where monitors touch).
@@ -154,7 +190,7 @@ class LayoutSync {
     const v = this.view();
     const ids = Object.keys(v.cells);
     if (!ids.includes(fromId)) return null;
-    return W.cross(this.world(), this.allDisplays(), ids, fromId, side, offset, (x) => this._present(x), (x) => this._isPhone(x), this.skips());
+    return W.cross(this.world(), this.allDisplays(), ids, fromId, side, offset, (x) => this._present(x), (x) => this._isPhone(x), this._crossOpts());
   }
 
   // The pointer comes home through `side` from device dev at `offset`: kept where that side touches dev.
@@ -162,7 +198,7 @@ class LayoutSync {
     const v = this.view();
     const ids = Object.keys(v.cells);
     if (!ids.includes(this.selfId) || !ids.includes(dev)) return offset;
-    return W.land(this.world(), this.allDisplays(), ids, this.selfId, side, offset, dev, (x) => this._present(x), (x) => this._isPhone(x), this.skips());
+    return W.land(this.world(), this.allDisplays(), ids, this.selfId, side, offset, dev, (x) => this._present(x), (x) => this._isPhone(x), this._crossOpts());
   }
 
   // A person's edit on the monitor map: device id dropped with its top-left at (x, y) in the plane;
@@ -183,6 +219,19 @@ class LayoutSync {
   // tab's switch; in the layout, so every device follows the same rule).
   skips() {
     return this.layout.skip !== false;
+  }
+
+  // How the pointer crosses: offline computers passed or not, and who takes the whole edge (#376).
+  _crossOpts() {
+    return { skip: this.skips(), whole: new Set(this.layout.whole || []) };
+  }
+
+  // A person's edit (Multi-device › map): device id takes the whole edge of a monitor it alone touches.
+  setWhole(id, on) {
+    const r = L.setWhole(this.layout, id, on, this.selfId);
+    if (!r.ok) return false;
+    this._commit(r.layout);
+    return true;
   }
 
   setSkip(on) {
@@ -269,7 +318,7 @@ class LayoutSync {
       }
     }
     return { rev: this.layout.rev, by: this.layout.by, cells: v.cells, grid: L.grid(v), targets, reach,
-      map: { arranged: !!this.layout.world, skip: this.skips(), world, monitors, online, edges, blocked, phones: ids.filter((id) => this._isPhone(id)) } };
+      map: { arranged: !!this.layout.world, skip: this.skips(), whole: [...(this.layout.whole || [])], world, monitors, online, edges, blocked, phones: ids.filter((id) => this._isPhone(id)) } };
   }
 
   // A person's edit: device id goes to cell (x, y); a device that was there moves to id's old cell.

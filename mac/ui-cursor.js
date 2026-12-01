@@ -7,7 +7,7 @@ UI.tab({
   id: 'cursor',
   group: 'Input',
   order: 20,
-  for: ['computer', 'android'], // iOS takes no mouse or keyboard from an app (shared/ui-kinds.js)
+  for: ['computer', 'android', 'tv'], // iOS takes no mouse or keyboard from an app (shared/ui-kinds.js)
   title: I18n.t('Mouse'),
   desc: I18n.t('Move the pointer off the edge of the screen to go to the other computer.'),
   color: 'linear-gradient(#ffb340, #ff9500)',
@@ -41,6 +41,7 @@ UI.tab({
       { value: 'Shift', label: '⇧ Shift' },
     ], (v) => api.setKvm({ crossingModifier: v }));
     crossingModifier.el.setAttribute('aria-label', I18n.t('Hold key to switch'));
+    const stayFull = UI.switch((v) => api.setKvm({ stayFullscreen: v }), { label: I18n.t('Stay while an app is fullscreen') }); // #373
     let crossingModifierRow;
     const speed = UI.slider({ min: 0.25, max: 4, step: 0.25, format: (v) => `${v.toFixed(2)}×` }, (v) => api.setKvm({ speed: v }));
     const reverse = UI.switch((v) => api.setKvm({ reverseScroll: v }), { label: I18n.t('Reverse scrolling') });
@@ -74,7 +75,7 @@ UI.tab({
     const via = UI.segmented([{ value: 'auto', label: I18n.t('Auto') }, { value: 'adb', label: I18n.t('Full (ADB)') }, { value: 'phone', label: I18n.t('Limited (Accessibility)') }],
       (v) => api.setPhone(v === 'auto' ? { input: 'adb', inputPicked: false } : { input: v, inputPicked: true }));
     // With a phone: its own card on top, with the way to its wireless debugging (Connection).
-    const adbBtn = UI.button(I18n.t('Wireless Debugging'), () => UI.go('connection'), 'small');
+    const adbBtn = UI.button(I18n.t('Wireless Debugging'), () => (UI.goSection ? UI.goSection('connection', 'adb') : UI.go('connection')), 'small');
     const viaRow = UI.row(I18n.t('Control the phone with'), '', [via.el, adbBtn]);
     const viaCard = UI.card(I18n.t('Phone'), [viaRow]);
     // A row whose label follows the other computer's name (UI.names fills it on render).
@@ -85,19 +86,32 @@ UI.tab({
     };
     let driven2 = null;
     let speedRow = null;
+    // Hotkey (double-tap: cursor sharing on or off), here from the Keyboard page, in every edition.
+    const hotkey = UI.select(Object.entries(UI.HOTKEYS).map(([value, label]) => ({ value, label })), (v) => UI.api.setKeys({ hotkey: v }));
+    const hotkeyCard = UI.card(I18n.t('Hotkey'), [UI.row(I18n.t('Hotkey'), I18n.t('Double-tap to turn cursor sharing on or off'), [hotkey])]);
     body.append(
-      status,
-      viaCard,
-      UI.pair(
+      // Groups, as General's list; one shows only while it has something.
+      UI.groupedSections([
+        { id: 'sharing', title: I18n.t('Sharing'), cards: [
+          status,
+          viaCard,
+          UI.pair(
         UI.dir('m2w', [peerRow(I18n.t('Use {me}’s mouse and keyboard on {name}'), I18n.t('Push the pointer past the edge'), [drive])]),
         UI.dir('w2m', [driven2 = peerRow(I18n.t('Use {name}’s mouse and keyboard on {me}'), '', [driven])]),
       ),
-      lock.el,
-      UI.card(I18n.t('Emergency return'), [UI.row(I18n.t('Return shortcut'), I18n.t('Stops input sharing and returns the pointer if the input helper responds. Set separately on each Mac.'), [emergencyKey.el])]),
-      UI.card(I18n.t('Where the other computer is'), [map.el]),
-      UI.card(I18n.t('Feel'), [
+          hotkeyCard,
+        ] },
+        { id: 'screen', title: I18n.t('Screen'), cards: [
+          UI.card(I18n.t('Where the other computer is'), [map.el]),
+          portals.el,
+        ] },
+        { id: 'feel', title: I18n.t('Look and feel'), cards: [
+          lock.el,
+          UI.card(I18n.t('Emergency return'), [UI.row(I18n.t('Return shortcut'), I18n.t('Stops input sharing and returns the pointer if the input helper responds. Set separately on each Mac.'), [emergencyKey.el])]),
+          UI.card(I18n.t('Feel'), [
         UI.row(I18n.t('Edge resistance'), I18n.t('Push a little further to cross'), [resistance]),
         crossingModifierRow = UI.row(I18n.t('Hold key to switch'), I18n.t('Hold this key when leaving this Mac. On return, the other computer needs a compatible version.'), [crossingModifier.el]),
+        UI.row(I18n.t('Stay while an app is fullscreen'), I18n.t('The pointer doesn’t leave at an edge while a game, video or presentation fills the screen. The hotkey still switches.'), [stayFull.el]),
         speedRow = peerRow(I18n.t('Pointer speed here'), '', [speed]),
         peerRow(I18n.t('Reverse scrolling from {name}'), '', [reverse]),
         UI.row(I18n.t('Scrolling speed here'), I18n.t('Another computer’s mouse wheel on this Mac'), [scrollSpeed]),
@@ -105,12 +119,16 @@ UI.tab({
         syncRow,
         shakeRow,
       ]),
-      UI.card(I18n.t('Not on the same network'), [bleRow]),
-      UI.card(I18n.t('Crowded Wi-Fi'), [bleInputRow]),
-      portals.el, // at the very bottom
+        ] },
+        { id: 'more', title: I18n.t('More'), cards: [
+          UI.card(I18n.t('Not on the same network'), [bleRow]),
+          UI.card(I18n.t('Crowded Wi-Fi'), [bleInputRow]),
+        ] },
+      ]),
     );
 
     return (s) => {
+      hotkey.set((s.keys && s.keys.hotkey) || 'AltRight');
       if (s.net) {
         bleInputOn = s.net.bleInput === true;
         bleInput.set(bleInputOn);
@@ -134,6 +152,7 @@ UI.tab({
       resistance.set(k.resistancePx);
       crossingModifierRow.hidden = !!s.mesh;
       crossingModifier.set(k.crossingModifier || '');
+      stayFull.set(!!k.stayFullscreen);
       // Portals have their own keys: Hold key to switch steps aside while they're on.
       crossingModifier.el.disabled = !!k.portalsOn;
       crossingModifierRow.setHint(k.portalsOn ? I18n.t('Off while cursor portals are on: each portal has its own key to hold.') : I18n.t('Hold this key when leaving this Mac. On return, the other computer needs a compatible version.'));

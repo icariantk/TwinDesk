@@ -15,22 +15,27 @@ UI.tab({
   // other computer per pair (pair.sync), so flipping it there flips it here.
   master: { get: (s) => s.notifs.send || s.notifs.receive, set: (v) => UI.api.setNotifs({ send: v, receive: v }) },
   badge: (s) => (s.notifs.send || s.notifs.receive ? 'on' : ''),
-  build(body) {
+  build(body, page) {
     const { el, api } = UI;
+    const batteryLabel = I18n.t('Phone battery alerts');
+    const batterySw = UI.switch((v) => api.setNotifs({ batteryAlerts: v }), { label: batteryLabel });
+    batterySw.el.classList.add('local-setting');
+    // Keep the battery switch above the sync introduction, outside the hidden page body.
+    page.insertBefore(UI.card('', [
+      UI.row(batteryLabel, I18n.t('When the phone’s battery falls to 15% or reaches 100% while charging'), [batterySw]),
+    ], { cls: 'keep-on' }), page.querySelector('.feature-art') || body);
     const hideSw = UI.switch((v) => api.setNotifs({ hideText: v }), { label: I18n.t('Hide message text') });
     const hideRow = UI.row(I18n.t('Hide message text'), I18n.t('Only the app and the title'), [hideSw]);
     const note = UI.note('info', '');
     const pair = UI.dirCards(
       { on: { get: (s) => s.notifs.receive, set: (v) => api.setNotifs({ receive: v }) }, label: I18n.t('Show {name}’s notifications on {me}'), rows: [] },
-      { on: { get: (s) => s.notifs.send, set: (v) => api.setNotifs({ send: v }) }, label: I18n.t('Show {me}’s notifications on {name}'), rows: [hideRow] },
+      { on: { get: (s) => s.notifs.send, set: (v) => api.setNotifs({ send: v }) }, label: I18n.t('Show {me}’s notifications on {name}'), rows: [] },
     );
     const recvRow = pair.a.main, sendRow = pair.b.main;
-    const histList = el('div');
-    const clearBtn = UI.button(I18n.t('Clear'), () => api.clearNotifHistory(), 'small');
-    const histCard = UI.card(I18n.t('Recent Notifications'), [histList], clearBtn);
     const apps = el('div');
 
     const hist = UI.historyCard('notifs');
+    // Open the app a phone's notification came from (one-to-one with a phone).
     const showing = UI.notifShowCard ? UI.notifShowCard() : null; // how they show here (shared/ui-notifrules.js)
     // Multi-device: who shows whose notifications, per app (shared/ui-matrix.js; hidden one-to-one).
     const across = window.MeshMatrix && MeshMatrix.notifs ? MeshMatrix.notifs({
@@ -41,15 +46,26 @@ UI.tab({
       takeAll: (on) => api.setNotifs({ takeAll: on }),
     }) : null;
     if (across) across.el.hidden = true;
-    body.append(note, pair.el, ...(across ? [across.el] : []), ...(showing ? [showing.el] : []), histCard, hist.el, UI.card(I18n.t('Apps'), [apps]));
+    // Laid out as Drop (shared/ui-feed.js): Share and Receive at the top (Edit: which devices, Multi-device),
+    // the notifications below, More settings for the devices, the grid of the mesh (per app) and the options.
+    const feed = UI.feedPage(body, {
+      kind: 'notifs', feature: 'notifs',
+      flat: (s) => ({ out: !!(s.notifs && s.notifs.send), in: !!(s.notifs && s.notifs.receive) }),
+      setFlat: (dir, on) => api.setNotifs(dir === 'out' ? { send: on } : { receive: on }),
+      shareLabel: I18n.t('Share this device’s notifications'), receiveLabel: I18n.t('Show the other devices’ notifications'),
+      shareWith: I18n.t('Share notifications with'), receiveFrom: I18n.t('Show notifications from'),
+      grid: across ? { el: across.el, render: (s) => across.render(s.matrix, s.notifs) } : null,
+      open: (x, s) => (UI.isPhone(s) && x.app ? UI.button(I18n.t('Open'), () => api.openNotifiedApp({ app: x.app, appName: x.appName || x.app }), 'small') : null),
+      settings: [note, UI.card(I18n.t('Options'), [hideRow]), ...(showing ? [showing.el] : []), UI.card(I18n.t('Apps this device sends'), [UI.row(I18n.t('Which apps’ notifications go to other devices'), I18n.t('Only apps on this device. What other devices send is set on them'), []), apps]), hist.el],
+    });
 
     let key = '';
-    let histKey = '';
     return (s) => {
-      if (across) across.render(s.matrix, s.notifs);
       const n = s.notifs;
+      batterySw.set(n.batteryAlerts === true);
       if (showing) showing.update(s);
       hist.update(s);
+      feed.render(s);
       const p = UI.peer(s);
       const connected = s.link.state === 'connected';
       pair.update(s);
@@ -58,33 +74,6 @@ UI.tab({
       recvRow.setHint(n.receive && n.shown ? I18n.t('{count} shown', { count: n.shown }) : I18n.t('As Windows notifications, from TwinDesk'));
       sendRow.setHint(n.readable === false ? I18n.t('Windows’ notification list can’t be read')
         : !n.send ? '' : !connected ? I18n.t('Also switches it on the other computer') : n.sent ? I18n.t('{count} sent', { count: n.sent }) : I18n.t('As native notifications there'));
-
-      // Recent notifications
-      const history = n.history || [];
-      const icons = n.historyIcons || {};
-      const hk = JSON.stringify([history.map((h) => [h.id, h.at]), Object.keys(icons)]);
-      if (hk !== histKey) {
-        histKey = hk;
-        if (history.length) {
-          histList.replaceChildren(...history.map((item) => {
-            const appName = item.appName || item.app;
-            const isPhone = UI.isPhone(s);
-            const openBtn = isPhone && item.app ? UI.button(I18n.t('Open'), () => api.openNotifiedApp({ app: item.app, appName }), 'small') : null;
-            const time = UI.ago(item.at);
-            const topText = [appName, item.title].filter(Boolean).join(', ');
-            const subText = [item.subtitle, item.body].filter(Boolean).join(' — ') || I18n.t('Notification');
-            const r = UI.row(topText, `${subText}, ${time}`, [openBtn], { literal: true });
-            if (icons[item.app]) {
-              const img = el('img', { src: icons[item.app], style: 'width: 20px; height: 20px; border-radius: 4px; margin-right: 8px; vertical-align: middle; flex-shrink: 0;' });
-              r.querySelector('.text').prepend(img);
-              r.classList.add('with-ico');
-            }
-            return r;
-          }));
-        } else {
-          histList.replaceChildren(UI.row(I18n.t('No notifications yet'), I18n.t('Incoming notifications from WhatsApp, Instagram, and other apps will appear here in real-time.')));
-        }
-      }
 
       const k = JSON.stringify([n.apps.map((a) => a.app), n.muted]);
       if (k === key) return;

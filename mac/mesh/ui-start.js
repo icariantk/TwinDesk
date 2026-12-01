@@ -14,8 +14,8 @@
 
   // The sidebar's order and groups (as ../ui-start.js): the device and Connection, the phone's own
   // things, screens, input, sharing, media; General below a line.
-  const GROUP = { overview: 0, connection: 0, messages: 1, calls: 1, media: 1, papps: 1, mirror: 2, receive: 2, share: 2, apps: 2, cursor: 3, keyboard: 3, remote: 3, clipboard: 4, notifications: 4, files: 4, pfiles: 4, mount: 4, audio: 5, camera: 5, rezume: 5, terminal: 5 };
-  const ORDER = { overview: 0, connection: 1, messages: 5, calls: 6, media: 7, papps: 8, mirror: 10, receive: 11, share: 12, apps: 13, cursor: 20, keyboard: 21, remote: 22, clipboard: 40, notifications: 41, files: 42, pfiles: 43, mount: 44, audio: 60, camera: 61, rezume: 62, terminal: 63, multi: 95, debug: 96, general: 100, about: 110 };
+  const GROUP = { overview: 0, connection: 0, messages: 1, calls: 1, media: 1, papps: 1, mirror: 2, receive: 2, share: 2, apps: 2, cursor: 3, keyboard: 3, remote: 3, activity: 4, clipboard: 4, notifications: 4, files: 4, pfiles: 4, mount: 4, audio: 5, camera: 5, rezume: 5, terminal: 5 };
+  const ORDER = { overview: 0, connection: 1, messages: 5, calls: 6, media: 7, papps: 8, mirror: 10, receive: 11, share: 12, apps: 13, cursor: 20, keyboard: 21, remote: 22, activity: 39, clipboard: 40, notifications: 41, files: 42, pfiles: 43, mount: 44, audio: 60, camera: 61, rezume: 62, terminal: 63, multi: 95, debug: 96, general: 100, about: 110 };
   const orderOf = (d) => ORDER[UI.baseOf(d)] ?? d.order ?? 50; // a kind's own version of a page (variantOf): the page's place
   let lastGroup = null;
   let gap = null; // the gap before the current group (hidden with the group: renderSidebar)
@@ -24,12 +24,14 @@
     if (custom) def.group = 0;
     else if (UI.baseOf(def) in GROUP) def.group = GROUP[UI.baseOf(def)];
     if (def.navHidden) { // reached another way (the phone tile)
-      views.set(def.id, { def, ...buildPage(def), navBtn: el('button'), stateEl: el('span') });
+      views.set(def.id, UI.lazyView(def, buildPage, { navBtn: el('button'), stateEl: el('span') }));
       continue;
     }
     if (def.bottom && !nav.querySelector('.sep')) nav.append(el('li', { class: 'sep', attrs: { role: 'presentation' } })); // one line above General and About
     // Groups (System Settings style): a small gap before each, no heading, icons in one column.
-    if (def.group !== lastGroup && !def.bottom && nav.children.length) nav.append(gap = el('li', { class: 'gap', attrs: { role: 'presentation' } }));
+    // Custom order (Arrange): its own spaces and separators; else a space between the default groups.
+    const split = custom ? UI.arrangeGapBefore(UI.baseOf(def)) : def.group !== lastGroup;
+    if (split && !def.bottom && nav.children.length) nav.append(gap = el('li', { class: split === 'rule' ? 'gap rule' : 'gap', attrs: { role: 'presentation' } })); // a space; a line only where Arrange put one
     lastGroup = def.group;
     const stateEl = el('span', { class: 'state' });
     const tile = el('span', { class: 'tile' }, [UI.icon(def.icon || def.id)]);
@@ -45,7 +47,7 @@
     if (def.bottom) navBtn.dataset.bottom = '1';
     navBtn.onclick = () => show(def.id, true);
     nav.append(el('li', {}, [navBtn]));
-    views.set(def.id, { def, ...buildPage(def), navBtn, stateEl, gap });
+    views.set(def.id, UI.lazyView(def, buildPage, { navBtn, stateEl, gap }));
   }
   UI.arrangeHold(nav);
 
@@ -142,6 +144,7 @@
       try {
         if (v.def.master) off = !v.def.master.get(s);
       } catch (e) { /* its state isn't there yet */ }
+      if (!off && v.art.seen) v.art.seen(); // turned on once: Share screen's introduction is done
       v.art.set(off);
       v.body.hidden = !v.art.el.hidden;
     }
@@ -202,7 +205,7 @@
   }
 
   // A tile was clicked: a connected device becomes the selected one (hub.select) and its sections
-  // open (the open one when it exists for it, else its first); a phone nearby connects.
+  // open (a computer's Overview; a phone: the open one when it exists for it, else its first); a phone nearby connects.
   let goAfter = null; // { id, kind, timer }: open the sections once the new selection reached this window
 
   function pick(t) {
@@ -215,7 +218,7 @@
     const go = () => {
       if (goAfter) clearTimeout(goAfter.timer);
       goAfter = null;
-      show(M.targetSection(current && current.def.id, t.kind, availableFor(t.kind)), true);
+      show(t.kind === 'computer' && availableFor(t.kind).includes('overview') ? 'overview' : M.targetSection(current && current.def.id, t.kind, availableFor(t.kind)), true); // a computer opens on its Overview
     };
     if (t.selected) return go();
     if (goAfter) clearTimeout(goAfter.timer);
@@ -230,7 +233,32 @@
   // click did: { id, until }, given up after a minute.
   let connectWant = null;
   let assetsSeen = -1;
+  // Offline devices fold away behind Show more (shared/sidebar-model.js fold), remembered in this window.
+  let foldOpen = false;
+  let lastPhones = null;
+  try { foldOpen = localStorage.getItem('td.sidebar.more') === '1'; } catch (_) { /* no storage */ }
+  // When each device was last connected (this window's memory): with nothing connected, the three most recent show.
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem('td.sidebar.seen') || '{}') || {}; } catch (_) { seen = {}; }
+  function markSeen(tiles) {
+    const now = Date.now();
+    let changed = false;
+    for (const x of tiles) if (x.connected && now - (seen[x.id] || 0) > 60000) { seen[x.id] = now; changed = true; }
+    if (changed) try { localStorage.setItem('td.sidebar.seen', JSON.stringify(seen)); } catch (_) { /* no storage */ }
+  }
+  function foldButton(hidden) {
+    const b = el('button', { class: 'phones-more', text: foldOpen ? tr('Show fewer') : tr('Show {count} more', { count: hidden }) });
+    b.setAttribute('aria-expanded', foldOpen ? 'true' : 'false');
+    b.onclick = () => {
+      foldOpen = !foldOpen;
+      try { localStorage.setItem('td.sidebar.more', foldOpen ? '1' : '0'); } catch (_) { /* no storage */ }
+      if (lastPhones) renderPhones(lastPhones);
+    };
+    return b;
+  }
+
   function renderPhones(s) {
+    lastPhones = s;
     const ph = s.phone || { nearby: [] };
     if (ph.assets !== assetsSeen) {
       assetsSeen = ph.assets;
@@ -271,7 +299,7 @@
         setTimeout(() => pick(want), 0); // after this render: pick selects it and opens its sections
       }
     }
-    const key = JSON.stringify([tiles.map((t) => [t.id, t.kind, t.name, t.os, t.state, t.selected, t.action, t.via, t.forget]), ph.held, ph.activeId, (ph.phones || []).map((x) => [x.id, x.colors]), colors, UI.phoneWall ? UI.phoneWall.length : 0, current && current.def.id]);
+    const key = JSON.stringify([tiles.map((t) => [t.id, t.kind, t.name, t.os, t.state, t.selected, t.action, t.via, t.forget]), ph.held, ph.activeId, (ph.phones || []).map((x) => [x.id, x.colors]), colors, UI.phoneWall ? UI.phoneWall.length : 0, current && current.def.id, foldOpen]);
     if (key === phonesKey) {
       const subs = new Map(tiles.map((t) => [t.id, t.sub]));
       for (const b of $('phones').children) {
@@ -281,7 +309,9 @@
       return;
     }
     phonesKey = key;
-    $('phones').replaceChildren(...tiles.map((t) => {
+    markSeen(tiles);
+    const folded = M.fold(tiles, foldOpen, seen);
+    $('phones').replaceChildren(...folded.shown.map((t) => {
       let wall;
       if (t.kind === 'phone') {
         const mine = (ph.phones || []).find((x) => x.id === t.id) || null;
@@ -290,7 +320,7 @@
         if (t.connected && UI.phoneWall && (!ph.activeId || ph.activeId === t.id)) wall.style.backgroundImage = UI.phoneWall;
         else if (t.connected && dcolors) wall.style.backgroundImage = 'linear-gradient(160deg, ' + dcolors.join(', ') + (dcolors.length === 1 ? ', ' + dcolors[0] : '') + ')';
       } else {
-        wall = el('span', { class: 'phone-wall computer-wall' }, [UI.osIcon(t.os)]);
+        wall = el('span', { class: 'phone-wall computer-wall' }, [UI.osIcon(UI.osOf ? UI.osOf(t) : t.os)]);
       }
       const b = el('button', {
         class: 'phone-tile' + (t.kind === 'computer' ? ' computer' : '') + (t.connected ? ' connected' : '') + (t.selected ? ' selected' : '') + (t.state === 'via' ? ' via' : ''),
@@ -311,7 +341,7 @@
         b.oncontextmenu = (e) => { e.preventDefault(); forget(); };
       }
       return b;
-    }));
+    }), ...(folded.hidden ? [foldButton(folded.hidden)] : []));
     markTiles();
   }
 

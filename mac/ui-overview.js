@@ -82,6 +82,7 @@ UI.tab({
     // ---- a connected phone's wireless debugging (shared/ui-adb.js) and pairing by QR code (shared/ui-qrpair.js) ----
     const adb = UI.adbCard();
     const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui-adb.js)
+    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui-adb.js)
     const qrPair = UI.qrPairCard ? UI.qrPairCard() : null;
     const pairedList = el('div');
     const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui-web.js)
@@ -89,19 +90,34 @@ UI.tab({
     const returnCard = UI.card('', [returnRow]);
 
     const doctor = UI.connectionDoctor ? UI.connectionDoctor('mac') : null;
-    body.append(
-      permCard,
-      UI.card('', [addrRow, ipRow]),
-      UI.card(tr('Nearby'), [discRow, foundList, ...bleRows], { actions: [refresh] }),
-      ...(qrPair ? [qrPair.el] : []),
-      hero,
-      ...(doctor ? [doctor.el] : []),
-      returnCard,
-      adb.el,
-      ...(tether ? [tether.el] : []),
-      UI.card(tr('Paired'), [pairedList]),
-      ...(webCard ? [webCard.el] : []),
-    );
+    // Biometric unlock of the partner from this computer (shared/ui-meshmgr.js, shared/unlock-client.js).
+    const unlockPeers = window.UnlockPeers ? UnlockPeers.create({ on: (v) => api.unlocker('on', v), unlock: (id) => api.unlocker('unlock', id) }) : null;
+    const unlockCard = unlockPeers ? UI.card(I18n.t('Biometric unlock'), [unlockPeers.el]) : null;
+    // Three groups, as General's list: Nearby (this computer's addresses, who's around, pairing), Paired (and TwinDesk Web), Settings.
+    body.append(UI.groupedSections([
+      { id: 'nearby', title: tr('Nearby'), cards: [
+          permCard,
+          UI.card('', [addrRow, ipRow]),
+          UI.card(tr('Nearby'), [discRow, foundList], { actions: [refresh] }),
+          ...(qrPair ? [qrPair.el] : []),
+          hero,
+          returnCard,
+      ] },
+      { id: 'paired', title: tr('Paired'), cards: [
+          UI.card(tr('Paired'), [pairedList]),
+          ...(webCard ? [webCard.el] : []),
+      ] },
+      // An Android phone's wireless debugging, a page of its own (shared/ui-adb.js; hidden, and its link with it,
+      // without a connected phone).
+      { id: 'adb', title: tr('Wireless debugging'), cards: [adb.el] },
+      { id: 'settings', title: tr('Settings'), cards: [
+          UI.card(tr('Bluetooth'), bleRows),
+          ...(unlockCard ? [unlockCard] : []),
+          ...(doctor ? [doctor.el] : []),
+          ...(tether ? [tether.el] : []),
+          ...(phoneNet ? [phoneNet.el] : []),
+      ] },
+    ]));
 
     let foundKey = '';
     let pairedKey = '';
@@ -163,6 +179,7 @@ UI.tab({
 
     const update = (s) => {
       if (webCard) webCard.render(s);
+      if (unlockPeers) { unlockPeers.render(s.unlocker); unlockCard.hidden = !s.unlocker || !(s.unlocker.can || s.unlocker.on); }
       last = s;
       if (doctor) doctor.update(s);
       const p = UI.names(s);
@@ -219,7 +236,7 @@ UI.tab({
             match, btn], { literal: true });
           if (st && st.fail) r.hint.classList.add('bad');
           if (st && st.code) r.hint.classList.add('code-hint');
-          r.querySelector('.text').prepend(UI.osIcon(dev.os));
+          r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(dev) : dev.os));
           r.classList.add('with-ico');
           return r;
         });
@@ -230,7 +247,7 @@ UI.tab({
       // hero
       macName.textContent = s.macName;
       peerName.textContent = c ? c.name : p.Name;
-      peerDev.className = `device ${UI.osClass(p.os)}`;
+      peerDev.className = `device ${UI.osClass(p.ico || p.os)}`;
       if (UI.phoneWall && p.phone) peerDev.style.setProperty('--phone-wall', UI.phoneWall);
       else peerDev.style.removeProperty('--phone-wall');
       linkLine.className = `hero-link ${c ? 'up' : ''}`;
@@ -261,6 +278,7 @@ UI.tab({
       // the phone's wireless debugging, and pairing a phone with a QR code
       adb.update(s);
       if (tether) tether.update(s);
+      if (phoneNet) phoneNet.update(s);
       if (qrPair) qrPair.update(s);
 
       // paired: guests (they connect to us) and hosts (we connect to them)
@@ -280,7 +298,7 @@ UI.tab({
               // Switch to it (nearby): whatever the session is now, it ends.
               !online && near.has(x.id) ? UI.button(c ? tr('Switch') : tr('Connect'), () => api.pairWith(x.id), 'small') : null,
               UI.button(tr('Forget'), () => api.forget(x.id), 'small')], { literal: true });
-          r.querySelector('.text').prepend(UI.osIcon(x.os));
+          r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(x) : x.os));
           r.classList.add('with-ico');
           return r;
         })

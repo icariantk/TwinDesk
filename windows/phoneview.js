@@ -21,7 +21,7 @@ const P = require('../shared/protocol.js');
 const I18n = require('../shared/i18n.js');
 const { Session, ACTION, TYPE } = require('./scrcpy');
 const { NativeScreen } = require('../shared/nativescreen.js');
-const { IosUsbScreen } = require('../shared/iosusb.js'); // an iPhone on our own USB cable (iOS 27: picture and input)
+const IosUsbScreen = function (o) { return new (require('../shared/iosusb.js').IosUsbScreen)(o); }; // an iPhone on our own USB cable (iOS 27: picture and input), loaded when one is opened
 const { uhidKey } = require('../shared/uhidkbd.js');
 const { KeyState, ANDROID } = require('./android-keys');
 const { MirrorSave } = require('../shared/mirror-save.js');
@@ -438,6 +438,7 @@ class PhoneViews extends EventEmitter {
     });
     win.on('focus', () => this.emit('focus'));
     win.on('blur', () => this.emit('focus'));
+    win.on('moved', () => this.emit('focus')); // moved to or off the crossing side (#356)
     // A camera's window: closed, it only hides (the camera stops with Camera's switch).
     if (kind === 'camera') {
       win.on('close', (e) => {
@@ -514,10 +515,11 @@ class PhoneViews extends EventEmitter {
     } else if (chat.isEnter(code)) {
       done = chat.enter({
         on: ph.enterSends !== false,
+        all: ph.enterAll === true,
         pkg: v.app || this.activeApp,
         shift: v.keys.held.has('ShiftLeft') || v.keys.held.has('ShiftRight'),
         a11y: this.a11y,
-        phoneSend: () => this.server.sendToClient({ t: T.PHONE_SEND }),
+        phoneSend: (all) => this.server.sendToClient(all ? { t: T.PHONE_SEND, all: true } : { t: T.PHONE_SEND }),
         tap: (k) => !s.closed && s.tap(k),
         text: (t) => s.text(t),
       });

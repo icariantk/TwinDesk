@@ -44,7 +44,7 @@ class PcScreen {
       // A viewer that only says accept keeps the size it told before (Windows viewers send no size).
       const width = n(m.width) || (m.width === undefined ? this.mac.width : 0);
       const height = n(m.height) || (m.height === undefined ? this.mac.height : 0);
-      this.mac = { accept: m.accept === true, width, height, told: true };
+      this.mac = { accept: m.accept === true, width, height, told: true, multi: m.multi === true }; // multi: that viewer takes extra streams (shared/screen-ch.js)
       if (this.mode === 'extend' && this.cfg.extendSize === 'mac' && size !== this.mac.width + 'x' + this.mac.height) this.sizeExtend();
       else this.apply();
     });
@@ -77,7 +77,7 @@ class PcScreen {
     this.stateKey = '';
     clearTimeout(this.policyTimer);
     this.policyTimer = setTimeout(() => { // never told: an older app, always watching
-      if (!this.mac.told) { this.mac.accept = true; this.apply(); }
+      if (!this.mac.told && !this.link.ch) { this.mac.accept = true; this.apply(); } // an extra stream (ch) waits for its viewer
     }, 1500);
     this.apply();
   }
@@ -149,8 +149,7 @@ class PcScreen {
       const [w, h] = size;
       if (this.vdd.addMode(w, h)) {
         this._stopSend(true);
-        await this.vdd.setOn(false);
-        await this.vdd.setOn(true);
+        await this.vdd.restart(); // off and on again; the added monitors (Add virtual display) with it
       }
       const mon = await this.vdd.find().catch(() => null);
       if (mon) await this.vdd.setMode(mon, w, h);
@@ -259,6 +258,16 @@ class PcScreen {
 
   // Both, always: the viewer keeps its Extend button even before the driver is here (extend()).
   _modes() {
+    // Multi-device (the link is a stream of shared/screen-ch.js): an extra stream, or a device given another
+    // monitor or an added virtual display, just shows that screen, with no Extend | Mirror switch there.
+    if (this.link && this.link.ch !== undefined) {
+      if (this.link.ch) return [];
+      if (this.mode === 'mirror' && this.monitorId) {
+        let main = null;
+        try { main = displays.getPrimaryDisplay(); } catch (_) { /* no screen module (tests) */ }
+        if (main && String(main.id) !== String(this.monitorId)) return [];
+      }
+    }
     return ['extend', 'mirror'];
   }
 
@@ -266,6 +275,7 @@ class PcScreen {
   sendState() {
     if (this.link.status.state !== 'connected') return void (this.stateKey = '');
     const msg = { t: T.SCREEN_STATE, on: this.mode !== 'off', mode: this.mode, remote: this.cfg.remote, input: !!this.input.allowed, modes: this._modes(), touch: true };
+    if (this.place && this.mode !== 'off') msg.place = this.place; // Multi-device: which of the viewer's monitors it fills (the sharing map; older viewers ignore it)
     const key = JSON.stringify(msg);
     if (key === this.stateKey) return;
     this.stateKey = key;
@@ -282,6 +292,9 @@ class PcScreen {
     }
     const mode = m.mode === 'extend' || m.mode === 'mirror' ? m.mode : null;
     if (m.share === false) return this.setMode('off');
+    // Multi-device: Mirror asked from the viewer is the main card's screen (Share screen's Mirror), not a
+    // monitor the map gave it before; only this device changes.
+    if (mode === 'mirror' && this.link && this.link.ch === 0) { this.monitorId = ''; this.place = ''; this.stateKey = ''; }
     if (mode && (m.share === true || this.mode !== 'off')) return mode === 'extend' ? this.extend() : this.setMode(mode);
     if (mode) { this.lastMode = mode; return this.onChange(); }
     // Started from the viewer: Mirror (a virtual display doesn't always start); Extend is its switch.

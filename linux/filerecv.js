@@ -19,6 +19,7 @@ class FileRecv {
   // opts: link, helper, settings (shared), onChange()
   constructor(opts) {
     Object.assign(this, opts);
+    this.recent = [];       // newest first; Activity indexes this. Not saved, never a renderer path.
     this.dir = path.join(app.getPath('userData'), 'incoming');
     // Fast files (shared/fastfile.js) wait while a file's bytes wait for the disk.
     if (this.link && this.link.fx) this.link.fx.pressure((id) => { const f = this.files.get(id) || (this.bfiles && this.bfiles.get(id)); return streamPressure(f && f.out); });
@@ -86,7 +87,7 @@ class FileRecv {
     if (typeof m.id !== 'string' || this.files.has(m.id) || this.bfiles.has(m.id) || m.drop === 'drag') return; // drags: dragrecv.js
     if (this.claims && this.claims(m)) return; // a paste Windows copies itself (dragrecv.js)
     const refuse = (why) => this.link.send({ t: T.FILE_REFUSE, id: m.id, why });
-    if (m.drop === 'send' || m.drop === 'paste' || m.drop === 'rezume') return this._offerBatch(m, refuse); // rezume: a document taken here (shared/rezume.js)
+    if (m.drop === 'send' || m.drop === 'paste' || m.drop === 'rezume' || m.drop === 'backup') return this._offerBatch(m, refuse); // rezume: a document taken here (shared/rezume.js); backup: Photo backup's (shared/photo-backup.js)
     if (!this._accepts()) return refuse('not_allowed');
     if (!(m.size >= 0) || m.size > P.FILE_MAX_BYTES) return refuse('too_big');
     const name = safeName(m.name);
@@ -164,6 +165,7 @@ class FileRecv {
     try { if (!ok) fs.unlinkSync(f.tmp); } catch (_) { /* gone */ }
     this.link.send(ok ? { t: T.FILE_DONE, id: f.id, ok: true, path: pathOrError } : { t: T.FILE_DONE, id: f.id, ok: false, error: pathOrError });
     this.last = { name: f.name, ok, text: ok ? 'Saved to ' + path.dirname(pathOrError) : pathOrError, at: Date.now() };
+    this._remember({ name: f.name, path: ok ? pathOrError : '', ok });
     if (!this.files.size) this.target = null;
     this.onChange();
   }
@@ -183,6 +185,19 @@ class FileRecv {
   // This computer pressed paste: the files of that batch go to `dir`. bytes: the batch's size from
   // fclip.offer, for the progress popup. reveal: show them afterwards (not when `dir` is the file
   // manager window in front, where they appear anyway).
+  // Photo backup asked the phone for one file (shared/photo-backup.js): it goes straight into `dir`,
+  // without a window, Recent or a notification, and onBackup({batch, ok, placed}) tells it.
+  expectBackup(batch, dir) {
+    const e = { dir, bytes: 0, backup: true };
+    this.expected.set(batch, e);
+    setTimeout(() => { if (this.expected.get(batch) === e) this.expected.delete(batch); }, 10 * 60 * 1000).unref();
+  }
+
+  // Files of the person's own moving now (Photo backup waits for them).
+  busy() {
+    return this.files.size > 0 || [...this.batches.values()].some((b) => b.kind !== 'backup');
+  }
+
   expectBatch(batch, dir, bytes = 0, reveal = false) {
     this.expected.set(batch, { dir, bytes, reveal });
     setTimeout(() => this.expected.delete(batch), 10 * 60 * 1000);
@@ -199,6 +214,8 @@ class FileRecv {
     if (!b) {
       const pasted = this.expected.get(m.batch);
       if ((m.drop === 'paste' || m.drop === 'rezume') && !pasted) return refuse('not_allowed'); // we never asked for it
+      if (m.drop === 'backup' && !(pasted && pasted.backup)) return refuse('not_allowed'); // only the file Photo backup asked for
+      if (m.drop !== 'backup' && pasted && pasted.backup) return refuse('not_allowed');
       if (m.drop === 'send' && !this._accepts() && !(Date.now() < this.askedUntil)) return refuse('not_allowed');
       // total: the whole batch's bytes (file.offer `bytes`, or what fclip.offer said); 0 = unknown.
       const total = Number(m.bytes) > 0 ? Number(m.bytes) : pasted ? pasted.bytes : 0;
@@ -270,6 +287,7 @@ class FileRecv {
     this.batches.delete(batch);
     this._keep(batch, b);
     this.last = { name: b.placed.length === 1 ? path.basename(b.placed[0]) : b.placed.length + ' items', ok: true, text: 'Paused', at: Date.now() };
+    if (b.ok > 0 && b.placed[0]) this._remember({ name: this.last.name, path: b.placed[0], ok: true, files: b.placed.length });
     this.onChange();
   }
 
@@ -293,8 +311,11 @@ class FileRecv {
     if (b.ok < b.count) this._keep(batch, b);
     else if (b.cont) this.kept.delete(b.cont);
     this.link.send({ t: T.FILES_DONE, batch, ok: b.ok === b.count, where: b.dir, files: b.ok });
+    if (b.kind === 'backup') { if (this.onBackup) this.onBackup({ batch, ok: b.ok === b.count, placed: b.placed }); return this.onChange(); } // quiet: Photo backup files it
     const name = b.placed.length === 1 ? path.basename(b.placed[0]) : b.placed.length + ' items';
     this.last = { name, ok: b.ok > 0, text: b.ok === b.count ? 'Saved to ' + b.dir : (b.count - b.ok) + ' of ' + b.count + ' failed', at: Date.now() };
+    if (b.ok > 0 && b.placed[0]) this._remember({ name, path: b.placed[0], ok: true, files: b.placed.length });
+    else this._remember({ name, ok: false });
     if (b.ok && b.reveal && !b.to) fm.showItems(b.placed);
     // Files › Put received files on the clipboard: Send files and shares, ready for Ctrl+V.
     if (b.ok && !b.to && b.kind === 'send' && this.settings.files.clipReceived) require('../shared/pastefiles.js').toClipboard(b.placed).catch(() => {});
@@ -302,8 +323,38 @@ class FileRecv {
     this.onChange();
   }
 
+  // Newest first. Activity indexes this list. Never written to disk.
+  _remember(r) {
+    const name = typeof r.name === 'string' ? r.name : '';
+    const filePath = r.ok !== false && typeof r.path === 'string' ? r.path : '';
+    if (!name && !filePath) return;
+    const files = typeof r.files === 'number' && r.files > 1 ? Math.round(r.files) : 0;
+    this.recent.unshift({ name, path: filePath, at: Date.now(), ok: r.ok !== false, ...(files > 1 ? { files } : {}) });
+    if (this.recent.length > 30) this.recent.length = 30;
+  }
+
+  clearRecent() {
+    this.recent.length = 0;
+  }
+
+  // Index only. The path is one this process saved, and only while it is still a file or a folder.
+  reveal(index) {
+    if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= this.recent.length) return;
+    const r = this.recent[index];
+    if (!r || r.ok === false || typeof r.path !== 'string' || !r.path) return;
+    let st;
+    try { st = fs.statSync(r.path); } catch (_) { return; }
+    if (!st.isFile() && !st.isDirectory()) return;
+    try {
+      const { shell } = require('electron');
+      if (shell && typeof shell.showItemInFolder === 'function') shell.showItemInFolder(r.path);
+    } catch (_) {}
+  }
+
   view() {
-    return { receiving: this.files.size + this.bfiles.size, last: this.last };
+    let backup = 0; // Photo backup's files aren't shown
+    for (const f of this.bfiles.values()) if ((this.batches.get(f.batch) || {}).kind === 'backup') backup++;
+    return { receiving: this.files.size + this.bfiles.size - backup, last: this.last };
   }
 }
 

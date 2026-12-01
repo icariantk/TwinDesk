@@ -176,6 +176,7 @@ object Ico {
     val audio = lineIcon("audio", "M4 8h3l4-3v10l-4-3H4z M14 7.5c1 .8 1 4.2 0 5 M16 5.5c2.2 1.8 2.2 7.2 0 9")
     val general = lineIcon("general", "M10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M10 2.5v2 M10 15.5v2 M2.5 10h2 M15.5 10h2 M4.7 4.7l1.4 1.4 M13.9 13.9l1.4 1.4 M4.7 15.3l1.4-1.4 M13.9 6.1l1.4-1.4")
     val about = lineIcon("about", "M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z M10 9v5 M10 6.2v.1")
+    val activity = lineIcon("activity", "M3.5 5h13 M3.5 10h13 M3.5 15h8") // a short list, as on the computers
     val bell = lineIcon("bell", "M5.5 13.5V9a4.5 4.5 0 0 1 9 0v4.5l1.5 1.5h-12z M8.5 16.5a1.5 1.5 0 0 0 3 0")
     val phone = lineIcon("phone", "M6.5 2.5h7a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z M9 15h2")
     val more = lineIcon("more", "M4.5 10h.1 M10 10h.1 M15.5 10h.1")
@@ -231,7 +232,7 @@ fun Dot(color: Color, size: Int = 8) = Box(Modifier.size(size.dp).clip(CircleSha
 
 // One sidebar entry (the Mac's `.nav-item`): tile, label, and a green dot when the feature is on.
 @Composable
-fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boolean, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boolean, on: Boolean, enabled: Boolean = true, isNew: Boolean = false, onClick: () -> Unit) {
     // Material 3 Expressive, as a navigation drawer has it: a pill, the selected one in the accent's
     // soft tint; the icons stay the coloured tiles (as More's list has them).
     if (Modern.on) return Row(
@@ -242,6 +243,7 @@ fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boo
         Tile(icon, colors, 28)
         Text(label, color = pal.text, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 12.dp).weight(1f))
+        if (isNew) NewPill()
         if (on) Dot(pal.good, 7)
     }
     Row(
@@ -252,8 +254,32 @@ fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boo
         Tile(icon, colors)
         Text(label, color = if (selected) Color.White else pal.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 10.dp).weight(1f))
+        if (isNew) NewPill()
         if (on) Dot(if (selected) Color.White else pal.good, 7)
     }
+}
+
+// New (as the computers' shared/ui-new.js): a small pill on what this version adds, until it's
+// opened. Pages: gone once the page is shown; a feature: once it's used (NewMark.see).
+object NewMark {
+    private const val KEY = "new.seen"
+    private val PAGES = setOf("Activity", "Camera") // this version's: Activity, Scan document
+    private val FEATURES = setOf("photo-backup")
+    private fun seen(core: Core) = core.store.prefsString(KEY, "").split(',').filter { it.isNotEmpty() }.toSet()
+    fun page(core: Core, name: String) = name in PAGES && name !in seen(core)
+    fun feature(core: Core, id: String) = id in FEATURES && id !in seen(core)
+    fun see(core: Core, id: String) {
+        val s = seen(core)
+        if (id in s || (id !in PAGES && id !in FEATURES)) return
+        core.store.setPrefsString(KEY, (s + id).joinToString(","))
+        core.changed()
+    }
+}
+
+@Composable
+fun NewPill() {
+    Text(tr("New"), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+        modifier = Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF0A84FF)).padding(horizontal = 6.dp, vertical = 1.dp))
 }
 
 // ---- page parts ----

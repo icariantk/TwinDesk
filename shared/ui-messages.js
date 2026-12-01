@@ -48,8 +48,15 @@ function attacher({ el, button }, zone, box, enabled) {
   const remove = el('button', { class: 'hub-attach-x', text: '×', attrs: { 'aria-label': tr('Remove picture') } });
   const chip = el('div', { class: 'hub-attach' }, [thumb, remove]);
   chip.hidden = true;
-  const btn = button('+', () => input.click(), 'small');
+  const btn = button('', () => input.click(), 'small');
   btn.classList.add('hub-attach-btn');
+  const clip = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); // a paperclip
+  clip.setAttribute('viewBox', '0 0 20 20');
+  clip.setAttribute('aria-hidden', 'true');
+  const clipPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  clipPath.setAttribute('d', 'M14.5 9.5l-5.3 5.3a3.2 3.2 0 0 1-4.5-4.5l6-6a2.1 2.1 0 0 1 3 3l-6 6a1 1 0 0 1-1.5-1.5l5.3-5.3');
+  clip.append(clipPath);
+  btn.append(clip);
   btn.title = tr('Attach a picture');
   btn.setAttribute('aria-label', tr('Attach a picture'));
   const set = (d) => { data = d || ''; thumb.src = data; chip.hidden = !data; };
@@ -160,10 +167,8 @@ UI.tab({
       pills.append(b);
       return [id, b];
     });
-    // Which chat apps show (pills and All): a small panel under the pills.
-    const appsBtn = el('button', { class: 'msg-pill msg-apps-btn', text: tr('Apps…'), attrs: { 'aria-expanded': 'false' } });
-    const appsPanel = el('div', { class: 'msg-apps', hidden: true });
-    appsBtn.onclick = () => { appsPanel.hidden = !appsPanel.hidden; appsBtn.setAttribute('aria-expanded', String(!appsPanel.hidden)); };
+    // Which chat apps show (pills and All): in the page's settings.
+    const appsPanel = el('div', { class: 'msg-apps' });
     const appsRows = CHAT.filter(([id]) => id !== 'all' && id !== 'texts').concat([['rcs', tr('Messages (RCS)')]]).map(([id, label]) => {
       const sw = UI.switch((v) => {
         if (v) hiddenApps.delete(id); else hiddenApps.add(id);
@@ -175,11 +180,11 @@ UI.tab({
       return UI.row(label, '', [sw]);
     });
     appsPanel.append(...appsRows);
-    pills.append(appsBtn);
     const chatsSw = UI.switch((v) => api.setChats && api.setChats(v), { label: tr('Chat apps in Messages') });
     const chatsRow = UI.row(tr('Chat apps in Messages'), tr('WhatsApp, Instagram, Telegram and Messenger next to your texts. Reply from here.'), [chatsSw]);
     const chatsCard = UI.card('', [chatsRow]);
     chatsCard.hidden = !api.setChats;
+    const shownCard = UI.card(tr('Chat apps shown'), [appsPanel]);
     const chatList = el('div', { class: 'hub-threads' });
     const chatHead = el('div', { class: 'hub-conv-head', attrs: { 'data-literal': '' } });
     const chatScroll = el('div', { class: 'hub-conv-scroll' });
@@ -268,8 +273,6 @@ UI.tab({
         b.setAttribute('aria-selected', String(id === pill));
         b.hidden = hiddenApps.has(id) || (OPTIONAL.includes(id) && id !== pill && !all.some((t) => t.app === id));
       }
-      appsBtn.hidden = !on;
-      if (!on) appsPanel.hidden = true;
       chatLayout.hidden = pill === 'texts';
       if (pill === 'texts') return;
       const shown = all.filter((t) => (pill === 'all' || t.app === pill) && (matches(t.name, snippetOf(t)) || t.key === chatOpen));
@@ -326,7 +329,16 @@ UI.tab({
       chatNote.textContent = t.msgs ? tr('Reply here once the phone shows this chat’s notification again.') : tr('Answer this one on the phone: its notification has no Reply.');
     }
 
-    body.append(top.el, pills, appsPanel, layout, chatLayout, chatsCard); // the messages first, the setting under them
+    // The messages fill the page; its settings open from the gear at the top (shared/ui-share-lists.js).
+    // The gear at the end of the pills' line (there even with chat apps off) opens them; Back returns.
+    const show = (on) => { settingsView.hidden = !on; main.hidden = on; };
+    const gear = UI.gearButton ? UI.gearButton(() => show(true)) : null;
+    const bar = el('div', { class: 'msg-bar' }, [pills, ...(gear ? [gear] : [])]);
+    const main = el('div', { class: 'msg-main' }, [bar, layout, chatLayout]);
+    const settingsView = el('div', { class: 'msg-settings', hidden: true }, [chatsCard, shownCard]);
+    body.append(top.el, main, settingsView);
+    if (gear) settingsView.prepend(UI.el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => show(false), 'small')]));
+    else main.append(chatsCard, shownCard);
     chatLayout.hidden = true;
 
     let threads = [];

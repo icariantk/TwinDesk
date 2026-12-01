@@ -5,6 +5,12 @@
 // helper Install puts in once). On Wayland the desktop asks which screen to share each time sharing starts.
 'use strict';
 
+function sharingAny(s) {
+  const p = s.pcScreen;
+  const tg = Array.isArray(p.targets) ? p.targets : null;
+  return tg && tg.length ? tg.some((x) => x.mode !== 'off' || (x.more || []).length > 0) : p.mode !== 'off';
+}
+
 UI.tab({
   id: 'pc-mac',
   group: 'Display',
@@ -14,8 +20,9 @@ UI.tab({
   icon: 'display',
   color: 'linear-gradient(#5ac8fa, #0a84ff)',
   desc: /\/mesh\//.test(location.pathname) ? 'Show {me}’s screens on your other devices.' : 'See {me} in a window on the other computer.',
-  master: { get: (s) => s.pcScreen.mode !== 'off', set: (v) => UI.api.setPcScreenMode(v ? 'last' : 'off') },
-  badge: (s) => (s.pcScreen.mode !== 'off' ? 'on' : ''), // sharing on, as the Mac's (watched or not)
+  // Multi-device: on while any screen goes to any device, off only once every share has stopped (off stops them all).
+  master: { get: (s) => sharingAny(s), set: (v) => UI.api.setPcScreenMode(v ? 'last' : 'off') },
+  badge: (s) => (sharingAny(s) ? 'on' : ''), // sharing on, as the Mac's (watched or not)
   build(body) {
     const { el, api } = UI;
     const t = (...args) => I18n.t(...args);
@@ -31,12 +38,13 @@ UI.tab({
       { value: 'mirror', label: t('Mirror') },
     ], (v) => api.setPcScreenMode(v));
     const monitor = UI.select([], (v) => set({ monitor: v }));
-    const extendSize = UI.select([
+    const EXTEND_SIZES = [
       { value: 'mac', label: t('Same as the other screen') },
       { value: '1920x1080', label: '1920 × 1080' },
       { value: '2560x1440', label: '2560 × 1440' },
       { value: '3840x2160', label: '3840 × 2160' },
-    ], (v) => set({ extendSize: v }));
+    ];
+    const extendSize = UI.select(EXTEND_SIZES, (v) => set({ extendSize: v }));
     const streamSize = UI.select([
       { value: 1080, label: t('1080p (1920 × 1080), fastest') },
       { value: 1440, label: t('1440p (2560 × 1440), sharper') },
@@ -72,7 +80,7 @@ UI.tab({
     // X11: Extend's screen is a spare output switched on through a small root helper (vdd.js).
     const installBtn = UI.button(t('Install'), () => api.installVdd(), 'small primary');
     const removeBtn = UI.button(t('Remove'), () => api.removeVdd(), 'small');
-    const driver = UI.row(t('TwinDesk virtual display'), '', [installBtn, removeBtn]);
+    const driver = UI.row(t('TwinDesk virtual display driver'), '', [installBtn, removeBtn]);
     const driverCard = UI.card('', [driver], { cls: 'keep-on' });
     // KDE Plasma on Wayland (#69): KWin makes virtual screens only for its own tools, so Extend can't
     // add one here. KDE's krfb-virtualmonitor can, and Mirror then shares it: the workaround, spelled out.
@@ -122,20 +130,25 @@ UI.tab({
       }
     };
     // Multi-device: the sharing map (shared/ui-sharemap.js), drag a screen onto a device.
-    const shareMap = window.ShareMap ? ShareMap.create({ assign: (id, c) => api.setPcScreenTarget(id, c), wake: (id) => api.wakePeer(id) }) : null;
+    const shareMap = window.ShareMap ? ShareMap.create({ assign: (id, c) => api.setPcScreenTarget(id, c), main: {
+        // The main card: Mirror or Extend for a device that opens this screen itself (only while it's shared),
+        // Mirror's monitor, Extend's size.
+        mode: (v) => { if (UI.state && UI.state.pcScreen && UI.state.pcScreen.mode !== 'off') api.setPcScreenMode(v); },
+        mirror: (v) => api.setPcScreen({ monitor: v }),
+        size: (v) => api.setPcScreen({ extendSize: v }),
+      } }) : null;
     const screens = UI.card(t('Displays'), [map, targetsBox]);
 
+    const screenCard = UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow]); // the map's main card is the same, so hidden with the map
     body.append(
-      ...(shareMap ? [shareMap.el] : []),
-      screens,
-      UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow]),
-      UI.card(t('screen.picture'), [UI.row(t('Resolution'), '', [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow], { cls: 'keep-on' }),
-      UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }),
-      UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' }),
-      details,
-      driverCard,
-      kdeCard,
-      note,
+      UI.groupedSections([
+        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, kdeCard, note] },
+        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), '', [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow], { cls: 'keep-on' })] },
+        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
+        { id: 'stats', title: t('Statistics'), cards: [details] },
+        // The display driver last: installed once, rarely touched.
+        { id: 'driver', title: t('Display driver'), cards: [driverCard] },
+      ]),
     );
 
     return (s) => {
@@ -147,16 +160,23 @@ UI.tab({
       if (!targetsBox.hidden) drawTargets(p);
       if (shareMap) {
         const peers = s.peers || [];
-        const on = p.targets && p.targets.length ? p.targets : null;
-        const extendTo = on && on.find((x) => x.mode === 'extend');
+        const mine = new Set((p.monitors || []).map((m) => m.id));
+        const own = (p.displays || []).filter((d) => !mine.size || mine.has(d.id)); // Extend's output is the card's Extend
         shareMap.render(p.targets ? {
-          displays: p.displays || [],
-          virtual: { can: !!(p.vdd && p.vdd.installed) && !extendTo, why: !(p.vdd && p.vdd.installed) ? t('Needs the display driver') : extendTo ? t('In use on {name}', { name: extendTo.name }) : '' },
-          targets: p.targets.map((x) => ({ id: x.id, name: x.name, os: x.os, mode: x.mode, displayId: x.monitor, status: x.status, error: x.error })),
+          displays: own,
+          main: {
+            mode: p.mode === 'off' ? undefined : p.mode === 'extend' ? 'extend' : 'mirror',
+            mirror: p.monitor || (own.find((d) => d.primary) || own[0] || {}).id,
+            mirrors: (p.monitors || []).map((m) => ({ value: m.id, label: UI.monitorLabel(m.label) })),
+            size: p.extendSize, sizes: EXTEND_SIZES,
+            // One device at a time on Linux: the virtual output is one.
+            extend: { can: !!(p.vdd && p.vdd.installed), why: t('Needs the display driver') },
+          },
+          targets: p.targets.map((x) => ({ id: x.id, name: x.name, os: x.os, mode: x.mode, displayId: x.monitor, place: x.place || '', multi: !!x.multi, more: x.more || [], monitors: ShareMap.monitorsOf(s, x.id), status: x.status, error: x.error })),
           selected: (peers.find((x) => x.selected) || {}).id || '',
-          offline: peers.filter((x) => x.state !== 'connected' && !p.targets.some((y) => y.id === x.id)).map((x) => ({ id: x.id, name: x.name, os: x.os })),
         } : null);
         if (p.targets) screens.hidden = true; // the map has it all
+        screenCard.hidden = !!p.targets;
       }
       mode.set(p.mode);
       const v = p.vdd;

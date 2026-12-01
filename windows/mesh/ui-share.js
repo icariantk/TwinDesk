@@ -3,6 +3,12 @@
 // Mirror shows an existing monitor; Extend adds an extra (virtual) screen (vdd.js).
 'use strict';
 
+function sharingAny(s) {
+  const p = s.pcScreen;
+  const tg = Array.isArray(p.targets) ? p.targets : null;
+  return tg && tg.length ? tg.some((x) => x.mode !== 'off' || (x.more || []).length > 0) : p.mode !== 'off';
+}
+
 UI.tab({
   id: 'pc-mac',
   group: 'Display',
@@ -12,8 +18,9 @@ UI.tab({
   icon: 'display',
   color: 'linear-gradient(#5ac8fa, #0a84ff)',
   desc: 'Show {me}’s screens on your other devices.',
-  master: { get: (s) => s.pcScreen.mode !== 'off', set: (v) => UI.api.setPcScreenMode(v ? 'last' : 'off') },
-  badge: (s) => (s.pcScreen.mode !== 'off' ? 'on' : ''), // sharing on, as the Mac's (watched or not)
+  // Multi-device: on while any screen goes to any device, off only once every share has stopped (off stops them all).
+  master: { get: (s) => sharingAny(s), set: (v) => UI.api.setPcScreenMode(v ? 'last' : 'off') },
+  badge: (s) => (sharingAny(s) ? 'on' : ''), // sharing on, as the Mac's (watched or not)
   build(body) {
     const { el, api } = UI;
     const t = (...args) => I18n.t(...args);
@@ -29,12 +36,13 @@ UI.tab({
       { value: 'mirror', label: t('Mirror') },
     ], (v) => api.setPcScreenMode(v));
     const monitor = UI.select([], (v) => set({ monitor: v }));
-    const extendSize = UI.select([
+    const EXTEND_SIZES = [
       { value: 'mac', label: t('Same as the other screen') },
       { value: '1920x1080', label: '1920 × 1080' },
       { value: '2560x1440', label: '2560 × 1440' },
       { value: '3840x2160', label: '3840 × 2160' },
-    ], (v) => set({ extendSize: v }));
+    ];
+    const extendSize = UI.select(EXTEND_SIZES, (v) => set({ extendSize: v }));
     const customSize = UI.customSize((v) => set({ extendSize: v }));
     const customRow = UI.row(t('Custom size'), t('Width and height in pixels, from 320 to 7680 each.'), [customSize]);
     const streamSizes = [
@@ -71,7 +79,7 @@ UI.tab({
 
     const installBtn = UI.button(t('Install'), () => api.installVdd(), 'small primary');
     const removeBtn = UI.button(t('Remove'), () => api.removeVdd(), 'small');
-    const driver = UI.row(t('TwinDesk virtual display'), '', [installBtn, removeBtn]); // Extend's screen, from the Virtual Display Driver (vdd.js)
+    const driver = UI.row(t('TwinDesk virtual display driver'), '', [installBtn, removeBtn]); // Extend's screen, from the Virtual Display Driver (vdd.js)
     const note = UI.note('bad', '', { literal: true });
     // No driver: Extend is greyed out; say why, with Install right there.
     const missingBtn = UI.button(t('Install'), () => api.installVdd(), 'small primary');
@@ -116,19 +124,49 @@ UI.tab({
       }
     };
     // Multi-device: the sharing map (shared/ui-sharemap.js), drag a screen onto a device.
-    const shareMap = window.ShareMap ? ShareMap.create({ assign: (id, c) => api.setPcScreenTarget(id, c), wake: (id) => api.wakePeer(id) }) : null;
+    const shareMap = window.ShareMap ? ShareMap.create({ assign: (id, c) => api.setPcScreenTarget(id, c), add: (size) => api.addVirtual(size), remove: (slot) => api.removeVirtual(slot), main: {
+        // The main card: Mirror or Extend for a device that opens this screen itself (only while it's shared:
+        // off, the card's pick waits), Mirror's monitor, Extend's size.
+        mode: (v) => { if (UI.state && UI.state.pcScreen && UI.state.pcScreen.mode !== 'off') api.setPcScreenMode(v); },
+        mirror: (v) => api.setPcScreen({ monitor: v }),
+        size: (v) => api.setPcScreen({ extendSize: v }),
+      } }) : null;
     const screens = UI.card(t('Displays'), [map, targetsBox]);
 
+    // Virtual displays: TwinDesk Extend first (the driver's own monitor, there while a device is on Extend),
+    // then the ones added on the map, each with its size and Remove.
+    const ADD_SIZES = [[1280, 720], [1920, 1080], [2560, 1440], [3840, 2160]];
+    const vdList = UI.el('div');
+    const vdExtend = UI.select(EXTEND_SIZES, (v) => set({ extendSize: v }));
+    let vdKey = '';
+    const drawVds = (p) => {
+      const added = Array.isArray(p.virtuals) ? p.virtuals : [];
+      const k = JSON.stringify(added.map((v) => [v.slot, v.width, v.height]));
+      if (k !== vdKey) {
+        vdKey = k;
+        vdList.textContent = '';
+        vdList.append(UI.row(t('TwinDesk Extend'), t('The screen Extend gives. Made while a device is on it'), [vdExtend]));
+        added.forEach((v, i) => {
+          const sel = UI.select(ADD_SIZES.map(([w, h], j) => ({ value: j, label: `${w} × ${h}` })), (x) => { const [w, h] = ADD_SIZES[Number(x)]; api.resizeVirtual(v.slot, { width: w, height: h }); });
+          const at = ADD_SIZES.findIndex(([w, h]) => w === v.width && h === v.height);
+          sel.set(at < 0 ? 1 : at);
+          vdList.append(UI.row(t('Virtual display {number}', { number: i + 1 }), '', [sel, UI.button(t('Remove'), () => api.removeVirtual(v.slot), 'small')], { literal: true }));
+        });
+      }
+      vdExtend.set(p.extendSize);
+    };
+    const vdCard = UI.card(t('Virtual displays'), [vdList]);
+    const screenCard = UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow, customRow]); // the map's main card is the same, so hidden with the map
     body.append(
-      ...(shareMap ? [shareMap.el] : []),
       missing,
-      screens,
-      UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow, customRow]),
-      UI.card(t('screen.picture'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, captureRow], { cls: 'keep-on' }),
-      UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }),
-      UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' }),
-      details,
-      UI.card('', [driver, note], { cls: 'keep-on' }),
+      UI.groupedSections([
+        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, vdCard] },
+        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, captureRow], { cls: 'keep-on' })] },
+        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
+        { id: 'stats', title: t('Statistics'), cards: [details] },
+        // The display driver last: installed once, rarely touched.
+        { id: 'driver', title: t('Display driver'), cards: [UI.card('', [driver, note], { cls: 'keep-on' })] },
+      ]),
     );
 
     return (s) => {
@@ -141,16 +179,34 @@ UI.tab({
       if (!targetsBox.hidden) drawTargets(p);
       if (shareMap) {
         const peers = s.peers || [];
-        const on = p.targets && p.targets.length ? p.targets : null;
-        const extendTo = on && on.find((x) => x.mode === 'extend');
+        // No Extend tile in Multi-device: Add virtual display makes more of the driver's monitors, each shared
+        // like a screen (vdd.js). A device that asks for Extend (an older one) still gets it.
+        const added = Array.isArray(p.virtuals) ? p.virtuals : [];
+        const addedIds = new Set(added.filter((x) => x.displayId).map((x) => x.displayId));
+        const installed = !!(v && v.installed);
+        // This computer's own monitors (Extend's virtual monitor isn't one: it's the card's Extend).
+        const mine = new Set((p.monitors || []).map((m) => m.id));
+        const own = (p.displays || []).filter((d) => !addedIds.has(d.id) && (!mine.size || mine.has(d.id)));
         shareMap.render(p.targets ? {
-          displays: p.displays || [],
-          virtual: { can: !!(p.vdd && p.vdd.installed) && !extendTo, why: !(p.vdd && p.vdd.installed) ? t('Needs the display driver') : extendTo ? t('In use on {name}', { name: extendTo.name }) : '' },
-          targets: p.targets.map((x) => ({ id: x.id, name: x.name, os: x.os, mode: x.mode, displayId: x.monitor, status: x.status, error: x.error })),
+          displays: own,
+          main: {
+            mode: p.mode === 'off' ? undefined : p.mode === 'extend' ? 'extend' : 'mirror',
+            mirror: p.monitor || (own.find((d) => d.primary) || own[0] || {}).id,
+            mirrors: (p.monitors || []).filter((m) => !addedIds.has(m.id)).map((m) => ({ value: m.id, label: UI.monitorLabel(m.label) })),
+            size: p.extendSize, sizes: EXTEND_SIZES.filter((o) => o.value !== 'custom' || p.extendSize === 'custom'),
+            extend: { can: installed, why: t('Needs the display driver') },
+          },
+
+          extras: added.map((x, i) => ({ slot: x.slot, name: t('Virtual display {number}', { number: i + 1 }), w: x.width, h: x.height, displayId: x.displayId || '' })),
+          extrasWhy: t('Starting…'),
+          add: { can: installed && added.length < 10, why: !installed ? t('Needs the display driver') : t('Up to {count} added virtual displays', { count: 10 }) },
+          targets: p.targets.map((x) => ({ id: x.id, name: x.name, os: x.os, mode: x.mode, displayId: x.monitor, place: x.place || '', multi: !!x.multi, more: x.more || [], monitors: ShareMap.monitorsOf(s, x.id), status: x.status, error: x.error })),
           selected: (peers.find((x) => x.selected) || {}).id || '',
-          offline: peers.filter((x) => x.state !== 'connected' && !p.targets.some((y) => y.id === x.id)).map((x) => ({ id: x.id, name: x.name, os: x.os })),
         } : null);
         if (p.targets) screens.hidden = true; // the map has it all
+        screenCard.hidden = !!p.targets;
+        vdCard.hidden = !p.targets || !installed;
+        if (!vdCard.hidden) drawVds(p);
       }
       mode.set(p.mode);
       mode.el.querySelectorAll('button').forEach((b, i) => { b.disabled = p.busy || (i === 1 && !v.installed); });

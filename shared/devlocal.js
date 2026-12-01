@@ -70,9 +70,13 @@ function linuxBattery(root = '/sys/class/power_supply') {
   return {};
 }
 
+// How often the mesh manager's battery line is read again: Linux reads files; a process elsewhere.
+const BATT_MS = { linux: 60 * 1000, darwin: 2 * 60 * 1000, win32: 5 * 60 * 1000 };
+
 class DevLocal {
-  constructor() {
+  constructor({ macLock } = {}) {
     this.os = process.platform;
+    this.macLock = macLock;
     this.ringer = null; // the ringing process
     this.caps = this._caps();
   }
@@ -90,6 +94,40 @@ class DevLocal {
 
   can() {
     return { ...this.caps };
+  }
+
+  // The battery line on phones' Overview › Computers (shared/mesh-view.js): the last level known, read again in the
+  // background at most every BATT_MS (Linux reads the kernel's files; the Mac runs pmset; Windows one
+  // PowerShell). A computer that has no battery the first time is never asked again. state() keeps it
+  // current too, while Overview is open.
+  batteryNow() {
+    const now = Date.now();
+    if (this.battNone || this.battBusy || now - (this.battAt || 0) < (BATT_MS[this.os] || BATT_MS.linux)) return this.batt || {};
+    this.battAt = now;
+    if (this.os === 'linux') { this._battSeen(linuxBattery()); return this.batt || {}; }
+    this.battBusy = true;
+    this._readBattery().then((b) => this._battSeen(b), () => this._battSeen({})).finally(() => { this.battBusy = false; });
+    return this.batt || {};
+  }
+
+  _battSeen(b) {
+    const has = b && Number.isInteger(b.battery);
+    if (!has && this.batt === undefined) this.battNone = true;
+    this.batt = has ? { battery: b.battery, charging: !!b.charging } : {};
+  }
+
+  async _readBattery() {
+    if (this.os === 'darwin') {
+      const p = await run('pmset', ['-g', 'batt']);
+      const m = /InternalBattery[^\n]*?(\d+)%;\s*([a-z ]+)/i.exec(p.out || '');
+      return m ? battery(Number(m[1]), !/discharging/i.test(m[2]) && /AC Power/.test(p.out)) : {};
+    }
+    if (this.os === 'win32') {
+      const r = await ps('$b = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1; if ($b) { "$([int]$b.EstimatedChargeRemaining) $([int]$b.BatteryStatus)" }', 15000);
+      const m = /^(\d+) (\d+)/.exec((r.ok && r.out) || '');
+      return m ? battery(Number(m[1]), [2, 3, 6, 7, 8, 9].includes(Number(m[2]))) : {};
+    }
+    return linuxBattery();
   }
 
   get ringing() {
@@ -112,6 +150,7 @@ $o | ConvertTo-Json -Compress`, 15000);
         if (v.ok && v.out !== '') s.volume = clamp01(parseFloat(v.out.replace(',', '.')));
         // A laptop's battery (Win32_Battery: 1 discharging, 2 on AC, 3 full, 6–9 charging).
         if (Number.isFinite(j.batt)) Object.assign(s, battery(j.batt, [2, 3, 6, 7, 8, 9].includes(j.plug)));
+        else if (this.batt === undefined) this.battNone = true;
       } else if (this.os === 'darwin') {
         const v = await run('osascript', ['-e', 'output volume of (get volume settings)']);
         if (v.ok) s.volume = clamp01(Number(v.out) / 100);
@@ -144,6 +183,7 @@ $o | ConvertTo-Json -Compress`, 15000);
         Object.assign(s, linuxBattery());
       }
     } catch (e) { /* left out: not reported */ }
+    if (Number.isInteger(s.battery)) { this.batt = { battery: s.battery, charging: !!s.charging }; this.battAt = Date.now(); }
     return s;
   }
 
@@ -161,6 +201,7 @@ $o | ConvertTo-Json -Compress`, 15000);
       case 'lock':
         if (this.os === 'win32') return run('rundll32.exe', ['user32.dll,LockWorkStation']);
         if (this.os === 'darwin') {
+          if (this.macLock) return this.macLock();
           const cg = '/System/Library/CoreServices/Menu Extras/User.menu/Contents/Resources/CGSession';
           return fs.existsSync(cg) ? run(cg, ['-suspend']) : run('pmset', ['displaysleepnow']);
         }
@@ -228,21 +269,22 @@ $o | ConvertTo-Json -Compress`, 15000);
     this._ring(false);
   }
 
-  // The mesh manager's power actions (shared/mesh-manage.js), apart from Overview's dev.do: restart, shut
-  // down, and unlock (Full KVM on Linux only: logind's Unlock, which GNOME's and KDE's lock screens obey;
-  // Windows waits for the Full KVM credential provider). Each platform's own command, no shell:
+  // A mesh manager's power actions (shared/mesh-mgr.js), apart from Overview's dev.do: restart and shut
+  // down. Unlock isn't one of them any more: a phone's say-so isn't enough, so it is Full KVM's Biometric
+  // unlock, which the service checks itself (shared/fullkvm/unlock-host.js). Each platform's own command, no shell:
   //   Windows shutdown.exe; Mac System Events (asks for Automation once); Linux systemctl / loginctl.
   powerCan({ fullKvm = false } = {}) {
     if (this.os === 'win32') return { restart: true, shutdown: true, unlock: false };
     if (this.os === 'darwin') return { restart: true, shutdown: true, unlock: false };
-    return { restart: which('systemctl'), shutdown: which('systemctl'), unlock: !!fullKvm && which('loginctl') };
+    void fullKvm;
+    return { restart: which('systemctl'), shutdown: which('systemctl'), unlock: false };
   }
 
   async power(act) {
     this._ring(false);
     if (this.os === 'win32') {
-      if (act === 'restart') return run('shutdown.exe', ['/r', '/t', '5', '/d', 'p:0:0', '/c', 'TwinDesk: restart asked from a phone']);
-      if (act === 'shutdown') return run('shutdown.exe', ['/s', '/t', '5', '/d', 'p:0:0', '/c', 'TwinDesk: shut down asked from a phone']);
+      if (act === 'restart') return run('shutdown.exe', ['/r', '/t', '5', '/d', 'p:0:0', '/c', 'TwinDesk: restart asked from a mesh manager']);
+      if (act === 'shutdown') return run('shutdown.exe', ['/s', '/t', '5', '/d', 'p:0:0', '/c', 'TwinDesk: shut down asked from a mesh manager']);
       return null;
     }
     if (this.os === 'darwin') {
@@ -252,7 +294,6 @@ $o | ConvertTo-Json -Compress`, 15000);
     }
     if (act === 'restart') return run('systemctl', ['reboot']);
     if (act === 'shutdown') return run('systemctl', ['poweroff']);
-    if (act === 'unlock') return run('loginctl', ['unlock-session']);
     return null;
   }
 

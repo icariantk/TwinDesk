@@ -31,6 +31,7 @@ class Kvm {
     this.route = 0;
     this.peerRoute = 0;
     this.pcSide = this.settings.kvm.pcSide; // from kvm.layout: where this computer is, seen from the other one (saved)
+    this.modMap = new (require('../shared/modmap.js').Mapper)(() => this.settings.keys.modMap); // Keyboard › Modifier keys; a key comes up as it went down
     this.message = '';
     this.acceptTimer = null;
     this.keepalive = null;
@@ -262,6 +263,7 @@ class Kvm {
       resistancePx: k.resistancePx,
       hotkey: this.settings.keys.hotkey || P.HOTKEY_WIN,
       crossingModifier: Crossing.modifier(k.crossingModifier), // leaving this computer at its edge needs this key held
+      stayFullscreen: !!k.stayFullscreen, // #373 (the helper's fullscreen guard)
       emergencyKeys: Crossing.emergency(this.settings.keys.emergencyKeys),
       driveOther: !!(this.linked && k.driveOther && k.mouse && this.connected && this.crossingSide && !this.blockEdge() && !this.paused && !(this.locked && this.mode === 'home')),
       keyboard: !!k.keyboard,
@@ -405,6 +407,7 @@ class Kvm {
           const paths = msg.drag && Array.isArray(msg.drag.paths) && this._dragsOut() ? msg.drag.paths.filter((p) => typeof p === 'string') : [];
           const drag = paths.length ? this.fileDrop.prepareDrag(paths) : null;
           this._take({ side: P.opposite(this.crossingSide), offset: this.map.toPeer(msg.offset), crossingFlags: Crossing.bits(msg.crossingFlags), ...(drag ? { drag: { count: drag.count } } : {}) });
+          this._flash(this.crossingSide, true);
           // A window grabbed with the move key crossed with the pointer (main.js onMoveWindow).
           if (!drag && msg.moving && this.onMoveWindow) this.onMoveWindow(msg);
           if (drag) { // order: kvm.take, drag.start, then the files
@@ -455,6 +458,7 @@ class Kvm {
         break;
       case 'return':
         if (this.mode === 'driven' && !this.locked) {
+          this._flash(this.crossingSide, true);
           this._sendHome(msg.offset, '', msg.drag || {});
           // A window grabbed with the move key crossed with the pointer, home (main.js onMoveWindow).
           if (msg.moving && this.onMoveWindow) this.onMoveWindow(msg);
@@ -636,8 +640,17 @@ class Kvm {
     if (m.mouse !== false) {
       this.helper.send('place', P.SIDES.includes(m.side) ? { side: m.side, offset: Number(m.offset) || 0 } : { center: true });
       if (this.crossingSide) this.helper.send('armReturn', this._returnCfg());
+      this._flash(P.SIDES.includes(m.side) ? m.side : null, false);
     }
     this.laneIn.take(route);
+  }
+
+  // The crossing animation (edgeflash.js, X11 with a compositor): arriving, once the helper placed
+  // the pointer.
+  _flash(side, leaving) {
+    if (!this.helper.composited) return;
+    const go = () => require('./edgeflash').play({ side: side || null, leaving, composited: true });
+    if (leaving) go(); else setTimeout(go, 60);
   }
 
   // Row 8. X has no per-monitor scale here: logical px = physical px.
@@ -647,7 +660,8 @@ class Kvm {
     const ev = { ...m };
     if (ev.t === T.K_KEY_DOWN || ev.t === T.K_KEY_UP) {
       if (typeof ev.code !== 'string') return;
-      if (this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this.link.peerOs || P.OS.MAC)) ev.code = P.mapKeyFromOtherPlatform(ev.code);
+      const swap = this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this.link.peerOs || P.OS.MAC);
+      ev.code = this.modMap.map(ev.t === T.K_KEY_DOWN, ev.code, (c) => (swap ? P.mapKeyFromOtherPlatform(c) : c));
       if (this._lockKeyHere(ev)) return;
       ev.code = this.keys.code(ev.t === T.K_KEY_DOWN, ev.code, ev.ch, ev.tx, ev.im); // a shortcut's letter: our key for it
       if (!ev.code) return; // another alphabet's letter: typed as it is
@@ -797,9 +811,11 @@ class Kvm {
     if (was !== mode) this.lockKey.reset();
     if (was !== mode) this.helper.send('emergencyActive', { on: mode !== 'home' }); // the emergency shortcut works while a session is on
     if (was !== mode) { // crossing either way: what our keys type (the layout may have changed)
+      this.modMap.reset();
       this.keys.reset();
       if (mode !== 'home') this.keys.refresh();
     }
+    if (was === 'driving' && mode === 'home' && this.cfg && this.cfg.mouse) this._flash(this.crossingSide, false); // the pointer is back
     if (was !== mode && this.onWhere) this.onWhere(mode, was); // the switching popup (main.js)
     this.message = message || '';
     if (mode !== 'driving') this.moves.drop();

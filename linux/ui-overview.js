@@ -94,6 +94,7 @@ UI.tab({
     // ---- a connected phone's wireless debugging (shared/ui-adb.js) and pairing by QR code (shared/ui-qrpair.js) ----
     const adb = UI.adbCard();
     const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui-adb.js)
+    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui-adb.js)
     const qrPair = UI.qrPairCard ? UI.qrPairCard() : null;
 
     const pairedList = el('div');
@@ -104,19 +105,30 @@ UI.tab({
     const returnCard = UI.card('', [returnRow]);
     const doctor = UI.connectionDoctor ? UI.connectionDoctor('linux') : null;
 
-    body.append(
-      ...(airplay ? [airplay.el] : []),
-      UI.card('', [addrRow, ipRow]),
-      UI.card(t('Found nearby'), [discRow, foundList, ...bleRows], { actions: [refresh] }),
-      ...(qrPair ? [qrPair.el] : []),
-      hero,
-      ...(doctor ? [doctor.el] : []),
-      returnCard,
-      adb.el,
-      ...(tether ? [tether.el] : []),
-      UI.card(t('Paired'), [pairedList]),
-      ...(webCard ? [webCard.el] : []),
-    );
+    // Three groups, as General's list: Nearby (this computer's addresses, who's around, pairing), Paired (and TwinDesk Web), Settings.
+    body.append(UI.groupedSections([
+      { id: 'nearby', title: t('Nearby'), cards: [
+          UI.card('', [addrRow, ipRow]),
+          UI.card(t('Found nearby'), [discRow, foundList], { actions: [refresh] }),
+          ...(qrPair ? [qrPair.el] : []),
+          hero,
+          returnCard,
+      ] },
+      { id: 'paired', title: t('Paired'), cards: [
+          UI.card(t('Paired'), [pairedList]),
+          ...(webCard ? [webCard.el] : []),
+      ] },
+      // An Android phone's wireless debugging, a page of its own (shared/ui-adb.js; hidden, and its link with it,
+      // without a connected phone).
+      { id: 'adb', title: t('Wireless debugging'), cards: [adb.el] },
+      { id: 'settings', title: t('Settings'), cards: [
+          UI.card(t('Bluetooth'), bleRows),
+          ...(airplay ? [airplay.el] : []),
+          ...(doctor ? [doctor.el] : []),
+          ...(tether ? [tether.el] : []),
+          ...(phoneNet ? [phoneNet.el] : []),
+      ] },
+    ]));
 
     let last = null;
     let foundKey = '';
@@ -186,7 +198,7 @@ UI.tab({
       pcName.textContent = s.device.name;
       const p = UI.peer(s);
       macName.textContent = s.peer ? s.peer.name : t('The other computer');
-      peerDev.className = 'device ' + UI.osClass(p.os);
+      peerDev.className = 'device ' + UI.osClass(p.ico || p.os);
       if (UI.phoneWall && p.phone) peerDev.style.setProperty('--phone-wall', UI.phoneWall);
       else peerDev.style.removeProperty('--phone-wall');
       linkLine.className = 'hero-link' + (connected ? ' up' : '');
@@ -236,6 +248,9 @@ UI.tab({
 
 
       if (tether) tether.update(s);
+
+
+      if (phoneNet) phoneNet.update(s);
       if (qrPair) qrPair.update(s);
 
       // this computer
@@ -286,7 +301,7 @@ UI.tab({
             match, btn, take], { literal: true });
           if (st && st.fail) r.hint.classList.add('bad');
           if (st && st.code) r.hint.classList.add('code-hint');
-          r.querySelector('.text').prepend(UI.osIcon(dev.os));
+          r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(dev) : dev.os));
           r.classList.add('with-ico');
           return r;
         });
@@ -319,7 +334,7 @@ UI.tab({
           !online && x.connect ? UI.button(live ? t('Switch') : t('Connect'), x.connect, 'small') : null,
           UI.button(t('Forget'), x.forget, 'small'),
         ], { literal: true });
-        r.querySelector('.text').prepend(UI.osIcon(x.os));
+        r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(x) : x.os));
         r.classList.add('with-ico');
         return r;
       }) : [UI.row(t('Nothing paired yet'), t('Pair with a computer in Found nearby.'))]));

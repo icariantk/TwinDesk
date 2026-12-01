@@ -2,17 +2,29 @@
 
 Branch `twindesk-full-kvm-v3.1.1`. The mouse and keyboard of the mesh reach everything on a Windows or
 Linux computer: UAC prompts, the lock screen, Ctrl+Alt+Del, windows run as administrator, polkit
-dialogs, and (System-wide) the login screen after a restart or sign-out. Chosen on the **Full KVM** tab.
+dialogs, and (System-wide) the login screen after a restart or sign-out. Chosen on the **Login & UAC** page
+(**Login & admin** on Linux, which has no UAC); Biometric unlock has its own **Biometric unlock** page.
 
-## The tab in every build
+The edition is shown as **TwinDesk Professional (free)**, with a PRO pill next to the app's name. About ›
+Editions (`shared/ui-editions.js`) lists every edition of the platform, says which one this copy is, and that
+all of them are free and open source. Only a TwinDesk Professional computer can be unlocked with Biometric unlock, from a phone connected to it or
+from a mesh manager it accepted ([mesh.md](mesh.md#mesh-managers)); a TwinDesk Professional computer can also be a
+mesh manager itself, as any Mac can.
 
-`shared/ui-fullkvm.js` is the tab on Windows and Linux in every build, with a picture of it at work at
+## The pages in every build
+
+`shared/ui-fullkvm.js` is two pages on Windows and Linux in every build: Login & UAC (id `fullkvm`) and
+Biometric unlock (id `biounlock`; it asks to turn Login & UAC on first, as its service carries the unlock).
+On Windows, Biometric unlock's **On the lock screen** picks whether TwinDesk's tile is the **Default sign-in
+option** (it asks the phone at once) or one picked **In Sign-in options** (then it asks); `unlockAsk`. In the
+standard build, the first time either page opens in a run, a popup offers TwinDesk Professional (free).
+Login & UAC has a picture of it at work at
 the bottom (`FeatureArt.picture('fullkvm')`, `shared/feature-art.js`). The Full KVM build's preload
 gives it `window.tdFullKvm` and the choice works. The normal build has no preload, service, agent or
 helper of Full KVM (`shared/fullkvm/` and the platform's `fullkvm/` aren't in it): the tab shows the
 same choice, unusable, under a card saying it's only in the Full KVM builds, with a link to them.
 
-It's a module (Settings › General › Modules › Full KVM). Off, the page isn't loaded and the app doesn't
+It's a module (Settings › General › Modules › Login & UAC, both pages). Off, the page isn't loaded and the app doesn't
 connect to the service (`shared/edition.js` `moduleOff`, read before the helper is made). A service that
 is installed stays installed: Off / Signed in / Always is changed on the tab, before switching it off.
 
@@ -113,6 +125,63 @@ service is declared instead (`programs.twindesk.fullKvm`, `nix/fullkvm.nix`, doc
     login screen, the moments after signing in) the service holds the computer and its display awake
     (a power request), from their `settings.json` (nobody signed in yet: the machine copy's).
 
+## Biometric unlock
+
+Part of the Full KVM service, Windows and Linux, off by default (Full KVM › Biometric unlock). A
+phone's fingerprint (Android), Face ID or Touch ID (iPhone, iPad), or another computer's Touch ID (Mac)
+or Windows Hello (PC) unlocks this computer's lock screen and, in Always, its login screen.
+
+Who may unlock:
+
+- **Allow phones** (on) and **Allow computers** (off), on the computer that's unlocked.
+- On the device that unlocks: General › Biometric unlock on a phone, Unlock other computers on a Mac or
+  PC (Overview in one-to-one, the Mesh manager tab in Multi-device). Both off on a new install.
+- In Multi-device, a computer must also be a mesh manager with the Unlock permission
+  (Multi-device › Mesh managers, [mesh.md](mesh.md)). A phone connected to another computer of the mesh
+  reaches this one through it (`shared/unlock-via.js`), only when both links are this network.
+
+The keys:
+
+- Each unlocking device makes a key for each computer, usable only right after its own biometric:
+  Android Keystore P-256 (StrongBox when there is one, per use, gone with a new fingerprint), iOS and
+  Mac Secure Enclave P-256 (`.biometryCurrentSet`), Windows Hello RSA-2048 (KeyCredentialManager, TPM).
+- Add a device (Full KVM tab): the device signs a nonce with its new key; the service keeps the
+  public half (Linux `/etc/twindesk/unlock/<uid>.keys`, Windows `%ProgramData%\TwinDesk\unlock.json`,
+  root or SYSTEM only), after one administrator prompt. Both screens show the key's fingerprint
+  (16 hex digits of SHA-256 of the public key) to compare.
+- To unlock, the service makes a one-time nonce (60 s) and checks the signature of
+  `"twindesk-unlock-v1\n" + user + "\n" + nonce` itself (`shared/fullkvm/unlock.js`, `Unlock.cs`). The
+  app in between only passes messages on.
+- Windows signs in with the person's password: the service keeps it encrypted (AES-256-CBC with
+  HMAC-SHA256) under a key K that only the unlocking device holds, wrapped by a key of its own behind
+  its biometric (Android AES-GCM Keystore key, iOS and Mac Secure Enclave key agreement). Each unlock
+  sends the wrapped K out and K comes back beside the signature, so the PC's disk alone opens nothing.
+  A Windows PC that unlocks keeps K with DPAPI and sends it only after Windows Hello signed.
+
+Without extra clicks:
+
+- **Ask the phone when the lock screen opens** (on): waking the lock or login screen asks the
+  device by itself. On Windows, TwinDesk's tile is then the default sign-in option and signs in by
+  itself once the phone says yes; the password and PIN stay under Sign-in options. Off: unlock from the
+  device (Overview › Unlock, or the notification when the computer locks).
+- Linux: `pam_twindesk.so` (`auth sufficient`, before `common-auth`, in gdm-password, lightdm and
+  sddm, added with the first device and removed with the last) asks the service over
+  `/run/twindesk/unlock.sock` (root only) and shows "Confirm on <device>"; anything but a yes falls
+  through to the password. The device's own Unlock uses `loginctl unlock-session`; at the login screen
+  it leaves a 30 s approval that the next PAM ask takes.
+- Windows: `TwinDeskUnlock.dll`, a credential provider, asks the service over `\\.\pipe\TwinDesk.unlock`
+  (SYSTEM only; the server must be `twindesk-fullkvm.exe` beside it) and never blocks LogonUI.
+
+Limits:
+
+- Only this network, the USB cable or Bluetooth: never a tailnet, the internet or the relay.
+- Five failures in 15 minutes lock it for 15 minutes; after a no, the password for 60 s. Each device
+  also refuses a computer's asks for 10 minutes after three no's.
+- The prompt names the computer as the device knows it (its pairing or its mesh), never as a request
+  says.
+- Windows refusing the password (it was changed): the service forgets it and says to add the device
+  again.
+
 ## Security
 
 - Off by default; each mode is the person's choice, with an administrator's approval.
@@ -125,6 +194,9 @@ service is declared instead (`programs.twindesk.fullKvm`, `nix/fullkvm.nix`, doc
 
 ## Steps
 
+5. Biometric unlock (phase 6 of the 2026-11-28 plan): the PAM module (tested on Ubuntu 24.04 with
+   `linux/fullkvm/test/pam-e2e.sh`), the credential provider (`windows/fullkvm/unlock/`, built by
+   `build.cmd` with Visual C++), phones and computers that unlock.
 1. Linux service and Simple mode (testable in the Ubuntu VM): `linux/fullkvm/`, the pipe, `mesh/helper.js`.
 2. The Full KVM tab (Linux, Windows): mode, status, install/remove.
 3. Linux System-wide: the machine node, `twindesk` account, GDM greeter test in the VM.

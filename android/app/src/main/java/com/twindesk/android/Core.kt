@@ -83,18 +83,21 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val hub = Hub(this) // Calls, Messages and Photos on the computer: nothing runs until one is on
     val share = FolderShare(this) // shared folders with the computer, both ways
     val tether = Tether(this) // Internet over USB: the computer's internet through the cable (only when it offers it)
+    val phoneNet = PhoneNet(this) // this phone's internet for the computer (only when it asks, #361)
     val sound = PhoneSound(this) // this phone's sound there without wireless debugging
     val mirror = PhoneMirror(this) // this phone's screen there without wireless debugging
     val shots = Screenshots(this) // screenshots both ways, onto the other clipboard
     val nowPlaying = NowPlaying(this) // what plays here, for the computer's media controls
     val rezume = Rezume(this) // ReZume: go on with what's in use on the other device (off until turned on)
     val drop = Drop(this) // Drop: one conversation with every device (shared/drop.js)
-    val mesh = MeshMgr(this) // the whole mesh's computers on Overview (shared/mesh-manage.js): asks only while shown
+    val unlock = Unlock(this) // Biometric unlock: this phone's fingerprint unlocks a Full KVM computer (off until turned on)
+    val mesh = MeshMgr(this) // the whole mesh's computers on Overview (shared/mesh-view.js, read only): asks only while shown
     val dev = DevCtl(this) // this phone's controls on the computer's Overview, the computer's on the Computer page
     val appList = AppList(this) // the phone's apps, for the pages that pick some (Notifications, Banking apps)
     val bank = BankGuard(this) // a banking app opened: debugging off, and TwinDesk exits (General › Banking apps)
     val pcMedia = PcMedia(this) // what plays on the computer: the Media page and a media notification here
     val debugLog = DebugLog(this) // this app's own log, kept in files, for the computers' Debug (shared/phone-debug.js)
+    val taskAlerts = TaskAlerts(this) // terminal task alerts from the computer (TaskAlerts.kt, docs/local-api.md)
     // Connect with Android: another phone, on a session of its own beside the computer's (Peer.kt).
     // Not a Feature: the computer's messages never reach it, nor its the computer.
     val peer = Peer(this)
@@ -102,7 +105,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // shown and its features hear nothing from the computer.
     val modulesAtStart: Set<String> = Modules.off(store)
     fun moduleOn(id: String) = id in Modules.FIXED || id !in modulesAtStart
-    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, screen, macSound, shortcuts, kvm, remote, hub, share, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, drop, debugLog)
+    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, screen, macSound, shortcuts, kvm, remote, hub, share, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog)
         .filter { f ->
             when (f) {
                 clip, fclip -> moduleOn("clipboard")
@@ -468,6 +471,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     fun forget(id: String) {
         clip.forgetQueue(id)
         if (returnHost()?.id == id) stopReturn()
+        taskAlerts.forget(id)
         if (link.host?.id == id) link.disconnect()
         store.forgetHost(id)
         changed()
@@ -499,6 +503,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         screen.doctorLinkChanged()
         runCatching { share.linkChanged() } // the session moved (Bluetooth <-> Wi-Fi): shared folders follow
         runCatching { remote.linkChanged() } // … and the Remote page's pace
+        runCatching { taskAlerts.linkChanged() }
         changed()
     }
 
@@ -524,6 +529,11 @@ class Core private constructor(val ctx: Context) : Link.Events {
 
     override fun onMessage(m: JSONObject, route: Link.TrustedRoute?, source: okhttp3.WebSocket) {
         val t = m.optString("t")
+        if (t == Proto.T.TASK_ALERT) {
+            val alert = TaskAlertGate.parse(m.opt("id"), m.opt("title"), m.opt("ok"))
+            main.post { taskAlerts.receive(alert, route) }
+            return
+        }
         main.post {
             if (t == "rtc.offer") {
                 screen.onOffer(m, route)
