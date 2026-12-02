@@ -14,13 +14,10 @@ UI.tab({
   id: 'debug',
   order: 96,
   title: I18n.t('Debug'),
-  heading: I18n.t('Debug · Every device of the mesh'),
   color: 'linear-gradient(#8e8e93, #48484a)',
   icon: 'debug',
   desc: I18n.t('Status, logs, screenshots and diagnostics of any device'),
-  bottom: true,
-  // Someone debugging this computer right now: the tab says so in the sidebar.
-  badge: (s) => (s && s.debug && s.debug.debuggedBy && s.debug.debuggedBy.length ? 'on' : ''),
+  navHidden: true, // opened from General › Debug, which also says when someone is debugging this computer
   build(body, page) {
     const { api, el } = UI;
     const HELLO_MS = 30000;
@@ -376,7 +373,8 @@ UI.tab({
       )) : [UI.note('info', I18n.t('Nothing asked yet'))]));
     }
 
-    body.append(thisCard, devCard, pickCard, actCard);
+    const back = el('div', { class: 'feed-back' }, [UI.button(I18n.t('Back'), () => UI.go('general'), 'small')]);
+    body.append(back, thisCard, devCard, pickCard, actCard);
 
     // Every HELLO_MS while on screen; at once when the page comes up.
     helloTimer = setInterval(helloAll, HELLO_MS);

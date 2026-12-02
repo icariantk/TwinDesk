@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 pengusto, inukaasith. GPL-3.0, see LICENSE.
-// The Cursor portals card (mac/ui-cursor-portals.js) on a small fake DOM, without Electron: the switch, the
+// The Cursor portals card (shared/ui-cursor-portals.js) on a small fake DOM, without Electron: the switch, the
 // editor shown only while it's on, edges picked by clicking the drawing, ranges set with the handles, keys,
-// Add and Remove, a refused shared edge without a key, an older peer, a phone peer (no card), Multi-device's picker.
+// Add and Remove, a refused shared edge without a key, an older peer, a phone peer (the card says to connect a computer), Multi-device's picker.
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -30,7 +30,7 @@ const ctx = { document, console, MacShareProtocol: { HOTKEYS: [], hotkeyName: ()
   macshare: { setPortals(arg) { saved = arg; }, setKvm(v) { kvm = v; } }, I18n: { t: (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k]) : s) } };
 ctx.window = ctx; ctx.self = ctx;
 vm.createContext(ctx);
-for (const file of ['mac/control.js', 'shared/cursor-portals.js', 'mac/ui-cursor-portals.js']) {
+for (const file of ['mac/control.js', 'shared/cursor-portals.js', 'shared/ui-cursor-portals.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), ctx, { filename: file });
 }
 const editor = vm.runInContext('CursorPortalsUI.create()', ctx);
@@ -99,10 +99,12 @@ editor.update(state);
 assert.equal(button('Add portal').disabled, true);
 state.input.portals.supported = true;
 
-// A phone: no card at all.
+// A phone only: the card stays, saying to connect a computer, with no editor.
 const phone = { client: { id: 'ph', os: 'android' }, kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [] } } };
 editor.update(phone);
-assert.equal(editor.el.hidden, true, 'no portals with a phone');
+assert.equal(editor.el.hidden, false, 'the card stays with a phone');
+assert.equal(editorEl().hidden, true, 'no editor without a computer');
+assert.ok(all(editor.el).some((n) => n.textContent === 'Connect a computer to set up a portal.'), 'it says to connect a computer');
 const phonePeer = { ...phone, client: null, input: { ...phone.input, portals: { ...phone.input.portals, peers: [{ id: 'ph', name: 'Pixel', os: 'android', displays: theirs, rules: [] }] } } };
 editor.update(phonePeer);
 assert.ok(!byLabel('Other computer, display 1, top edge') || !all(editor.el).some((n) => n.textContent === 'Pixel'), 'a phone is never a portal peer');
@@ -120,3 +122,20 @@ assert.equal(saved.peer, 'mac2');
 assert.equal(saved.rules[0].target.display, '4');
 
 console.log('cursor portal editor: switch, visual pick, keys, add, remove, shared edge, old peer, phone, Multi-device passed');
+
+// Windows and Linux: the state comes as s.kvmState (s.input is the mode there), with Windows' key names.
+{
+  const wctx = { ...ctx, navigator: { platform: 'Win32' } };
+  wctx.window = wctx; wctx.self = wctx;
+  vm.createContext(wctx);
+  for (const file of ['mac/control.js', 'shared/cursor-portals.js', 'shared/ui-cursor-portals.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), wctx, { filename: file });
+  }
+  const w = vm.runInContext('CursorPortalsUI.create()', wctx);
+  w.update({ client: { id: 'peer', os: 'mac' }, kvm: { portalsOn: true }, input: 'home',
+    kvmState: { mode: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, os: 'mac' }] } } });
+  const nodes = all(w.el);
+  assert.equal(w.el.hidden, false, 'the card shows on Windows');
+  assert.ok(nodes.some((n) => n.textContent === 'This PC'), 'this computer is called This PC');
+  assert.ok(nodes.some((n) => n.tag === 'button' && n.textContent === 'Win'), 'Command is the Windows key');
+}

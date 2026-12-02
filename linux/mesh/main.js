@@ -142,7 +142,7 @@ let helper = null;
 let kvm = null;
 let dbg = null; // Debug (shared/debug-start.js): this computer's tools and the mesh's
 let localApi = null; // General › Local API (shared/localapi.js), with Debug's calls
-let fileShelf = null; // File Shelf: the last files received (shared/file-shelf.js), made when first opened
+let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves), made when first opened
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let layoutSync = null; // layout-sync.js: where every paired device sits; the kvm's edges come from it
 let sound = null;
@@ -150,8 +150,7 @@ let mic = null; // Audio › Microphone (shared/mic.js), loaded only while one o
 let rezume = null; // ReZume (shared/rezume.js), only once it's turned on, and only with one phone (shared/rezume-solo.js)
 let rezumeShelf = null; // … its notification and taskbar button (shared/rezume-shelf.js)
 let rzSolo = null; // shared/rezume-solo.js: the device ReZume is with (picked on its page; a phone alone without a pick)
-let camShare = null; // Camera tab: the selected computer's camera here, this one's there (shared/camshare.js)
-let camLink = null; // the camera's link (shared/cam-mesh.js): its sources and Camera from
+let camShare = null; // Camera tab: a camera picked at the top here, this one's to every computer picked (shared/cam-multi.js)
 let vcam = null; // Camera: the running camera's picture, to the tab and the virtual camera (shared/vcam.js, ../vcam.js)
 let fileDrop = null;
 let fileRecv = null;
@@ -1425,8 +1424,7 @@ let jumpKeys = null; // jump shortcuts at home
 // view 'recent' (the tray, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
 function showFileShelf(o = {}) {
   if (!fileRecv || modulesAtStart.includes('files')) return;
-  fileShelf ||= new (require('../../shared/file-shelf.js').FileShelf)({ recent: () => (fileRecv && fileRecv.recent) || [], t,
-    file: path.join(app.getPath('userData'), 'file-shelf.json'),
+  fileShelf ||= new (require('../../shared/file-shelf.js').FileShelves)({ recent: () => (fileRecv && fileRecv.recent) || [], t,
     devices: () => (hub ? hub.peers().filter((d) => d.connected).map((d) => ({ id: d.id, name: d.name, os: d.os })) : []),
     send: (paths, id) => { const u = fileDrop.unit && fileDrop.unit(id); (u || fileDrop).send(paths); }, });
   fileShelf.show({ view: o.view || 'recent', at: o.at });
@@ -1665,7 +1663,7 @@ function buildState() {
     deck: deck ? deck.view() : null, // the Deck page: shown while a device has a Deck
     remote: (phoneRemote && phoneRemote.view) || REMOTE_OFF, // Remote tab: the active phone's
     rezume: { ...(rezume ? rezume.view : { ...settings.rezume, connected: false }), mesh: rzSolo ? rzSolo.blocked() : '', meshWith: rzSolo ? rzSolo.view() : null }, // ReZume tab; mesh: why not (pick a device), and the picker
-    camera: camShare ? { ...camShare.state, on: !!settings.camera.on, sources: camLink ? camLink.sources() : [], from: settings.camera.from || '' } : { on: false }, // on: the switch (off, it stays loaded but stopped)
+    camera: camShare ? { ...camShare.state, on: !!settings.camera.on } : { on: false }, // on: the switch (off, it stays loaded but stopped)
     vcam: vcam ? vcam.view() : { checked: true, supported: true, on: false },
     chats: chats ? chats.view() : null, // Messages' WhatsApp, Instagram… conversations
     startup: autostart.get(),
@@ -1953,30 +1951,26 @@ function loadCamera() {
   if (camShare || !settings.camera.on) return camShare;
   const { CamShare } = require('../../shared/camshare.js');
   loadVcam();
-  // Its own link: it stays with the computer the camera runs with, goes to a computer that opens this one's
-  // camera, else follows the selection (shared/cam-mesh.js). Made first, so it hears cam.open first.
-  const cl = require('../../shared/cam-mesh.js').camLink(hub, () => camShare, undefined, { from: () => settings.camera.from || '', onSources: pushState });
-  camLink = cl; // Camera from (camSources, setCameraFrom)
-  const computer = () => cl.status.state === 'connected' && !(cl.current && cl.current.os === P.OS.ANDROID);
-  camShare = new CamShare({
+  // One CamShare per connected device (shared/cam-multi.js): this computer's camera goes to every computer it's
+  // shared with that opens it, while the camera picked at the top of Camera (Receive) shows here.
+  const { CamMulti } = require('../../shared/cam-multi.js');
+  camShare = new CamMulti({
+    hub,
+    CamShare,
     getLanguage: () => i18n.locale,
-    link: { on: (t, fn) => cl.on(t, fn), send: (m) => cl.send(m), connected: computer, ble: () => !!(cl.current && cl.current.transport === 'ble'), closed: (fn) => cl.on('closed', fn) },
     cfg: () => settings.camera,
     save: saveSettings,
     popup: (kind, text, presentation) => hud && hud.show(kind, presentation || text),
-    peerName: () => (cl.current && cl.current.name) || peerName(),
-    onChange: () => { pushState(); cl.settle(); },
+    onChange: pushState,
   });
-  cl.shareWithAll(); // every connected computer hears whether it's shared, not only the selected one
-  camShare.sendPolicy(); // connected already: they hear it now
   return camShare;
 }
 
-// Camera from: whose camera this computer shows when more than one shares theirs with it ('' the selected one, as before).
+// Receive: whose camera shows here (Camera's picker at the top), whatever the sidebar selects.
 function setCameraFrom(id) {
+  if (camShare) return camShare.setFrom(id);
   settings.camera.from = typeof id === 'string' ? id.slice(0, 80) : '';
   saveSettings();
-  if (camLink) camLink.follow();
   pushState();
 }
 

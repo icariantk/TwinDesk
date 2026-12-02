@@ -122,6 +122,7 @@ function setupIpc(ctx) {
   handle('openMonitor', () => (ctx.viewers && ctx.viewers() ? ctx.viewers().open(hub.selectedId) : screen.open(false)));
   handle('remoteScreen', (arg) => arg && typeof arg === 'object' && viewerOf().control({ share: arg.share, mode: arg.mode })); // screen.ctl, to the page's device
 
+  handle('setPortals', (arg) => arg && typeof arg === 'object' && kvm.setPortals(arg.rules, arg.peer)); // Cursor portals (mesh/kvm.js)
   handle('setKvm', (partial) => {
     if (partial && typeof partial.linked === 'boolean') kvm.setLinked(partial.linked); // home first, tells the other side
     if (partial && typeof partial.shared === 'boolean') kvm.setShared(partial.shared); // the Cursor tab's switch (Over Bluetooth through it)
@@ -378,6 +379,7 @@ function setupIpc(ctx) {
   });
   handle('deckRun', (a) => { const d = ctx.deck && ctx.deck(); return d && a && typeof a === 'object' ? d.exec(a).then(() => ({ ok: true }), (e) => ({ ok: false, why: e.message })) : { ok: false }; }); // Try
   handle('deckState', (o) => { const d = ctx.deck && ctx.deck(); return d ? d.state(false, o === 'mix').catch(() => ({})) : {}; }); // sound devices, Bluetooth devices, displays
+  handle('deckGitHub', (v) => { const d = ctx.deck && ctx.deck(); return d && d.gitHub && (v === undefined || v === null || typeof v === 'string') ? d.gitHub(v) : { hasToken: false }; }); // the Build widget's GitHub token: kept sealed, never sent back
   // Remote tab: each phone's Remote page here (shared/perphone.js phoneRemote).
   handle('setRemote', (m) => {
     if (!m || typeof m !== 'object') return;
@@ -395,12 +397,12 @@ function setupIpc(ctx) {
     if (m && m.do === 'from') return ctx.setCameraFrom && ctx.setCameraFrom(m.id); // Camera from: whose camera shows here
     const c = ctx.camShare;
     if (!c || !m || typeof m !== 'object') return;
-    if (m.do === 'view') c.view(m.show === true); // show: its window too
+    if (m.do === 'view') { if (typeof m.id === 'string' && c.setFrom) c.setFrom(m.id); c.view(m.show === true); } // id: the camera picked at the top; show: its window too
     else if (m.do === 'close') c.closeView();
     else if (m.do === 'share') c.setShare(m.on === true);
     else if (m.do === 'device') c.setDevice(m.id);
     else if (m.do === 'shareTo') c.setShareTo(m.to); // who may see it: 'all' or [ids]
-    else if (m.do === 'stop') c.stopSending();
+    else if (m.do === 'stop') c.stopSending(typeof m.id === 'string' ? m.id : undefined); // one computer viewing it, or all
     else if (m.do === 'devices') c.listDevices();
     // Camera › Virtual camera (shared/vcam.js).
     else if (m.do === 'virtual' && ctx.vcam) ctx.vcam.setOn(m.on === true);

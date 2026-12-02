@@ -125,7 +125,7 @@ let meshView = null; // the mesh's computers for a phone, read only (shared/mesh
 let padShare = null; // controller sharing (shared/pad-share.js)
 let mgr = null; // mesh managers (shared/mesh-mgr.js)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
-let fileShelf = null; // File Shelf: the last files received (shared/file-shelf.js)
+let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves)
 let devctl = null; // Overview's controls of the selected device (shared/devctl.js)
 let chats = null; // Messages' chat apps from a phone, kept per phone (shared/chats.js)
 
@@ -302,7 +302,7 @@ function publishState() {
     state.deck = svc && svc.deck ? svc.deck.view() : null; // the Deck page: shown while a device has a Deck
     state.remote = svc && svc.remotes && svc.remotes.view ? svc.remotes.view // Remote tab: the active phone's
       : svc ? { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: false, live: false, busy: '', message: '', name: '' } } : null;
-    state.camera = svc && svc.camShare ? { ...svc.camShare.state, on: settings.camera.on !== false, sources: svc.camRoute ? svc.camRoute.sources() : [], from: settings.camera.from || '' } : svc ? { on: false } : null; // Camera tab
+    state.camera = svc && svc.camShare ? { ...svc.camShare.state, on: settings.camera.on !== false } : svc ? { on: false } : null; // Camera tab
     state.vcam = svc && svc.vcam ? svc.vcam.view() : svc ? { checked: true, supported: true, on: false } : null;
     // ReZume tab; mesh: why it isn't here (only with one phone, shared/rezume-solo.js)
     state.rezume = svc ? { ...(svc.rz ? svc.rz.view : { ...settings.rezume, connected: false }), mesh: svc.rzSolo ? svc.rzSolo.blocked() : '', meshWith: svc.rzSolo ? svc.rzSolo.view() : null } : null;
@@ -676,8 +676,7 @@ function showUpdateWindow() {
 // view 'recent' (the menu bar, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
 function showFileShelf(o = {}) {
   if (!svc || modulesAtStart.includes('files')) return;
-  fileShelf ||= new (require('../../shared/file-shelf.js').FileShelf)({ drop: svc.drop, t,
-    file: path.join(app.getPath('userData'), 'file-shelf.json'),
+  fileShelf ||= new (require('../../shared/file-shelf.js').FileShelves)({ drop: svc.drop, t,
     devices: () => (hub ? hub.peers().filter((d) => d.connected).map((d) => ({ id: d.id, name: d.name, os: d.os })) : []),
     send: (paths, id) => { const u = svc.fileSend.unit && svc.fileSend.unit(id); (u || svc.fileSend).send(paths); },
     clipFiles: () => svc.helper.request('fileSource').then((r) => (r && r.files) || []) });
@@ -743,6 +742,8 @@ app.whenReady().then(() => {
   if (app.dock && !app.isPackaged) app.dock.setIcon(path.join(__dirname, '..', '..', 'shared', 'icon', 'teindesk-dark-mac.png'));
   store.init(app.getPath('userData'));
   settings = store.loadSettings();
+  // Dock app bundles nothing keeps any more (#389): a while after start, off the start path.
+  setTimeout(() => { try { require('../dockstub').sweep().catch(() => {}); } catch {} }, 20000);
   modulesAtStart = require('../../shared/modules.js').normalize(settings.modules).off.filter((id) => id !== 'multi'); // General › Modules: fixed for this run (the window's scripts are)
   require('../../shared/inputlane.js').setLaneProtocol(settings.app.inputProtocol); // General › Advanced, before any lane binds
   // Quiet links (#143): an idle session stops pinging every second; General › Advanced › Keep pinging.
@@ -1297,39 +1298,27 @@ app.whenReady().then(() => {
   svc.loadCamera = () => {
     if (svc.camShare || settings.camera.on === false) return svc.camShare || null;
     const { CamShare } = require('../../shared/camshare.js');
-    // Its own route: it stays with the computer the camera runs with, goes to a computer that opens this
-    // Mac's camera, else follows the selection (shared/cam-mesh.js). Made first, so it hears cam.open first.
-    const camRoute = require('../../shared/cam-mesh.js').camRoute(hub, () => svc.camShare, undefined, { from: () => settings.camera.from || '', onSources: pushState });
-    svc.camRoute = camRoute; // Camera from (sources, setCameraFrom)
-    const camPeer = new Peer(camRoute, server);
-    // A computer; a phone's camera goes through its own stack.
-    const computer = () => !!camPeer.current && !P.isPhoneOs(camPeer.current.os);
     svc.loadVcam();
-    svc.camShare = new CamShare({
+    // One CamShare per connected device (shared/cam-multi.js): this Mac's camera goes to every computer it's
+    // shared with that opens it, while the camera picked at the top of Camera (Receive) shows here.
+    const { CamMulti } = require('../../shared/cam-multi.js');
+    svc.camShare = new CamMulti({
+      hub,
+      CamShare,
       getLanguage: () => i18n.locale,
-      link: {
-        on: (t, fn) => (t === 'welcome' ? camPeer.on('client', (ctx) => !P.isPhoneOs(ctx.os) && fn()) : camPeer.on(`t:${t}`, (m) => fn(m))),
-        send: (m) => camPeer.sendToClient(m),
-        connected: computer,
-        ble: () => !!(camPeer.current && camPeer.current.transport === 'ble'),
-        closed: (fn) => camPeer.on('closed', fn),
-      },
       cfg: () => settings.camera,
       save: () => store.saveSettings(settings),
       popup: (kind, text, presentation) => hud && hud.show(kind, presentation || text),
-      peerName: () => (camPeer.current && camPeer.current.name) || 'the other computer',
-      onChange: () => { pushState(); camRoute.settle(); },
+      onChange: pushState,
     });
-    camRoute.shareWithAll(); // every connected computer hears whether it's shared, not only the selected one
-    svc.camShare.sendPolicy(); // connected already: they hear it now
     return svc.camShare;
   };
   svc.cam = () => ({ camShare: svc.camShare || null, vcam: svc.vcam || null });
-  // Camera from: whose camera this Mac shows when more than one shares theirs with it ('' the selected one, as before).
+  // Receive: whose camera shows here (Camera's picker at the top), whatever the sidebar selects.
   svc.setCameraFrom = (id) => {
+    if (svc.camShare) return svc.camShare.setFrom(id);
     settings.camera.from = typeof id === 'string' ? id.slice(0, 80) : '';
     store.saveSettings(settings);
-    if (svc.camRoute) svc.camRoute.refresh();
     pushState();
   };
   // Camera's switch: on loads it; off, whatever runs stops (every phone's camera too) and nothing is shared.

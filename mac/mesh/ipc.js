@@ -722,12 +722,12 @@ function setupIpc(ctx) {
         const st = systemPreferences.getMediaAccessStatus('camera');
         return st === 'granted' || (st === 'not-determined' && systemPreferences.askForMediaAccess('camera'));
       };
-      if (m.do === 'view') c.view(m.show === true); // show: its window too
+      if (m.do === 'view') { if (typeof m.id === 'string' && c.setFrom) c.setFrom(m.id); c.view(m.show === true); } // id: the camera picked at the top; show: its window too
       else if (m.do === 'close') c.closeView();
       else if (m.do === 'share') c.setShare(m.on === true, allowed);
       else if (m.do === 'device') c.setDevice(m.id);
       else if (m.do === 'shareTo') c.setShareTo(m.to); // who may see it: 'all' or [ids]
-      else if (m.do === 'stop') c.stopSending();
+      else if (m.do === 'stop') c.stopSending(typeof m.id === 'string' ? m.id : undefined); // one computer viewing it, or all
       else if (m.do === 'devices') c.listDevices();
       // Camera › Virtual camera (shared/vcam.js).
       else if (m.do === 'virtual' && vcam) vcam.setOn(m.on === true);
@@ -1004,6 +1004,7 @@ function setupIpc(ctx) {
   ipcMain.handle('soundOwn', (_e, v) => { const o = ctx.ownSound; if (!o) return; if (Array.isArray(v) && v.length <= 8) o.set(v); else if (v && typeof v === 'object' && typeof v.mode === 'string') o.mode(v.mode); else if (v && typeof v === 'object' && typeof v.def === 'string') o.setDefault(v.def); }); // This Mac: System default or Choose devices (shared/own-sound.js)
   ipcMain.handle('soundVolume', (_e, level) => require('../../shared/sound-local.js').volume('darwin', ctx.helper, level).catch(() => ({ volume: null })));
   ipcMain.handle('deckState', () => (ctx.deck ? ctx.deck.state().catch(() => ({})) : {})); // its sound, Bluetooth and display pickers
+  ipcMain.handle('deckGitHub', (_e, v) => (ctx.deck && ctx.deck.gitHub && (v === undefined || v === null || typeof v === 'string') ? ctx.deck.gitHub(v) : { hasToken: false })); // the Build widget's GitHub token: kept sealed, never sent back
   ipcMain.handle('phoneListCameras', () => (ctx.phone && ctx.phone.bridge ? ctx.phone.bridge.listCameras() : [])); // Camera: the phone's cameras
   for (const [name, fn] of Object.entries(actions)) ipcMain.on(name, (_e, arg) => fn(arg));
   return actions;

@@ -126,7 +126,7 @@ let drop = null; // Drop: one conversation with every device (shared/drop-host.j
 let padShare = null; // controller sharing with the other computer (shared/pad-share.js)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
 let phoneHub = null; // Calls, Messages and Photos (loadHub); svc.hub is the Mac's sound capture (audiohub.js)
-let fileShelf = null; // File Shelf: the last files received (shared/file-shelf.js)
+let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves)
 
 const state = {
   macName: '',
@@ -629,8 +629,7 @@ function phoneAdb(b) {
 // view 'recent' (the menu bar, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
 function showFileShelf(o = {}) {
   if (!svc || modulesAtStart.includes('files')) return;
-  fileShelf ||= new (require('../shared/file-shelf.js').FileShelf)({ drop: svc.drop, t,
-    file: require('path').join(app.getPath('userData'), 'file-shelf.json'),
+  fileShelf ||= new (require('../shared/file-shelf.js').FileShelves)({ drop: svc.drop, t,
     devices: () => (state.client ? [{ id: 'peer', name: state.client.name, os: state.client.os, portal: svc.kvm.canPortalDrag() }] : []),
     send: (paths) => svc.fileSend.send(paths),
     portal: (paths) => svc.kvm.portalDrag(paths), // the pointer there with the files held (kvm.js)
@@ -721,6 +720,8 @@ app.whenReady().then(() => {
   if (app.dock && !app.isPackaged) app.dock.setIcon(path.join(__dirname, '..', 'shared', 'icon', 'teindesk-dark-mac.png'));
   store.init(app.getPath('userData'));
   settings = store.loadSettings();
+  // Dock app bundles nothing keeps any more (#389): a while after start, off the start path.
+  setTimeout(() => { try { require('./dockstub').sweep().catch(() => {}); } catch {} }, 20000);
   modulesAtStart = Mods.normalize(settings.modules).off; // fixed for this run: the window's scripts are
   require('../shared/inputlane.js').setLaneProtocol(settings.app.inputProtocol); // General › Advanced, before any lane binds
   // Quiet links (#143): an idle session stops pinging every second; General › Advanced › Keep pinging.

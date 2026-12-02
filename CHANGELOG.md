@@ -9,7 +9,7 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
-## 3.3.0 (unreleased)
+## 3.3.0 
 
 ### New
 - **Several virtual displays** (Mac and Windows, Multi-device › Share screen): Add virtual display (1280 × 720 up to
@@ -38,6 +38,25 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   for the phone held sideways. A page or the whole Deck as a file to share, and Import (files,
   folders and scripts of this computer are left out). On Android the media widget shows the cover,
   and wide CPU, memory and heat widgets a graph of the last minutes.
+- **Deck as a desk dashboard**: new widgets for a tablet beside the monitor. Coding agents lists the
+  Claude Code and Codex sessions on the computer, which are working and which wait for you. Agent
+  usage shows when their usage limits reset (Claude Code's five-hour window; Codex's share used and
+  resets). Build status shows a GitHub repository's latest Actions runs; a tap opens the run, and
+  private repositories take a token kept sealed on the computer. Volume mixer (Windows, Linux) gives
+  each app playing sound its own level and mute. The agents' session files are only read while one of
+  these widgets is on the Deck, and nothing goes anywhere but to the paired device. The Development
+  page now has agents, usage and builds beside the shortcuts; the Media page gives the cover most of
+  the screen, with the mixer beside it. Look: tile opacity, wallpaper dimming and wallpaper blur
+  (Android 12 and later), a Dashboard preset, and the Deck page's preview over a sample wallpaper.
+  Each Deck page can be a shortcut on the phone's Overview that opens the Deck on it.
+- **Multi-device sidebar**: with a TwinDesk TV or a TwinDesk Web device picked, the pages it can't
+  use stay below a line, "With {computer}", and open for another computer of the mesh.
+- **Android Settings in sections**: General, Connections, Permissions, Unlock, Security and
+  Appearance as a list to open, in place of the row of tabs.
+- **Debug in General** (Multi-device): the Debug page opens from General › Debug, which also shows
+  when someone is debugging this computer, instead of a place of its own in the sidebar.
+- **Phone Files settings behind a gear**: Saving and Shared folders open from the gear at the end of
+  the file bar, so the files fill the page.
 - **Enter sends in every app** (Phone windows › In every app, off, #359): with the phone's
   Accessibility, Enter in any app presses the field's Send, Post, Reply or Comment, else its own
   Enter action (search, go), else adds a new line; Shift+Enter is a new line. Linux gets Enter sends
@@ -139,10 +158,11 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   last files received, to drag into another app or show in Finder, Explorer or the file manager (#377
   by [@alexfoxtm](https://github.com/alexfoxtm)). It now also holds files of your own: drop or paste them
   in, drag them out (one or all), or right-click for Copy, Copy to… and Move to…; they stay where they
-  are and the shelf remembers them. File Sharing › File Shelf (its own tab) shows how it works and has
+  are, held while the shelf is open, and its close button lets them go. Each shake opens a new shelf;
+  the tray and Files show the last one open. File Sharing › File Shelf (its own tab) shows how it works and has
   **Shake to open** (off by default): shake a file while dragging it and the shelf opens under the
-  pointer (Mac, Windows, Linux under X11; while off nothing watches the pointer; a short shake does it,
-  three turns, gentler than shaking the pointer home), and it turns on or off with nothing connected.
+  pointer (Mac, Windows, Linux under X11; while off nothing watches the pointer; a firm shake does it,
+  longer and quicker than shaking the pointer home), and it turns on or off with nothing connected.
   The icon at its top
   right switches to Recently received. Files dragged from the shelf into its share corner show the
   devices connected: let go on one to send to its Downloads, or hold for its choices, where **Portal**
@@ -403,13 +423,15 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   (a tab at the right edge): Auto-rotate and Screenshot.
 - **iPhone and iPad:** the computer's screen gets Auto-rotate and Screenshot (into Photos) in its bar.
 
-- **Cursor portals** (Mac): a stretch of one display's edge leads to a chosen stretch of the other
+- **Cursor portals** (Mac, Windows and Linux): a stretch of one display's edge leads to a chosen stretch of the other
   computer's screen, and the pointer comes back through it (#177 by [@pengusto](https://github.com/pengusto)).
   Now at the bottom of Mouse with its own switch (off by default), drawn instead of typed: click an
   edge on each side's displays and drag the handles; a preview shows the portal opening as the
   pointer comes close and goes through. While portals are on, Hold key to switch steps aside (each
-  portal has its own key). Multi-device too, a portal per computer; never towards a phone. Untested
-  on real displays.
+  portal has its own key). Multi-device too, a portal per computer; never towards a phone. On Windows
+  and Linux (X11 and Wayland) the helpers place the pointer on the portal and keep the way back to that
+  stretch (portal version 3), in one-to-one and Multi-device, with Win/Super, Ctrl, Alt and Shift as
+  keys. Untested on real displays.
 - **Share screen › Capture** (Windows): Original (Chromium, the default), Automatic, Desktop
   Duplication or Windows Graphics Capture; the pointer is shared at its real size, an enlarged
   accessibility pointer too (#235 by MOVE).
@@ -428,6 +450,21 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ### Fixes
 
+- **Camera, redesigned** (Multi-device): Receive a camera from, at the top of Camera, lists the devices
+  sharing theirs (the sidebar's device first, Android phones too) and the one picked shows here,
+  whatever the sidebar selects. This computer's camera goes to several computers at once, picked under
+  Share this camera with other computers, each listed while viewing it with its own Stop, and one camera
+  can show here at the same time. Phones only send a camera; none is offered a computer's.
+- **Controller, redesigned**: Receive a controller comes first, with the controller to receive; Share my
+  controller with other computers is a switch with a computer picker (several in Multi-device), and the
+  controller to share is picked only when more than one is found. The tab's switch turns both off. The
+  Controller tab is hidden when a phone is picked in the sidebar in Multi-device.
+- **Biometric unlock** asks the phone or computer only when its Unlock is pressed, not as soon as the
+  computer locks (Ask the phone when the lock screen opens is now off by default, turned off once on
+  every computer). Add a computer and Add a phone list the device by its name instead of its id in
+  one-to-one on Windows and Linux.
+- **Android:** Screenshot and Auto-rotate are in the computer screen's bar beside Mirror, Extend and
+  Stop; the separate handle that covered the bar's own is gone.
 - **Lighter**: pages are built the first time they're opened instead of all at start (the Mac's window
   starts with about 900 page elements instead of 6,400), OBS and the iPhone cable code load only when
   used, and Drop and Debug can be turned off in Modules. The window's decorative animations stop after
@@ -577,6 +614,19 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   crossing, as in Multi-device, instead of every edge; on native Wayland, where a window can't tell
   where it is, it never holds the edge (#356).
 - Android's settings search index is up to date again (#371 by [@pengusto](https://github.com/pengusto)).
+- **Dock icons of phone and PC apps on the Mac** no longer fill Launchpad and Spotlight. An icon shown only
+  while the app has windows (ReZume, phone apps, PC apps) is built in Application Support, out of their
+  sight, and deleted when it goes unless you kept it in the Dock. Add to Dock still puts the app in
+  ~/Applications/MacShare Apps. The ones older versions left there are removed at start (#389).
+- **Pairing code** (Connection › Wireless debugging): the code field stays while wireless debugging is off
+  or still being looked for, instead of showing for an instant and going away (#387).
+- **KVM after a network hiccup**: a computer that stops hearing the one driving it tells it, so the
+  pointer comes home instead of staying on a computer that let go, on every platform, one-to-one and
+  Multi-device. Windows Full KVM: TwinDesk is back 2 s after signing in instead of waiting for Windows'
+  startup apps, Keep the display awake › Always covers the login screen, and at the login screen each
+  device goes by its own permission to drive this computer (#388 by [@icariantk](https://github.com/icariantk)).
+- **Linux on ARM**: the .deb builds with the system's fpm, and the package carries only its own
+  architecture's iPhone helper (#385 by [@Spifey](https://github.com/Spifey)).
 
 ### Thanks
 
@@ -593,8 +643,12 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - [@harafuhub](https://github.com/harafuhub) for the phone's size on the map (#375) and the whole edge (#376).
 - [@Spifey](https://github.com/Spifey) for Linux on ARM, built and tested on a Raspberry Pi 5 (#384).
 - [@looking-16138](https://github.com/looking-16138) for staying while an app is fullscreen (#373).
+- [@nxbeeeel](https://github.com/nxbeeeel) for the Dock bundles report (#389).
+- [@xeshan88](https://github.com/xeshan88) for the pairing code report (#387).
+- [@icariantk](https://github.com/icariantk) for KVM after a network hiccup and Full KVM at sign-in (#388), tested on a four-computer mesh.
+- [@Spifey](https://github.com/Spifey) for the ARM packaging work (#385).
 
-## 3.2.1 (unreleased)
+## 3.2.1 
 
 Ideas from [@rahulpatel902](https://github.com/rahulpatel902)'s list of suggestions (#231), in
 TwinDesk's own look.
