@@ -9,6 +9,33 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## 3.3.1
+
+### Fixed
+- **Phones on Android 17 couldn't connect over Wi-Fi** (#403, #405): 3.3.0 declared Android 17's new
+  local network permission without asking for it, and that switched off the permission Android 17
+  otherwise gives the app by itself. Android then blocked every packet between the phone and the
+  computers on the network: no discovery, a session that stayed on Bluetooth, QR and address pairing
+  that timed out, and screens that fell back to Wi-Fi Direct and failed. The phone and TV apps no
+  longer declare it, as in 3.2.1. Thanks to [@nxbeeeel](https://github.com/nxbeeeel) for tracking it
+  down to the phone's socket, and to [@abdelmoumenegue](https://github.com/abdelmoumenegue) and
+  [@clxud-code](https://github.com/clxud-code) for the reports.
+- **Deck: OBS Connect did nothing in Multi-device** (#394): the computer's Deck page had no way to
+  save OBS's port and password there. It does now on the Mac, Windows and Linux, and OBS tiles show
+  OBS's scenes and sources in Multi-device too.
+- **Deck: a new Go to page tile turned into a Label** (#394): it stays a Go to page tile with
+  Choose a page until one is picked. A tile whose page was removed waits for another the same way.
+- **Deck brightness on Windows laptops** (#395): the built-in display is also found through Windows'
+  own brightness (WMI), which most Windows 11 laptops answer, when the display driver's doesn't.
+- **The Cursor portals card shows on the Mouse page** (#398, #399 by
+  [@pengusto](https://github.com/pengusto)): it was missing in Multi-device on the Mac, and on every
+  Windows and Linux Mouse page. And the Jump to a device card is translated and padded
+  (#400 by [@pengusto](https://github.com/pengusto)).
+- **Shortcuts from Logi Options+, Stream Deck and other tools keep their modifiers** when they go to
+  another computer from a Mac (#396, #397 by [@hughesyadaddy](https://github.com/hughesyadaddy)).
+- **Windows: the pointer keeps up with fast moves** over the fast input lane when Windows is slow to
+  take each move (#392, #393 by [@hughesyadaddy](https://github.com/hughesyadaddy)).
+
 ## 3.3.0 
 
 ### New
