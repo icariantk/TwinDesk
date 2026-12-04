@@ -52,6 +52,7 @@ namespace MacShare
         // quiet, this PC's Bluetooth takes the service down with the advertising: advertising stays on.
         bool holding, holdBroken, holdAds; // holdAds: bleHold {advertise}, the session's iPhone not linked yet
         string infoNow = "";
+        int aborts; // advertising aborted by Windows in a row (each new service waits longer)
         GattServiceProviderAdvertisingParameters adParams;
         DateTime quietAt = DateTime.MinValue;
 
@@ -62,7 +63,18 @@ namespace MacShare
             Net.Event("ble.state", null, "state", s);
         }
 
+        // One Start at a time: two at once (the helper ready, then the app's apply; the info changing)
+        // each made a service for the same UUID, and Windows aborted the advertising of the new one.
+        readonly SemaphoreSlim starting = new SemaphoreSlim(1, 1);
+
         public async Task Start(string info)
+        {
+            await starting.WaitAsync();
+            try { await StartOne(info); }
+            finally { starting.Release(); }
+        }
+
+        async Task StartOne(string info)
         {
             GattServiceProvider held = provider;
             if (held != null && holding && info == infoNow)
@@ -74,6 +86,19 @@ namespace MacShare
                 return;
             }
             Stop();
+            // The old service gone first: one for the same UUID still advertising (stopping is
+            // asynchronous) got the new one aborted at once.
+            if (held != null)
+            {
+                for (int i = 0; i < 30; i++)
+                {
+                    GattServiceProviderAdvertisementStatus st;
+                    try { st = held.AdvertisementStatus; } catch (Exception) { break; }
+                    if (st != GattServiceProviderAdvertisementStatus.Started && st != GattServiceProviderAdvertisementStatus.StartedWithoutAllAdvertisementData) break;
+                    await Task.Delay(100);
+                }
+                await Task.Delay(300);
+            }
             BluetoothAdapter a = await BluetoothAdapter.GetDefaultAsync();
             if (a == null) { State("unsupported"); throw new Exception("no Bluetooth"); }
             if (!a.IsPeripheralRoleSupported) { State("unsupported"); throw new Exception("this PC's Bluetooth can't advertise"); }
@@ -110,8 +135,30 @@ namespace MacShare
             d.SubscribedClientsChanged += OnSubscribers;
             p.AdvertisementStatusChanged += (s, e) =>
             {
-                if (e.Status == GattServiceProviderAdvertisementStatus.Aborted) State("off");
-                else if (e.Status == GattServiceProviderAdvertisementStatus.Started) State("on");
+                // A provider Start replaced (Start right after Start: the helper ready, then the app's
+                // apply) reports its end too: that isn't ours any more, and took the state off while the
+                // new one advertised.
+                if (s != provider) return;
+                Net.Log("advertising: " + e.Status + (e.Error != BluetoothError.Success ? " (" + e.Error + ")" : ""));
+                if (e.Status == GattServiceProviderAdvertisementStatus.Aborted)
+                {
+                    State("off");
+                    // Windows gave up (this PC's Realtek adapter now and then; the same provider can't
+                    // start again: 0x8000000E): a new service in 5 s, 10, 20… up to a minute, while
+                    // this is still the one and nothing replaced or stopped it.
+                    // Five in a row: this adapter can't (phones advertise for it instead, BlePhones); the
+                    // next Start from the app (Bluetooth switched, the helper again) tries once more.
+                    if (aborts >= 5) { if (aborts++ == 5) Net.Log("advertising: Windows aborts it every time here; phones advertise instead"); return; }
+                    int wait = Math.Min(60000, 5000 << Math.Min(4, aborts++));
+                    string again = infoNow;
+                    Task.Delay(wait).ContinueWith(async _ =>
+                    {
+                        if (s != provider || holding) return;
+                        try { await Start(again); Net.Log("advertising: a new service after " + wait / 1000 + " s"); }
+                        catch (Exception x) { Net.Log("advertising again: " + x.GetBaseException().Message); }
+                    });
+                }
+                else if (e.Status == GattServiceProviderAdvertisementStatus.Started || e.Status == GattServiceProviderAdvertisementStatus.StartedWithoutAllAdvertisementData) { aborts = 0; State("on"); }
             };
             GattServiceProviderAdvertisingParameters ap = new GattServiceProviderAdvertisingParameters();
             ap.IsConnectable = true;
@@ -122,7 +169,14 @@ namespace MacShare
             infoNow = info;
             adParams = ap;
             p.StartAdvertising(ap);
-            State("on");
+            // "on" only once Windows says it advertises (AdvertisementStatusChanged): an adapter that
+            // aborts at once (this PC's Realtek) looked on while nothing could find it.
+            try
+            {
+                GattServiceProviderAdvertisementStatus st = p.AdvertisementStatus;
+                if (st == GattServiceProviderAdvertisementStatus.Started || st == GattServiceProviderAdvertisementStatus.StartedWithoutAllAdvertisementData) State("on");
+            }
+            catch (Exception) { }
         }
 
         void Advertise(bool on)
@@ -346,10 +400,27 @@ namespace MacShare
                 }
             }
 
+            // The guest's subscription to that characteristic: a GattSubscribedClient is one
+            // characteristic's (`client` is DOWN's). CTRL's invites and closes sent with DOWN's failed
+            // every time ("One or more errors occurred"), so an iPhone was never woken over Bluetooth.
+            GattSubscribedClient ClientFor(GattLocalCharacteristic chr)
+            {
+                if (chr == down) return client;
+                try
+                {
+                    foreach (GattSubscribedClient c in chr.SubscribedClients)
+                        if (c.Session.DeviceId.Id == dev) return c;
+                }
+                catch (Exception) { }
+                return null;
+            }
+
             void Send(KeyValuePair<GattLocalCharacteristic, byte[]> item)
             {
+                GattSubscribedClient to = ClientFor(item.Key);
+                if (to == null) { Net.Log("notify: " + dev + " isn't listening on " + (item.Key == down ? "DOWN" : "CTRL")); return; }
                 int max = 20;
-                try { max = Math.Max(20, (int)client.MaxNotificationSize); } catch (Exception) { }
+                try { max = Math.Max(20, (int)to.MaxNotificationSize); } catch (Exception) { }
                 byte[] data = item.Value;
                 int sent = 0;
                 for (int i = 0; i < data.Length && !stopped; i += max)
@@ -359,10 +430,10 @@ namespace MacShare
                     Buffer.BlockCopy(data, i, chunk, 0, n);
                     try
                     {
-                        GattClientNotificationResult r = item.Key.NotifyValueAsync(chunk.AsBuffer(), client).AsTask().Result;
-                        if (r.Status != GattCommunicationStatus.Success) { Net.Log("notify: " + r.Status); break; }
+                        GattClientNotificationResult r = item.Key.NotifyValueAsync(chunk.AsBuffer(), to).AsTask().Result;
+                        if (r.Status != GattCommunicationStatus.Success) { Net.Log("notify: " + r.Status + (r.ProtocolError.HasValue ? " (" + r.ProtocolError.Value + ")" : "")); break; }
                     }
-                    catch (Exception e) { Net.Log("notify: " + e.Message); break; }
+                    catch (Exception e) { Net.Log("notify: " + e.GetBaseException().Message); break; } // not the AggregateException's "One or more errors occurred"
                     sent += n;
                 }
                 if (item.Key == down && sent > 0) Net.Event("ble.sent", dev, "bytes", sent);

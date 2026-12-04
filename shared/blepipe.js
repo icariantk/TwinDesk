@@ -173,6 +173,7 @@ class BleHost extends EventEmitter {
     const dev = str(m.dev, 64);
     switch (name) {
       case 'ble.state':
+        if (str(m.state, 20) !== this.state) console.log(`[ble] advertising here: ${str(m.state, 20)}`); // on, off (Windows gave up: Aborted), unsupported
         this.state = str(m.state, 20);
         if (this.state !== 'on') {
           for (const d of [...this.pipes.keys()]) this._closePipe(d);
@@ -194,7 +195,7 @@ class BleHost extends EventEmitter {
         }
         this.refused.delete(dev);
         this.guests.set(dev, g);
-        if (!old || old.id !== h.id) this.emit('change');
+        if (!old || old.id !== h.id) { console.log(`[ble] ${g.name} (${g.os}) linked over Bluetooth`); this.emit('change'); }
         return;
       }
       case 'ble.open':
@@ -216,11 +217,13 @@ class BleHost extends EventEmitter {
         return;
       }
       case 'ble.close': return this._closePipe(dev);
-      case 'ble.gone':
+      case 'ble.gone': {
         this._closePipe(dev);
         this.refused.delete(dev);
-        if (this.guests.delete(dev)) this.emit('change');
+        const g = this.guests.get(dev);
+        if (this.guests.delete(dev)) { console.log(`[ble] ${g.name}'s Bluetooth link went`); this.emit('change'); }
         return;
+      }
     }
   }
 
@@ -526,7 +529,7 @@ class BlePhones extends EventEmitter {
   }
 
   list() {
-    return [...this.found.values()].map(({ id, name, dev }) => ({ id, name, os: P.OS.ANDROID, address: `ble:${dev}`, port: 0, fp: '', ble: true }));
+    return [...this.found.values()].map(({ id, name, dev, os }) => ({ id, name, os: os || P.OS.ANDROID, address: `ble:${dev}`, port: 0, fp: '', ble: true }));
   }
 
   // Pair or Connect here: a pipe to the phone (it pairs or connects through it, as for an invite).
@@ -539,6 +542,12 @@ class BlePhones extends EventEmitter {
       this._link(f.dev, true);
     }
     return true;
+  }
+
+  // That phone is linked now (its pipe may be closed).
+  linked(id) {
+    const f = this.found.get(id);
+    return !!f && this.links.get(f.dev) === 'up';
   }
 
   _link(dev, force) {
@@ -563,7 +572,8 @@ class BlePhones extends EventEmitter {
         if (!info || typeof info.id !== 'string' || !info.id) return;
         const old = this.found.get(info.id);
         if (old && old.dev !== dev) this._drop(old.dev); // a new address (Android changes it now and then)
-        this.found.set(info.id, { dev, id: info.id.slice(0, 64), name: str(info.name, 64) || 'Phone', lastSeen: Date.now() });
+        // os: an iPhone or iPad that advertises (its BleServe.swift, for a computer that can't) says ios
+        this.found.set(info.id, { dev, id: info.id.slice(0, 64), name: str(info.name, 64) || 'Phone', os: info.os === P.OS.IOS ? P.OS.IOS : P.OS.ANDROID, lastSeen: Date.now() });
         if (!old || old.dev !== dev || old.name !== info.name) this.emit('change');
         if (this.autoLink) this._link(dev, false);
         return;

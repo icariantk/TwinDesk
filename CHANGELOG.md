@@ -9,6 +9,53 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## 3.3.3
+
+### Improved
+- **Smaller downloads for every computer**: the Mac, Windows and Linux apps no longer carry the
+  full Android app (about 30 MB). **Install** under the phone's notifications downloads it from the
+  release of the same version, checks it against the release's SHA-256 and keeps it, as the iPhone's
+  app is fetched. The first install needs the internet; later ones don't.
+- **Multi-device portals: back through any portal, and when to hold the keys** (#401, #408 by
+  [@pengusto](https://github.com/pengusto)): the pointer can come back through any of the driving
+  computer's portals and lands on that portal's own stretch, also after coming over an ordinary
+  edge. The Cursor portals card has a new "When to hold the keys": going there, coming back or both.
+- **Android screen viewer: zoom in Touchpad mode on any screen** (#390 by
+  [@alexlsilva7](https://github.com/alexlsilva7)): pinch to enlarge the picture even when the
+  computer can't send a sharper one, three fingers to pan, and clicks and drags still work while
+  zoomed.
+
+### Fixed
+- **Photos: the viewer opened below the grid instead of over the window** (#413): since 3.3.1 it
+  sat inside the page's animated part, which held it to the scrolled grid, so a photo showed half
+  off screen or not at all. Mac, Windows, Linux and Multi-device.
+- **Windows: an iPhone's Bluetooth link stays up beside Wi-Fi**: Bluetooth no longer goes quiet on
+  the same Wi-Fi while an iPhone or iPad is in the session or linked, since iOS ends its Wi-Fi
+  socket in the background and Bluetooth is what keeps the session. The computer's invites to a
+  linked iPhone failed every time (sent with the wrong Bluetooth subscription), so it was never
+  woken to come back. The log now says when this computer advertises, which phone links or goes,
+  and which device read its Bluetooth service.
+- **Android: says when Android blocks TwinDesk from the Wi-Fi network** (#411): when Android refuses
+  every discovery packet (EPERM: Android 17's local network protection while Nearby devices isn't
+  allowed, or restricted network access), Overview now says computers only find the phone over
+  Bluetooth and opens TwinDesk's permissions to allow Nearby devices. General › Permissions no
+  longer shows Nearby devices as Allowed meanwhile. Before, the packets were dropped silently.
+- **iPhone and Windows PCs whose Bluetooth can't advertise**: some Windows adapters abort Bluetooth
+  advertising every time, so an iPhone never found that computer and its session had nothing to fall
+  back on when Wi-Fi went. The iPhone now advertises for such a computer and Windows links to it, so
+  reconnecting, Bluetooth in the background and Bluetooth-only pairing work. The Windows helper
+  reports the advertising state as Windows does, retries an aborted one with a growing pause, and
+  stops after five aborts in a row. Macs are unchanged.
+- **Windows: "Location is not available" for Z:\ at every phone connect** (#415): with the phone's
+  shared folder set to mount by itself, each connect opened Explorer on its drive, and Windows said
+  the drive was unavailable when the phone's server didn't answer yet. The automatic mount now maps
+  it quietly; Open still shows it. Mac and Linux the same (no Finder or file manager window each time).
+- **Photos › Copy did nothing on the computer** (#414): Electron 44 took out the call it used; the
+  picture goes on the clipboard as every other picture does. Pictures sent from TwinDesk Web too.
+- **Windows: copying files selected on the desktop with the copy shortcut** (#410): the desktop's
+  selection is read through a typed call to Windows' shell, as the late-bound one could fail and
+  gave nothing to copy. When it can't be read, the log says why.
+
 ## 3.3.1
 
 ### Fixed
