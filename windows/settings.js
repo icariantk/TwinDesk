@@ -101,6 +101,7 @@ function normalize(s) {
         ? Object.fromEntries(Object.entries(kvm.linkedBy).filter(([, v]) => typeof v === 'boolean').slice(0, 50)) : {},
       gestures: bool(kvm.gestures, true), // Trackpad gestures work on the other computer (pair.sync 'gestures')
       shakeHome: bool(kvm.shakeHome, false), // shake this computer's mouse while driving: the pointer comes home (the helper's shake)
+      shakeLevel: ['gentle', 'normal', 'firm'].includes(kvm.shakeLevel) ? kvm.shakeLevel : 'normal', // how hard that shake is (windows-helper/src/Shake.cs)
       syncPads: bool(kvm.syncPads, false), // every mouse and trackpad moves the one pointer; off: this PC's own takes it back (pair.sync 'syncPads')
       ble: bool(kvm.ble, true), // cursor sharing while the session runs through Bluetooth (pair.sync 'ble')
       hotkeySwitch: bool(kvm.hotkeySwitch, false), // keyboard only (Cursor off): double-tap moves the keyboard over and back
@@ -253,6 +254,7 @@ function normalize(s) {
       bitrateMbps: Math.round(num(ph.bitrateMbps, 8, 2, 40)),
       maxSize: [0, 1920, 1600, 1280, 1024].includes(ph.maxSize) ? ph.maxSize : 0,
       wallpaper: bool(ph.wallpaper, true),
+      appDensity: [100, 85, 75, 66].includes(ph.appDensity) ? ph.appDensity : 100, // Phone › App size: an app window's dpi, in % (phoneview.js openApp, #437)
       input: ph.input === 'phone' ? 'phone' : 'adb', // the mouse and keyboard through adb, or the phone's Accessibility service
       inputPicked: bool(ph.inputPicked, false), // not picked: automatic (phone-bridge.js inputMode)
       // The screen and the sound: through wireless debugging or the phone itself (shared/phonemodes.js)
