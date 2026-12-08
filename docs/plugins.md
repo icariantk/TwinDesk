@@ -13,7 +13,7 @@ part that's built.
 | What a plugin may ask for, which systems give it, the checks on a manifest, its settings and its page | `shared/plugin-model.js` |
 | Finding, running and stopping plugins; their messages; the Plugins page's actions; the Local API | `shared/plugin-host.js` |
 | The Plugins page and each plugin's page | `shared/ui-plugins.js` |
-| The plugins that come with TwinDesk | `shared/plugins/<id>/` (today: `ping`, the example) |
+| The plugins that come with TwinDesk | `shared/plugins/<id>/` (today: `ping`, the example; `computer-use`, [computer-use-plugin.md](computer-use-plugin.md); `agent`, an AI agent inside TwinDesk, [agent-plugin.md](agent-plugin.md)) |
 | Tests | `shared/test/plugins.js` |
 
 ## Where they live
@@ -24,6 +24,12 @@ part that's built.
   can't be taken by an added one.
 - **What's on, and the settings:** `<TwinDesk's folder>/plugins.json`. A plugin's own files go in
   `ctx.dataDir()` (`<TwinDesk's folder>/plugin-data/<id>/`).
+
+A plugin has two switches. **Enabled**, on the Plugins page, puts its page in the sidebar; disabled, the
+page goes and the plugin stops. **On**, the switch on its own page, runs it, and only works while it's
+enabled. A plugin without a page has only the first, which then switches it on as well. (A plugin that
+was on before there were two counts as enabled.) `act({do: 'enable'})` is the Plugins page's switch;
+`act({do: 'set'})` is the page's, and on enables it too.
 
 Switching a plugin on or off takes effect at once. A plugin installed while the window is open gets
 its sidebar page after a restart: pages are registered when the window loads, like every page.
@@ -161,8 +167,27 @@ to these shapes, text only):
     { label: 'Gaming PC', hint: 'win', value: '2 ms', kind: 'good' },        // a value on the right
     { label: 'Ping all', button: { label: 'Ping now', op: 'now', args: {}, primary: true } }, // calls ctx.handle('now')
     { setting: 'every' },                                                    // one of its settings, here
-  ] },
+  ], hide: ['key'] },             // settings that don't apply now: not drawn, not even under Settings
 ]
+```
+
+A card may be a chat instead (the Agent plugin's page): the window keeps it while the page is open and
+changes it in place, so what's being written, the scroll and the opened steps stay.
+
+```js
+{ chat: {
+  status: { text: 'Claude · ready', kind: 'good' },          // a line on top
+  messages: [
+    { from: 'you', text: 'What’s on my mesh?', at },         // you | agent | step | error | note
+    { from: 'step', label: 'Mesh devices', sub: 'nitro', state: 'ok', detail: '{…}', result: '…', at },
+    { from: 'agent', text: 'Two computers:\n- nitro\n- Ryzen9', at }, // **bold**, `code`, lists, ``` blocks
+  ],
+  send: { op: 'run', arg: 'prompt', placeholder: '…' },     // the box: ctx.handle('run') gets {prompt}
+  busy: { text: 'Working · 12 s' }, stop: { op: 'stop', label: 'Stop' }, // while busy, Send is Stop
+  disabled: 'Install it first.',                              // the box is off, and says why
+  actions: [{ label: 'New conversation', op: 'reset' }], suggestions: ['…'], empty: { title, text },
+  link: { op: 'open' },                                       // a link clicked in a message: ctx.handle('open') gets {url}
+} }
 ```
 
 So a plugin can't put HTML or script in the window, and the same page could later be drawn by a phone.
@@ -216,7 +241,7 @@ by a device (and again after 5 minutes without one) shows a notification on that
 2. Write the manifest: ask only for what it needs.
 3. `exports.activate = (ctx) => { … }`: handlers, page, peer messages.
 4. Test it like `shared/test/plugins.js` does: a `PluginHost` with a fake mesh or session, no Electron.
-5. Switch it on in Plugins; its page appears after a restart.
+5. Enable it in Plugins (its page appears in the sidebar; after a restart if it was installed while the window was open), then switch it on there.
 
 What a plugin can't do yet: use the rest of the native helper (Bluetooth, sound), add Deck tiles,
 or run code on phones. Those are the next extension points (proposal, 4.5 and 4.6); until then, a

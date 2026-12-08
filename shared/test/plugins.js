@@ -83,6 +83,23 @@ function writePlugin(dir, manifest, main) {
   assert.strictEqual(pg[0].rows[2].button.op, 'go');
   assert.strictEqual(pg[0].rows[3].setting, 'n');
   assert.deepStrictEqual(Object.keys(pg[0].rows[4]), ['label', 'hint'], 'only known parts');
+
+  // A chat card: known message kinds and step states, an op for the box and Stop, text only.
+  const [ch] = M.page([{ chat: {
+    messages: [{ from: 'you', text: ' hi ', at: 5 }, { from: 'html', text: '<b>' }, { from: 'step', label: 'Look', state: 'evil', detail: '{}', html: 'x' }, { from: 'agent', text: '**ok**\n- a' }],
+    send: { op: 'run', arg: 'prompt; drop', placeholder: 'Say' }, stop: { op: 'stop now' }, busy: { text: 'Working' },
+    actions: [{ op: 'reset', label: 'New' }, { op: 'bad op' }], suggestions: ['x', 3, ''],
+  } }]);
+  assert.deepStrictEqual(ch.chat.messages.map((m) => m.from), ['you', 'step', 'agent'], 'unknown kinds dropped');
+  assert.deepStrictEqual([ch.chat.messages[0].text, ch.chat.messages[0].at], ['hi', 5]);
+  assert.strictEqual(ch.chat.messages[1].state, 'ok', 'an unknown state: ok');
+  assert.strictEqual(ch.chat.messages[1].html, undefined);
+  assert.strictEqual(ch.chat.messages[2].text, '**ok**\n- a', 'Markdown kept as text, lines and all');
+  assert.deepStrictEqual(ch.chat.send, { op: 'run', arg: 'text', placeholder: 'Say', label: '' }, 'a bad arg name: text');
+  assert.strictEqual(ch.chat.stop, null, 'a bad op: no Stop');
+  assert.deepStrictEqual(ch.chat.actions.map((a) => a.op), ['reset']);
+  assert.deepStrictEqual(ch.chat.suggestions, ['x']);
+  assert.deepStrictEqual(ch.rows, []);
 }
 
 // ---- two hosts: a fake mesh (hub.bus) between A and B ----
@@ -163,7 +180,21 @@ async function meshTest() {
   assert.deepStrictEqual(await A.act({ do: 'setting', id: 'ping', key: 'every', value: 99999 }), { ok: true });
   assert.strictEqual(A.view().list.find((p) => p.id === 'ping').values.every, 3600);
   const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'A', 'plugins.json'), 'utf8'));
-  assert.deepStrictEqual(saved, { on: { ping: true }, settings: { ping: { every: 3600 } }, grants: {}, grantFor: {} });
+  assert.deepStrictEqual(saved, { on: { ping: true }, enabled: { ping: true }, settings: { ping: { every: 3600 } }, grants: {}, grantFor: {} });
+
+  // Enabled (the Plugins page) and on (its page's switch): a page shows once enabled, and runs only
+  // while both are; disabled, it stops and its page goes; on again needs nothing more.
+  const pingA = () => A.view().list.find((p) => p.id === 'ping');
+  await A.act({ do: 'enable', id: 'ping', on: false });
+  assert.deepStrictEqual([pingA().enabled, pingA().on, pingA().running], [false, false, false]);
+  await A.act({ do: 'enable', id: 'ping', on: true });
+  assert.deepStrictEqual([pingA().enabled, pingA().on, pingA().running], [true, true, true], 'its own switch was still on');
+  await A.act({ do: 'set', id: 'ping', on: false });
+  await A.act({ do: 'enable', id: 'ping', on: false });
+  await A.act({ do: 'enable', id: 'ping', on: true });
+  assert.deepStrictEqual([pingA().enabled, pingA().running], [true, false], 'enabling a page only shows it');
+  await A.act({ do: 'set', id: 'ping', on: true });
+  assert.strictEqual(pingA().running, true);
 
   // B switches it off: A hears so, and a question to B is refused, not left hanging.
   await B.act({ do: 'set', id: 'ping', on: false });
