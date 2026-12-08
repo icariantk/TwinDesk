@@ -160,6 +160,7 @@ let device = null;
 let drive = null; // File Sharing › TwinDesk Drive (shared/drive-host.js createMesh), only once it's on
 let folders = null; // File Sharing › Shared folders and the Share folder sheet (shared/folders-host.js)
 let drop = null; // Drop: one conversation with every device (shared/drop-host.js)
+let plugins = null; // Plugins (shared/plugin-host.js, docs/plugins.md)
 let web = null; // TwinDesk Web (../web.js), beside the mesh as in the one-to-one app
 let screen = null;
 let viewers = null; // Monitor 2 per device (shared/screen-viewers.js, #256)
@@ -201,6 +202,8 @@ let sshd = null;
 let kvm = null;
 let dbg = null; // Debug (shared/debug-start.js): this computer's tools and the mesh's
 let localApi = null; // General › Local API (shared/localapi.js), with Debug's calls
+let meshLayoutApi = null; // GET/POST /v1/layout (shared/mesh-layout-api.js)
+let layoutWatch = null; // multi.json hot-reload (shared/multi-layout-watch.js)
 let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves), made when first opened
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let lockKey = null; // the cursor lock key at home (shared/cursorlock.js)
@@ -461,11 +464,12 @@ function start() {
   if (migrateKvm(settings, hub.peers().map((p) => p.id))) saveSettings();
   // The shared layout: one map of the paired devices for the whole mesh (its own pool, docs/mesh.md).
   // The layout is drawn for the paired devices; a forgotten one leaves it.
+  let noteLayoutWrite = () => {};
   layoutSync = new LayoutSync({
     bus: hub.bus,
     mesh,
     selfId: device.id,
-    storage: { get: () => settings.layout, set: (l) => { settings.layout = l; saveSettings(); } },
+    storage: { get: () => settings.layout, set: (l) => { settings.layout = l; noteLayoutWrite(); saveSettings(); } },
     knownIds: () => hub.peers({ indirect: true }).map((p) => p.id), // with those known through a peer: one map everywhere
     canDrive: (pid) => { const s = hub.sessions.get(pid); return !!s && s.connected; }, // the Multi-device tab's reach
     // A phone known through another device (a peer's, or an iPhone on a Mac's cable) is one too.
@@ -483,6 +487,14 @@ function start() {
     legacyEdges: () => settings.kvm.edges, // settings from before the layout: once
     onChange: () => { if (kvm) kvm.layoutChanged(); pushState(); },
   });
+  layoutWatch = require('../../shared/multi-layout-watch.js').watchMultiLayout({
+    filePath: store.filePath('multi.json'),
+    readLayout: () => (store.read('multi.json', {}) || {}).layout,
+    layoutSync,
+    onApplied: () => pushState(),
+  });
+  noteLayoutWrite = () => layoutWatch.noteWrite();
+  layoutWatch.start();
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) require('electron').screen.on(ev, () => layoutSync.displaysChanged());
   kvm = new Kvm({ hub, layoutSync, helper, clip, fileDrop, fileRecv, dragRecv, settings, save: saveSettings, onChange: onKvmChange });
   const shadow = new MeshShadow({ hub, kvm: () => kvm, sound: () => sound, mic: () => mic, settings: () => settings }).start(); // the graph beside today's routing, logs only (docs/mesh-graph.md, step 1)
@@ -502,6 +514,7 @@ function start() {
     const { LocalApi } = require('../../shared/localapi.js');
     if (!taskAlerts) taskAlerts = new (require('../../shared/task-alerts.js').TaskAlerts)();
     localApi = new LocalApi({ dir: app.getPath('userData'), actions: {
+      get plugins() { return plugins; }, // /v1/plugins (shared/plugin-host.js)
       status: () => { const s = hub.selectedId && hub.sessions.get(hub.selectedId); return { connected: !!(s && s.connected), device: s && s.connected ? s.displayName() : '' }; },
       send: () => null, // Send files of the selected device is the window's; not here yet
       clipboard: (text) => require('electron').clipboard.writeText(text), // then Clipboard shares it by its rules
@@ -748,6 +761,15 @@ function start() {
   }
   // The whole mesh's two-way switches, every device telling the others (shared/mesh-edges.js): the
   // Multi-device tab's matrix. The features whose pair each device's features read (shared/consent.js).
+  meshLayoutApi = require('../../shared/mesh-layout-api.js').createMeshLayoutApi({
+    layoutSync: () => layoutSync,
+    consent: () => consent,
+    hub,
+    syncAction: (f, dir, on) => { const p = PAIR_FEATURES[f] && PAIR_FEATURES[f][dir]; if (p) ipc.set(p[0], { [p[1]]: on }); },
+    selfId: device.id,
+    knownIds: () => [device.id, ...hub.peers({ indirect: true }).map((p) => p.id)],
+  });
+  if (localApi) localApi.actions.layout = meshLayoutApi;
   edges = require('../../shared/mesh-edges.js').meshEdges({
     bus: hub.bus, mesh, selfId: device.id, consent,
     features: ['clipboard', 'notifs', 'audio', 'files', 'cursor', 'terminal', 'apps'].map((key) => ({ key, dirs: { out: !!PAIR_FEATURES[key].out, in: !!PAIR_FEATURES[key].in } })),
@@ -757,6 +779,8 @@ function start() {
   });
   // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
   if (!modulesAtStart.includes('drop')) drop = require('../../shared/drop-host.js').start({ selfId: device.id, name: () => device.name, os: P.OS.WIN, settings: () => settings, save: saveSettings, push: pushState, hub }, () => mainWin);
+  // Plugins (docs/plugins.md): the features people add, each one with only what it asked for; through the same links as Drop.
+  plugins = require('../../shared/plugin-host.js').start({ system: 'win', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), hub }, () => mainWin);
   // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
   meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: device.id, name: () => device.name, os: P.OS.WIN, devLocal: devctl.local, onChange: pushState });
   // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.
@@ -1718,6 +1742,7 @@ function buildState() {
     drive: drive ? drive.view() : { on: false, folder: settings.drive.folder || path.join(os.homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder }, // File Sharing › TwinDesk Drive
     folders: folders ? folders.view() : null, // File Sharing › Shared folders, and the Share folder sheet
     drop: drop ? drop.state() : null, // Drop (shared/drop-host.js): the page asks for the room when rev changes
+    plugins: plugins ? plugins.view() : null, // Plugins (shared/plugin-host.js)
     // Calls, Messages and Photos: the settings alone until the hub is loaded (setupHub).
     hub: phoneHub ? phoneHub.view : { ...settings.hub, connected: false },
     net: { ...(net ? net.view : {}), ...hotspotView(), location: !!wifi && wifi.refusedLocation, ble: settings.net.ble, blePc: settings.net.blePc, bleWifiOff: settings.net.bleWifiOff, bleOff, radio: bleHost ? bleHost.state : bleGuest ? bleGuest.state : 'off', transport: link.current ? link.current.transport : '', lan: lanType(link.current && link.current.address), tailscale: settings.net.tailscale !== false, tailnet: require('../../shared/tailnet.js').mine(), bleInput: settings.net.bleInput === true },
@@ -1822,7 +1847,7 @@ function createMainWindow() {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), off: modulesAtStart.join(',') } });
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), plugins: plugins ? plugins.pageQuery() : '', off: modulesAtStart.join(',') } });
   const win = mainWin;
   let shown = false;
   const show = () => {

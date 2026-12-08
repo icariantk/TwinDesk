@@ -87,7 +87,7 @@ func handle(_ line: String) {
   let num = { (k: String, d: Double) in (msg[k] as? NSNumber)?.doubleValue ?? d }
   switch cmd {
   case "portalCapabilities":
-    reply(id, ["version": 3])
+    reply(id, ["version": 3, "localDisplays": true])
   case "kvmConfig":
     Capture.shared.emergencyShortcut = EmergencyShortcut((msg["emergencyKeys"] as? String) ?? EmergencyShortcut.fallback)
     Capture.shared.edgeZones = zones(msg["zones"])
@@ -113,7 +113,17 @@ func handle(_ line: String) {
       }
       let vk = key.isEmpty ? nil : KeyCodes.vk(key)
       if !key.isEmpty && vk == nil { return nil }
-      return Capture.Portal(id: id, side: side, display: displayID, from: from, to: to, flags: flags, key: vk)
+      var localTarget: Capture.PortalTarget? = nil
+      if (value["local"] as? Bool) == true {
+        guard let target = value["target"] as? [String: Any],
+              let tDisplay = target["display"] as? String, let tDisplayID = UInt32(tDisplay),
+              tDisplayID != displayID,
+              let tSide = target["side"] as? String, ["left", "right", "top", "bottom"].contains(tSide),
+              let tFrom = (target["from"] as? NSNumber)?.doubleValue,
+              let tTo = (target["to"] as? NSNumber)?.doubleValue, tFrom >= 0, tTo <= 1, tFrom < tTo else { return nil }
+        localTarget = Capture.PortalTarget(display: tDisplayID, side: tSide, from: tFrom, to: tTo)
+      }
+      return Capture.Portal(id: id, side: side, display: displayID, from: from, to: to, flags: flags, key: vk, localTarget: localTarget)
     }
     guard Capture.shared.startTap() else { return replyError(id, "event tap failed (Accessibility / Input Monitoring)") }
     Flash.shared.prepare()
@@ -173,15 +183,8 @@ func handle(_ line: String) {
       return replyError(id, "invalid portal destination")
     }
     let rect = CGDisplayBounds(displayID)
-    guard rect.width >= 4, rect.height >= 4 else { return replyError(id, "display unavailable") }
-    let x = min(max(rect.minX + CGFloat(offset) * rect.width, rect.minX + 2), rect.maxX - 2)
-    let y = min(max(rect.minY + CGFloat(offset) * rect.height, rect.minY + 2), rect.maxY - 2)
-    let to: CGPoint
-    switch side {
-    case "top": to = CGPoint(x: x, y: rect.minY + 2)
-    case "bottom": to = CGPoint(x: x, y: rect.maxY - 2)
-    case "left": to = CGPoint(x: rect.minX + 2, y: y)
-    default: to = CGPoint(x: rect.maxX - 2, y: y)
+    guard let to = portalEntryPoint(display: rect, side: side, offset: offset) else {
+      return replyError(id, "display unavailable")
     }
     Capture.shared.warp(to)
     Capture.shared.arrived(side: side)
@@ -234,6 +237,11 @@ func handle(_ line: String) {
   case "selectInput": // an input method of the other computer's language ({lang}), or back to ours ({restore})
     if (msg["restore"] as? Bool) == true { InputSources.restore(); reply(id) }
     else { reply(id, ["found": InputSources.select(language: (msg["lang"] as? String) ?? "")]) }
+  // The Mac's accessibility API for the plugins (Ax.swift): an app's controls, the one at a point, an action on one
+  case "uiaTree": Ax.tree(msg, id: id)
+  case "uiaAt": Ax.at(msg, id: id)
+  case "uiaAct": Ax.act(msg, id: id)
+  case "ocr": Ocr.read(msg, id: id) // text on a picture (Ocr.swift)
   case "type": // text as it is, whatever the layout
     if let text = msg["text"] as? String { injector.type(text) }
   case "permissions":

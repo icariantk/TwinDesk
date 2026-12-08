@@ -25,9 +25,31 @@ Every call needs `Authorization: Bearer <key>`. Bodies are JSON (`Content-Type: 
 | `GET /v1/status` | | `{"connected": true, "device": "Pixel"}` |
 | `POST /v1/send` | `{"paths": ["/full/path/a.pdf", …]}` | `{"ok": true, "status": "sent"}`, or `"queued"` when the device isn't connected and Keep files to send is on |
 | `POST /v1/clipboard` | `{"text": "…"}` | `{"ok": true}`; it then goes to the other device by Clipboard's own rules |
+| `GET /v1/plugins` | | `[{"id", "version", "on", "ops"}]`: the plugins ([plugins.md](plugins.md)) and the actions each answers here |
+| `POST /v1/plugins/<id>/<op>` | the plugin's own | what the plugin's action returns; 404 when it's off or has no such action, 403 when it didn't ask for `localApi` |
+| `POST /v1/plugins/<id>/tools/<op>` | `{"device": "Ryzen9", "args": {…}}` | a plugin's tool for agents, here (`self`) or on that device if it allowed this computer: `{"data"}`, or `{"data", "bin" (base64), "mime"}` |
 | `POST /v1/task-alert/start` | `{"title": "Build"}` | `{"ok": true, "id": "…32 hex characters…"}` when a connected phone has Task alerts on |
 | `POST /v1/task-alert/finish` | `{"id": "…", "ok": true}` | `{"ok": true}` when the completion was submitted to that same connection |
 | `POST /v1/task-alert/cancel` | `{"id": "…"}` | `{"ok": true}`; drops a pending watch without alerting the phone |
+
+### Multi-device layout (live)
+
+With **Multi-device** on and **General › Local API** enabled, scripts on this computer can read and
+change the shared screen grid without restarting TwinDesk or dropping active keyboard and mouse
+control. Changes go through the same layout sync as the Multi-device tab (a higher `rev` wins on
+every device).
+
+| Call | Body | Answer |
+|---|---|---|
+| `GET /v1/layout` | | `{"rev":2,"by":"…","cells":[{"id":"…","x":0,"y":0},…],"grid":{…},"cursor":{"deviceId":true,…}}` |
+| `POST /v1/layout` | `{"cells":[{"id":"…","x":0,"y":0},…],"cursor":{"deviceId":true,…}}` | the new layout (same shape as GET). `cursor` is optional; each boolean turns pointer sharing both ways for that device |
+
+Every `id` in `cells` must already be on the layout (a device the mesh knows). Coordinates must keep
+all devices in one connected piece. Unknown ids, overlapping edits from a web page, or a missing key
+are refused the same way as other Local API calls.
+
+TwinDesk also watches `multi.json` (debounced): if another program writes a **newer** `layout` there,
+this app adopts it and publishes to the mesh, ignoring its own writes.
 
 ```sh
 f="$HOME/Library/Application Support/TwinDesk/local-api.json"   # the path under the switch

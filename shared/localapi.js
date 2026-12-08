@@ -6,7 +6,13 @@
 //   POST /v1/clipboard  {"text": "…"}    → on this computer's clipboard, shared by Clipboard's rules
 //   POST /v1/task-alert/start|finish|cancel → terminal task alerts to the phones (shared/task-alerts.js);
 //        bin/twindesk-notify in TwinDesk's folder wraps a command with them (shared/twindesk-notify.js)
+//   GET  /v1/plugins                     → [{id, version, on, ops}] (shared/plugin-host.js)
+//   POST /v1/plugins/<id>/<op>  {…}      → what the plugin's handler answers (a plugin on, with localApi)
+//   POST /v1/plugins/<id>/tools/<op> {device, args} → {data} or {data, bin (base64), mime}: one of a
+//        plugin's tools, here or on a device of the mesh (tools/twindesk-mcp lists them for agents)
 // Multi-device, with Debug (docs/debug.md; the code agent's MCP server, tools/twindesk-mcp):
+//   GET  /v1/layout                      → {rev, by, cells, grid, cursor} the shared screen grid (docs/local-api.md)
+//   POST /v1/layout  {cells, cursor?}    → the new layout after the change (Multi-device only)
 //   GET  /v1/debug/devices               → [{id, name, os, state, via, hello}] every device of the mesh
 //   POST /v1/debug/ask  {to, op, args}   → {ok, data, bin?: base64} (to: a device's id or name, or 'self')
 // Only this computer: it listens on 127.0.0.1, on a port of its own, and wants the key with every
@@ -115,6 +121,12 @@ class LocalApi {
     const route = `${req.method} ${String(req.url || '').split('?')[0]}`;
     const answer = (p) => Promise.resolve(p).then((v) => send(200, v), (e) => send(500, { error: e.message || String(e) }));
     if (route === 'GET /v1/status') return answer(this.actions.status());
+    if (route === 'GET /v1/layout') {
+      if (!this.actions.layout || !this.actions.layout.get) return send(404, { error: 'not in Multi-device' });
+      const v = this.actions.layout.get();
+      return v && v.error ? send(404, { error: v.error }) : answer(v);
+    }
+    if (route === 'GET /v1/plugins') return this.actions.plugins ? answer(this.actions.plugins.apiList()) : send(404, { error: 'no plugins' });
     if (route === 'GET /v1/debug/devices') return this.actions.debug ? answer(this.actions.debug.devices()) : send(404, { error: 'not in Multi-device' });
     if (req.method !== 'POST') return send(404, { error: 'not found' });
     if (!/^application\/json\b/i.test(String(h['content-type'] || ''))) return send(415, { error: 'JSON only' });
@@ -158,10 +170,27 @@ class LocalApi {
           if (!this.actions.debug || !this.actions.debug.job) return send(404, { error: 'not in Multi-device' });
           return answer(this.actions.debug.job(body.job));
         }
+        const tool = /^POST \/v1\/plugins\/([a-z][a-z0-9-]{1,39})\/tools\/([a-zA-Z][\w.-]{0,63})$/.exec(route);
+        if (tool) {
+          if (!this.actions.plugins) return send(404, { error: 'no plugins' });
+          if (body.device !== undefined && typeof body.device !== 'string') return send(400, { error: 'device' });
+          return Promise.resolve(this.actions.plugins.tool(tool[1], tool[2], body.device, body.args)).then((r) => send(r.code, r.body), (e) => send(500, { error: e.message || String(e) }));
+        }
+        const plug = /^POST \/v1\/plugins\/([a-z][a-z0-9-]{1,39})\/([a-zA-Z][\w.-]{0,63})$/.exec(route);
+        if (plug) {
+          if (!this.actions.plugins) return send(404, { error: 'no plugins' });
+          return Promise.resolve(this.actions.plugins.api(plug[1], plug[2], body)).then((r) => send(r.code, r.body), (e) => send(500, { error: e.message || String(e) }));
+        }
         if (route === 'POST /v1/clipboard') {
           if (typeof body.text !== 'string' || body.text.length > 200000) return send(400, { error: 'text' });
           this.actions.clipboard(body.text);
           return send(200, { ok: true });
+        }
+        if (route === 'POST /v1/layout') {
+          if (!this.actions.layout || !this.actions.layout.post) return send(404, { error: 'not in Multi-device' });
+          const r = this.actions.layout.post(body);
+          if (!r.ok) return send(r.status || 400, { error: r.error || 'layout' });
+          return answer(r.body);
         }
       } catch (e) { return send(500, { error: e.message }); }
       return send(404, { error: 'not found' });
