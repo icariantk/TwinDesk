@@ -354,6 +354,8 @@ struct RemoteView: View {
                     Divider()
                     ToggleRow(title: tr("Tap to click"), detail: tr("A quick tap performs a left click"), on: Binding(get: { _ = core.tick; return core.remote.tapClick }, set: { core.remote.setTapClick($0) }))
                     Divider()
+                    ToggleRow(title: tr("Reverse touchpad scrolling"), detail: tr("Scroll the other way: fingers down scroll down, as a mouse wheel"), on: Binding(get: { _ = core.tick; return core.remote.flipScroll }, set: { core.remote.setFlipScroll($0) }))
+                    Divider()
                     ToggleRow(title: tr("Smooth pointer"), detail: tr("Smoother pointer movement with about one frame of added delay"), on: Binding(get: { _ = core.tick; return core.remote.smooth }, set: { core.remote.setSmooth($0) }))
                 }
                 .glassCard()
@@ -867,6 +869,6 @@ struct AboutView: View {
         var u = utsname()
         uname(&u)
         let id = withUnsafeBytes(of: &u.machine) { raw in String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self) }
-        return tr("{model} · {id}", ["model": UIDevice.current.model, "id": id])
+        return tr("{model} · {id}", ["model": Store.models[id] ?? UIDevice.current.model, "id": id])
     }()
 }
