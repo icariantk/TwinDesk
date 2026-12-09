@@ -2827,5 +2827,15 @@
   "Reverse direction": "Поменять направление",
   "Swap source and destination": "Поменять источник и назначение местами",
   "Delete portal": "Удалить портал",
-  "Reverse is only available for local portals on this computer.": "Смена направления доступна только для локальных порталов на этом компьютере."
+  "Reverse is only available for local portals on this computer.": "Смена направления доступна только для локальных порталов на этом компьютере.",
+  "Power": "Питание",
+  "Keep the display awake, lock your computers together, and wake them from the network.": "Не давать экрану гаснуть, блокировать компьютеры вместе и пробуждать их по сети.",
+  "Keep the display awake while another computer is connected, lock your computers together, and wake them from the network. Moved from General.": "Не даёт экрану гаснуть, пока подключён другой компьютер, блокирует компьютеры вместе и пробуждает их по сети. Перенесено из раздела «Общие».",
+  "Keep this computer awake, hear when it locks, and lock it": "Не давать компьютеру засыпать, узнавать о блокировке и блокировать его",
+  "TwinDesk’s own messages to your computers": "Собственные сообщения TwinDesk вашим компьютерам",
+  "See your connected devices, and add buttons to them in Overview": "Видеть подключённые устройства и добавлять к ним кнопки в «Обзоре»",
+  "See this computer’s network addresses": "Видеть сетевые адреса этого компьютера",
+  "Run programs on this computer, and ask for the administrator’s password": "Запускать программы на этом компьютере и запрашивать пароль администратора",
+  "Windows didn’t allow it": "Windows не разрешила это",
+  "No wired network adapter is connected": "Проводной сетевой адаптер не подключён"
 });

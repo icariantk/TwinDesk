@@ -134,7 +134,6 @@ if (hub && server) {
   const audioHub = build('AudioHub', () => new loaded['audiohub.js'].AudioHub(helper, getSettings));
   const stream = build('Stream', () => new loaded['stream.js'].Stream(peer, displays, getSettings, audioHub));
   build('Terminal', () => new loaded['terminal.js'].Terminal(peer, getSettings));
-  build('Wake', () => new loaded['wake.js'].Wake({ server: peer, getSettings, saveSettings() {} }));
   build('Apps', () => new loaded['apps.js'].Apps({ server: peer, helper, displays, stream, getSettings }));
   build('Audio', () => new loaded['audio.js'].Audio({ server: peer, hub: audioHub, stream, getSettings }));
   build('PcView', () => new loaded['pcview.js'].PcView({ server: peer, getSettings, saveSettings() {} }));

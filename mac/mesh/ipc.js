@@ -339,13 +339,6 @@ function setupIpc(ctx) {
     remoteScreen(arg) {
       ctx.pcView.control(arg || {});
     },
-    wakePeer(id) {
-      ctx.wake.wake(String(id));
-      setTimeout(() => ctx.link.poke(), 8000); // a Mac host: try again once it had time to wake
-    },
-    setWakeOnLan(on) {
-      ctx.wake.setWomp(!!on);
-    },
     setStreamInput(on) {
       settings.streamInput = !!on;
       save();
@@ -797,7 +790,6 @@ function setupIpc(ctx) {
     setApp(partial) {
       setGroup('app', partial);
       ctx.login.apply(settings.app.openAtLogin);
-      ctx.updateAwake();
       if (ctx.applyLocalApi) ctx.applyLocalApi(); // General › Local API
     },
     setProximityLock(on) {

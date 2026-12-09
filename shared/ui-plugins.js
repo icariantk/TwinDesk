@@ -15,13 +15,32 @@
   const call = (a) => (UI.api && UI.api.plugin ? UI.api.plugin(a) : Promise.resolve(null));
   const of = (s, id) => ((s && s.plugins && s.plugins.list) || []).find((p) => p.id === id) || null;
   const lit = { literal: true };
+  // A plugin's own words: translated for the ones that come with TwinDesk (their text is in shared/lang),
+  // shown as written for the rest; vars fill {names} either way.
+  const fill = (text, vars) => String(text).replace(/\{(\w+)\}/g, (m, k) => (vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m));
+  const tx = (p, text, vars) => (!text ? text : p.bundled ? t(text, vars || {}) : fill(text, vars));
+
+  // Plugins' buttons on a device's row in Overview (ctx.devices.actions): the apps' Overview pages call
+  // TdPluginActions(state, deviceId, online) → {buttons: [elements], hint: '' (replaces the row's line)}.
+  window.TdPluginActions = (s, id, online) => {
+    const list = ((s && s.plugins && s.plugins.devices) || {})[id] || [];
+    const shown = list.filter((a) => a.when === 'any' || a.when === (online ? 'online' : 'offline'));
+    const buttons = shown.map((a) => {
+      const b = UI.button(tx(a, a.label, a.vars), () => { b.disabled = true; call({ do: 'call', id: a.plugin, op: a.op, args: a.args }); }, 'small');
+      b.disabled = a.busy;
+      return b;
+    });
+    const busy = shown.find((a) => a.busy && a.hint);
+    return { buttons, hint: busy ? tx(busy, busy.hint, busy.vars) : '' };
+  };
+  window.TdPluginActions.key = (s) => JSON.stringify((s && s.plugins && s.plugins.devices) || {});
 
   // One control per setting, from its definition; set() follows the state unless the person is in it.
   function settingRow(p, d) {
     const save = (value) => call({ do: 'setting', id: p.id, key: d.key, value });
     let ctl;
-    if (d.type === 'bool') ctl = UI.switch((v) => save(v), { label: d.label });
-    else if (d.type === 'choice') ctl = UI.select(d.options, (v) => save(v));
+    if (d.type === 'bool') ctl = UI.switch((v) => save(v), { label: tx(p, d.label) });
+    else if (d.type === 'choice') ctl = UI.select(d.options.map((o) => ({ ...o, label: tx(p, o.label) })), (v) => save(v));
     else {
       const input = UI.el('input', { type: d.type === 'number' ? 'number' : d.secret ? 'password' : 'text', spellcheck: false, autocomplete: 'off', attrs: { 'aria-label': d.label } });
       if (d.type === 'number') { input.min = d.min; input.max = d.max; }
@@ -29,7 +48,7 @@
       ctl = { el: input, set: (v) => { if (document.activeElement !== input) input.value = d.secret ? '' : v; } };
       if (d.secret) input.placeholder = '';
     }
-    const row = UI.row(d.label, d.hint, [ctl], lit);
+    const row = UI.row(tx(p, d.label), tx(p, d.hint), [ctl], lit);
     row.update = (pl) => {
       const v = pl.values[d.key];
       ctl.set(v);
@@ -349,12 +368,17 @@
         return chats.get(i);
       }
       const rows = [];
-      if (c.note && c.note.text) rows.push(UI.note(c.note.kind, c.note.text, lit));
+      if (c.note && c.note.text) rows.push(UI.note(c.note.kind, tx(p, c.note.text), lit));
       for (const r of c.rows) {
         let controls = [];
-        if (r.value) controls = [UI.el('span', { class: `value${r.value.kind ? ' ' + r.value.kind : ''}`, text: r.value.text, attrs: { 'data-literal': '' } })];
+        if (r.value) controls = [UI.el('span', { class: `value${r.value.kind ? ' ' + r.value.kind : ''}`, text: r.vars ? fill(r.value.text, r.vars) : r.value.text, attrs: { 'data-literal': '' } })];
+        else if (r.toggle) {
+          const sw = UI.switch((on) => call({ do: 'call', id: p.id, op: r.toggle.op, args: { on } }), { label: tx(p, r.label, r.vars), disabled: r.toggle.disabled || !p.running });
+          sw.set(r.toggle.on);
+          controls = [sw];
+        }
         else if (r.button) {
-          const b = UI.button(r.button.label, () => {
+          const b = UI.button(tx(p, r.button.label), () => {
             b.disabled = true;
             call({ do: 'call', id: p.id, op: r.button.op, args: r.button.args }).then((res) => {
               b.disabled = false;
@@ -366,9 +390,9 @@
           const d = defs.find((x) => x.key === r.setting);
           if (d) { const row = settingRow(p, d); row.update(p); rows.push(row); continue; }
         }
-        rows.push(UI.row(r.label, r.hint, controls, lit));
+        rows.push(UI.row(tx(p, r.label, r.vars), tx(p, r.hint, r.vars), controls, lit));
       }
-      return UI.card(c.title, rows, { cls: 'keep-on' });
+      return UI.card(tx(p, c.title), rows, { cls: 'keep-on' });
     });
   }
 
@@ -496,18 +520,18 @@
         if (k !== key && !list.contains(document.activeElement)) {
           key = k;
           const rows = v.list.map((p) => {
-            const sw = UI.switch((on) => call({ do: 'enable', id: p.id, on }), { label: p.name, disabled: !p.ok });
+            const sw = UI.switch((on) => call({ do: 'enable', id: p.id, on }), { label: tx(p, p.name), disabled: !p.ok });
             sw.set(p.enabled);
             const controls = [sw];
             if (p.page && p.enabled) controls.unshift(UI.button(t('Open'), () => UI.go('plugin-' + p.id), 'small'));
             if (p.source === 'user') controls.unshift(UI.button(t('Remove'), () => call({ do: 'remove', id: p.id }), 'small'));
             const meta = `${p.version}${p.author ? ' · ' + p.author : ''}${p.source === 'user' ? ' · ' + t('added by you') : ''}`;
             controls.unshift(UI.el('span', { class: `value${!p.ok || p.error ? ' bad' : p.running ? ' good' : ''}`, text: statusOf(p) }));
-            return UI.row(p.name, [p.description, meta, capsText(p)].filter(Boolean).join(' — '), controls, lit);
+            return UI.row(tx(p, p.name), [tx(p, p.description), meta, capsText(p)].filter(Boolean).join(' — '), controls, lit);
           });
           // A plugin without a page of its own: its settings and Other devices here, a card each.
           const own = v.list.filter((p) => !p.page).flatMap((p) => [
-            ...(p.settings.length ? [UI.card(p.name, p.settings.map((d) => {
+            ...(p.settings.length ? [UI.card(tx(p, p.name), p.settings.map((d) => {
               const r = settingRow(p, d);
               r.plugin = p.id;
               r.update(p);

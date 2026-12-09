@@ -4,7 +4,6 @@
 // awake while a PC is connected.
 'use strict';
 
-const { powerSaveBlocker } = require('electron');
 const { Helper } = require('./helper');
 const { Displays } = require('./displays');
 const { Stream } = require('./stream');
@@ -26,7 +25,6 @@ const { PcView } = require('./pcview');
 const { PcApps } = require('./pcapps');
 const { Notifs } = require('./notifs');
 const { FileClip } = require('./fclip');
-const { Wake } = require('./wake');
 const { AppSend } = require('./appsend');
 const store = require('./store');
 
@@ -88,10 +86,9 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
   kvm.fileClip = fileClip;
   fileClip.kvm = kvm; // the shortcut while the pointer is over there (keyboard not shared)
   const appSend = new AppSend({ server, helper, displays, getSettings: s }); // This Mac's apps on another computer
-  const wake = new Wake({ server, getSettings: s, saveSettings: () => store.saveSettings(s()) });
   kvm.blockEdge = () => pcView.focused || pcApps.focused; // moving inside the PC window never crosses to the PC
 
-  for (const x of [stream, clipboard, kvm, terminal, drop, fileSend, smb, apps, sshClient, audio, pcView, pcApps, notifs, fileClip, wake, appSend]) x.on('change', pushState);
+  for (const x of [stream, clipboard, kvm, terminal, drop, fileSend, smb, apps, sshClient, audio, pcView, pcApps, notifs, fileClip, appSend]) x.on('change', pushState);
   displays.on('change', () => {
     input.releaseAll(); // the shared display moved or changed size mid-press
     pushState();
@@ -115,25 +112,11 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
     setTimeout(() => helper.start(), delay);
   });
 
-  // Keep the display awake while a PC is connected, or Always (app.keepAwakeAlways).
-  let blocker = null;
-  function updateAwake() {
-    const want = s().app.keepAwake !== false && (s().app.keepAwakeAlways === true || !!server.current);
-    if (want && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
-    if (!want && blocker !== null) {
-      powerSaveBlocker.stop(blocker);
-      blocker = null;
-    }
-  }
-  server.on('client', updateAwake);
-  server.on('closed', updateAwake);
-  updateAwake(); // Always: from startup, nothing connected
-
   helper.start();
 
   return {
     ownSound,
-    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, smb, apps, sshClient, audio, pcView, pcApps, hub, fileSend, notifs, history, fileClip, wake, appSend, updateAwake,
+    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, smb, apps, sshClient, audio, pcView, pcApps, hub, fileSend, notifs, history, fileClip, appSend,
     shutdown() {
       pcView.shutdown();
       pcApps.shutdown();

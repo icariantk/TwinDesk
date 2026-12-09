@@ -2825,5 +2825,15 @@
   "Reverse direction": "Richtung umkehren",
   "Swap source and destination": "Quelle und Ziel tauschen",
   "Delete portal": "Portal löschen",
-  "Reverse is only available for local portals on this computer.": "Umkehren ist nur für lokale Portale auf diesem Computer verfügbar."
+  "Reverse is only available for local portals on this computer.": "Umkehren ist nur für lokale Portale auf diesem Computer verfügbar.",
+  "Power": "Energie",
+  "Keep the display awake, lock your computers together, and wake them from the network.": "Bildschirm wach halten, deine Computer gemeinsam sperren und sie über das Netzwerk wecken.",
+  "Keep the display awake while another computer is connected, lock your computers together, and wake them from the network. Moved from General.": "Hält den Bildschirm wach, solange ein anderer Computer verbunden ist, sperrt deine Computer gemeinsam und weckt sie über das Netzwerk. Aus Allgemein hierher verschoben.",
+  "Keep this computer awake, hear when it locks, and lock it": "Diesen Computer wach halten, erkennen, wann er gesperrt wird, und ihn sperren",
+  "TwinDesk’s own messages to your computers": "TwinDesks eigene Nachrichten an deine Computer",
+  "See your connected devices, and add buttons to them in Overview": "Deine verbundenen Geräte sehen und ihnen in der Übersicht Schaltflächen hinzufügen",
+  "See this computer’s network addresses": "Die Netzwerkadressen dieses Computers sehen",
+  "Run programs on this computer, and ask for the administrator’s password": "Programme auf diesem Computer ausführen und nach dem Administratorpasswort fragen",
+  "Windows didn’t allow it": "Windows hat es nicht erlaubt",
+  "No wired network adapter is connected": "Kein kabelgebundener Netzwerkadapter ist verbunden"
 });

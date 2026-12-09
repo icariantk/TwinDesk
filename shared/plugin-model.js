@@ -32,6 +32,13 @@
     input: { label: 'Move the pointer, click and type on this computer', risk: 'high', enforced: true, firstParty: true },
     windows: { label: 'See, move and close this computer’s windows, and open apps', risk: 'high', enforced: true, firstParty: true },
     accessibility: { label: 'Read and use the controls of this computer’s apps (buttons, fields, menus)', risk: 'high', enforced: true, firstParty: true },
+    power: { label: 'Keep this computer awake, hear when it locks, and lock it', risk: 'medium', enforced: true, firstParty: true },
+    // A feature moved from TwinDesk into a plugin keeps its own messages (lock.now …), so older
+    // TwinDesks and the phones still understand it: the manifest's `messages` are the prefixes it owns.
+    messages: { label: 'TwinDesk’s own messages to your computers', risk: 'medium', enforced: true, firstParty: true },
+    devices: { label: 'See your connected devices, and add buttons to them in Overview', risk: 'low', enforced: true },
+    network: { label: 'See this computer’s network addresses', risk: 'low', enforced: true },
+    shell: { label: 'Run programs on this computer, and ask for the administrator’s password', risk: 'high', enforced: true, firstParty: true },
   };
   const DESKTOP = Object.keys(CAPS);
 
@@ -57,6 +64,7 @@
   const MAX_BIN = 16 * 1024 * 1024; // the bytes of an answer made with ctx.bin() (a screenshot), in pieces
 
   const ID = /^[a-z][a-z0-9-]{1,39}$/;
+  const PREFIX = /^[a-z][a-z0-9]{1,19}$/; // a message prefix a plugin owns (manifest messages): lock → lock.*
   const OP = /^[a-zA-Z][\w.-]{0,63}$/;
   const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/;
   const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -151,11 +159,14 @@
     if (tools.some((x) => !x)) return bad('tools: each one an op, a description and input as a JSON Schema object');
     if (new Set(tools.map((x) => x.op)).size !== tools.length) return bad('tools: two with the same op');
     if (tools.length && !needs.includes('localApi')) needs.push('localApi'); // agents reach them through the Local API
+    const messages = [...new Set(Array.isArray(raw.messages) ? raw.messages.slice(0, 20) : [])];
+    if (messages.some((x) => typeof x !== 'string' || !PREFIX.test(x) || x === 'plugin')) return bad('messages: prefixes like "lock" (2–20 lowercase letters and digits)');
+    if (messages.length && !needs.includes('messages')) needs.push('messages');
     return {
       ok: true,
       why: '',
       m: {
-        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools,
+        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools, messages,
         description: str(raw.description, 300), author: str(raw.author, 100), homepage: /^https:\/\//.test(raw.homepage || '') ? str(raw.homepage, 300) : '',
         twindesk: str(eng.twindesk, 40), api: API,
         default: bundled && raw.default === true,
@@ -196,8 +207,9 @@
   }
 
   // A page as a plugin describes it: cards of rows, each row a label, a hint, and at most one of a
-  // value (text), a button (an op of the plugin) or a setting (by key). Everything else is dropped,
-  // so the window only ever draws known parts with text in them (no HTML).
+  // value (text), a button (an op of the plugin), a toggle (a switch: its op gets {on}) or a setting
+  // (by key). Everything else is dropped, so the window only ever draws known parts with text in them
+  // (no HTML). vars fill {names} in a row's label, hint and value (translated first, for a bundled plugin).
   // A card may instead be a chat (an agent, a bot): its messages, a box whose text goes to an op, and
   // while busy a line saying so and Stop. Agent text is drawn with a little Markdown (paragraphs,
   // lists, **bold**, `code`, code blocks), still as text.
@@ -224,6 +236,13 @@
       empty: c.empty ? { title: str(c.empty.title, 80), text: str(c.empty.text, 300) } : null,
     };
   }
+  const vars = (v) => {
+    if (!v || typeof v !== 'object') return null;
+    const out = {};
+    for (const [k, x] of Object.entries(v).slice(0, 10)) if (/^[a-zA-Z]\w{0,30}$/.test(k) && ['string', 'number'].includes(typeof x)) out[k] = str(String(x), 200);
+    return Object.keys(out).length ? out : null;
+  };
+  const toggle = (g) => (g && OP.test(g.op || '') ? { on: g.on === true, op: g.op, disabled: g.disabled === true } : null);
   function page(model) {
     const cards = Array.isArray(model) ? model : model && Array.isArray(model.cards) ? model.cards : [];
     return cards.slice(0, 20).map((c) => ({
@@ -235,15 +254,35 @@
       rows: (c && Array.isArray(c.rows) ? c.rows : []).slice(0, 50).map((r) => {
         const row = { label: str(r && r.label, 120), hint: str(r && r.hint, 300) };
         if (!r || typeof r !== 'object') return row;
+        if (vars(r.vars)) row.vars = vars(r.vars);
         if (r.value !== undefined) row.value = { text: str(String(r.value), 200), kind: KINDS.includes(r.kind) ? r.kind : '' };
         else if (button(r.button)) row.button = button(r.button);
+        else if (toggle(r.toggle)) row.toggle = toggle(r.toggle);
         else if (typeof r.setting === 'string') row.setting = r.setting.slice(0, 40);
         return row;
       }),
     }));
   }
 
-  const api = { API, CAPS, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, MAX_BIN, ID, OP, compare, satisfies, manifest, tool, fit, settings, value, page };
+  // What a plugin puts on a device's row in Overview (ctx.devices.actions): {deviceId: [action]}.
+  // when: 'offline' (shown while it isn't connected), 'online', or 'any'. busy: shown, not pressable.
+  // hint: replaces the row's own line while the action is busy (a bundled plugin's, translated; vars fill it).
+  const WHEN = ['offline', 'online', 'any'];
+  function actions(model) {
+    const out = {};
+    if (!model || typeof model !== 'object') return out;
+    for (const [dev, list] of Object.entries(model).slice(0, 100)) {
+      if (typeof dev !== 'string' || dev.length > 100 || !Array.isArray(list)) continue;
+      const acts = list.slice(0, 4).map((a) => (a && OP.test(a.op || '') && str(a.label, 40) ? {
+        op: a.op, label: str(a.label, 40), args: a.args && typeof a.args === 'object' ? a.args : {},
+        when: WHEN.includes(a.when) ? a.when : 'any', busy: a.busy === true, hint: str(a.hint, 200), ...(vars(a.vars) ? { vars: vars(a.vars) } : {}),
+      } : null)).filter(Boolean);
+      if (acts.length) out[dev] = acts;
+    }
+    return out;
+  }
+
+  const api = { API, CAPS, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, MAX_BIN, ID, OP, compare, satisfies, manifest, tool, fit, settings, value, page, actions };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TdPlugins = api;
 })(typeof window !== 'undefined' ? window : globalThis);
