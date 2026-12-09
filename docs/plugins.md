@@ -60,10 +60,12 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | `devices` | `ctx.devices`: `list()` → `[{id, name, os}]` every connected device, of any TwinDesk (phones too); `onChange(fn)` (one came or went); `actions(fn() → {deviceId: [action]})`: buttons on devices' rows in Overview › Paired (below); `retry()`: reach paired devices again now (one just woke up) | ✓ | ✓ | ✓ | — |
 | `network` | `ctx.network`: `interfaces()` → `[{name, address, netmask, broadcast, mac}]` (IPv4, not internal), `address()` (the one TwinDesk gives out first), `macs()` (shared/plugin-network.js) | ✓ | ✓ | ✓ | — |
 | `deck` | `ctx.deck`: actions and widgets on the Deck (below): `kind(k, {run, after})`, `state(key, {want, get})`, `widget(what, {run})`, `caps(fn)`, `refresh()` (shared/deck-ext.js) | ✓ | ✓ | ✓ | — |
+| `electron` | `ctx.electron`: Electron itself, for windows of its own (the AirPlay receiver's) — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ | — |
+| `hooks` | `ctx.hooks.provide(name, fn)`: answers a named place in TwinDesk's own code (shared/app-hooks.js: `airplayTarget`) — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ | — |
 | `helper` | `ctx.helper.request(op, args, ms)`: one of TwinDesk's native helper's ops, only those the manifest's `helper` names — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ | — |
 | `shell` | `ctx.shell`: `run(file, args)` → stdout (no shell); `admin(script)` → `sh -c` as root after the system's password prompt (Linux: pkexec, Mac: osascript), rejects `cancelled` when declined; `ps(file.ps1, params, {admin})` (Windows: a script of its own folder, elevated with one UAC prompt) — **only plugins that come with TwinDesk** (shared/plugin-shell.js) | ✓ | ✓ | ✓ | — |
 
-A capability marked first-party (`screen`, `input`, `windows`, `accessibility`, `power`, `messages`, `shell`, `helper`) is never given to a plugin added
+A capability marked first-party (`screen`, `input`, `windows`, `accessibility`, `power`, `messages`, `shell`, `helper`, `electron`, `hooks`) is never given to a plugin added
 by hand, whatever it asks: the Plugins page says "Only plugins that come with TwinDesk can use: screen".
 
 The systems and their capabilities are `SYSTEMS` in `shared/plugin-model.js`. A plugin that needs
@@ -114,6 +116,7 @@ on, and why the Plugins page warns. Running each added plugin in its own process
 | `default` | bundled plugins only: on until the person switches it off |
 | `messages` | bundled plugins only: the prefixes of TwinDesk's own messages it owns (`["lock"]`: `lock.*`). Adds `messages` to `needs`; no two plugins may own the same one |
 | `helper` | the native helper's ops it calls (`["deckMediaCtl"]`). Adds `helper` to `needs` (first-party) |
+| `ui` | bundled plugins only: its window scripts and styles (`["ui.js", "ui.css"]`), loaded while it's enabled (below) |
 | `schemes` | bundled plugins only: links of these kinds `ctx.open` opens too (`["spotify"]`); otherwise web pages and files only |
 
 A bundled plugin's text (name, description, labels, hints, card titles) is translated like the rest of
@@ -163,6 +166,8 @@ functions, clears its timers and forgets its handlers.
 | `ctx.settings()`, `ctx.save({key: value})`, `ctx.onSettings(fn(values))` | its settings |
 | `ctx.handle(op, fn(args) → value)` | an action: the page's buttons, `/v1/plugins/<id>/<op>` with `localApi` |
 | `ctx.page(fn() → cards)`, `ctx.refresh()` | its page, read again with every state push; refresh() pushes now |
+| `ctx.state(fn() → value)` | its part of the window's state, `state.plugins.state[id]`, read with every push: what its window scripts draw |
+| `ctx.t(text, vars)` | in the app's language (a bundled plugin's words are in shared/lang; another's are only filled in) |
 | `ctx.every(ms, fn)`, `ctx.after(ms, fn)` → cancel | timers stopped with it (every: at least 250 ms) |
 | `ctx.onStop(fn)` | run when it's switched off or TwinDesk quits |
 | `ctx.bin(data, buffer, mime)` | an answer with bytes (a picture): from `ctx.handle()` or `peer.on()`; arrives as `{data, bin, mime}`, in MCP as an image. At most 16 MB, in 128 KB pieces; through Bluetooth at most 64 KB |
@@ -217,6 +222,23 @@ changes it in place, so what's being written, the scroll and the opened steps st
 ```
 
 So a plugin can't put HTML or script in the window, and the same page could later be drawn by a phone.
+
+### Window scripts (bundled plugins)
+
+A plugin that comes with TwinDesk may bring window code of its own, when a page made of cards isn't
+enough (pictures, a now-playing card, a part of another page). Its manifest's `ui` lists the files;
+shared/plugin-ui.js writes them into every app window right after shared/ui-plugins.js, while the plugin is
+enabled (a change shows after the window restarts, as pages do). They use the window's own parts (`UI`),
+fill the app's slots (`UI.airplayCard`, `UI.airplayPlaying` …: the pages draw without them otherwise), and
+talk to their plugin through `TdPlugin(id)`:
+
+```js
+const P = TdPlugin('airplay');
+const a = P.state(s);              // ctx.state()'s value, in the window's state
+P.call('set', { on: true });       // ctx.handle('set')
+```
+
+A plugin added by hand never has window code: its page is data (above).
 
 ### The Deck
 

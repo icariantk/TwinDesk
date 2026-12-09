@@ -44,6 +44,7 @@ const path = require('path');
 const M = require('./plugin-model.js');
 const Seal = require('./seal.js');
 const DeckExt = require('./deck-ext.js');
+const Hooks = require('./app-hooks.js');
 const Quiet = require('./quiet.js');
 
 const FILE = 'plugins.json';
@@ -385,7 +386,7 @@ class PluginHost {
     const file = path.resolve(p.dir, p.m.main);
     if (!inside(p.dir, file)) { p.error = 'main is outside the plugin'; return false; }
     p.error = '';
-    p.live = { stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], onDevices: [], wire: new Map(), page: null, actions: null };
+    p.live = { stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], onDevices: [], wire: new Map(), page: null, actions: null, state: null };
     try {
       if (p.source === 'user') delete require.cache[file]; // switched off and on: its new code
       const mod = require(file);
@@ -414,7 +415,7 @@ class PluginHost {
     const old = this.services.legacy();
     if (!old) return;
     const dataDir = () => { const d = path.join(this.dataDir, 'plugin-data', id); fs.mkdirSync(d, { recursive: true }); return d; };
-    this.cfg.settings[id] = this._sealed(p, M.settings(p.m, mod.migrate(old, { dataDir, unseal: Seal.unseal })));
+    this.cfg.settings[id] = this._sealed(p, M.settings(p.m, mod.migrate(old, { dataDir, appDir: this.dataDir, unseal: Seal.unseal })));
     this._save();
     this.log(`[plugins] ${id}: settings taken from TwinDesk’s own`);
   }
@@ -457,6 +458,8 @@ class PluginHost {
       can,
       deviceName: (dev) => (dev ? this._nameOf(dev) : ''), // a device's name, for a handler's `from`
       log: (...a) => this.log(`[plugin ${id}]`, ...a),
+      // In the app's language: a bundled plugin's words are in shared/lang; another's are filled as written.
+      t: (text, vars) => (p.m.bundled && this.services.t ? this.services.t(text, vars) : String(text).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m))),
       dataDir: () => {
         const d = path.join(this.dataDir, 'plugin-data', id);
         fs.mkdirSync(d, { recursive: true });
@@ -467,6 +470,9 @@ class PluginHost {
       onSettings: (fn) => live.onSettings.push(fn),
       handle: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.handlers.set(op, fn); },
       page: (fn) => { if (typeof fn === 'function') live.page = fn; },
+      // Its part of the window's state (state.plugins.state[id]), read again with every push: what its
+      // window scripts (manifest ui) draw.
+      state: (fn) => { if (typeof fn === 'function') live.state = fn; },
       refresh: () => this.push(),
       every: timer(setInterval, clearInterval),
       after: timer(setTimeout, clearTimeout),
@@ -532,6 +538,11 @@ class PluginHost {
         // Its state changed: the devices get the Deck's state again now.
         refresh: () => DeckExt.refresh(),
       };
+    }
+    if (can('electron')) ctx.electron = this.services.electron || null; // a bundled plugin's own windows
+    if (can('hooks')) {
+      // A named place in TwinDesk's own code (shared/app-hooks.js) answered by this plugin.
+      ctx.hooks = { provide: (name, fn) => { if (typeof fn === 'function') live.stops.push(Hooks.provide(String(name), p.m.name, (...a) => this._safe(p, fn, ...a))); } };
     }
     if (can('helper') && this.services.helper) {
       const ops = new Set(p.m.helper);
@@ -901,7 +912,12 @@ class PluginHost {
       });
     }
     list.sort((a, b) => a.name.localeCompare(b.name));
-    return { system: this.system, mesh: this.mesh, api: M.API, folder: this.userDir, list, devices: this._actions() };
+    const state = {};
+    for (const p of this.plugins.values()) {
+      if (!p.live || !p.live.state) continue;
+      try { state[p.m.id] = p.live.state(); } catch (e) { this.log(`[plugins] ${p.m.id} state: ${errText(e)}`); }
+    }
+    return { system: this.system, mesh: this.mesh, api: M.API, folder: this.userDir, list, devices: this._actions(), state };
   }
 
   // Other devices and this plugin's remote tools: who may, who uses them now, who was refused.
@@ -925,7 +941,9 @@ class PluginHost {
   // window is open: they're there after a restart).
   pageQuery() {
     const pages = [...this.plugins.values()].filter((p) => p.m.page && p.fit.ok)
-      .map((p) => ({ id: p.m.id, title: p.m.page.title, icon: p.m.page.icon, desc: p.m.page.desc, bundled: p.m.bundled }));
+      .map((p) => ({ id: p.m.id, title: p.m.page.title, icon: p.m.page.icon, desc: p.m.page.desc, bundled: p.m.bundled, ...(p.m.ui.length && this.enabled(p) ? { ui: p.m.ui } : {}) }));
+    // A bundled plugin's window scripts and styles (manifest ui), loaded by shared/plugin-ui.js while it's enabled.
+    for (const p of this.plugins.values()) if (!p.m.page && p.m.ui.length && p.fit.ok && this.enabled(p)) pages.push({ id: p.m.id, page: false, ui: p.m.ui });
     return pages.length ? JSON.stringify(pages) : '';
   }
 
@@ -1031,7 +1049,9 @@ function electronServices(getWin, o = {}) {
     shell: require('./plugin-shell.js').shellService({ platform: o.system }),
     ...(o.legacy ? { legacy: o.legacy } : {}), // the app's settings, for a moved feature's migrate()
     ...(o.name ? { name: o.name } : {}), // this computer's name
+    ...(o.t ? { t: o.t } : {}), // the app's translations (ctx.t, bundled plugins)
     ...(o.retry ? { retry: o.retry } : {}), // reach paired devices again now (ctx.devices.retry)
+    electron: require('electron'), // ctx.electron, for a bundled plugin's own windows
     ...(o.helper ? { helper: () => { try { return o.helper() || null; } catch (_) { return null; } } } : {}), // ctx.helper (ops the manifest lists)
     ...(o.helper ? (() => {
       const I = require('./plugin-input.js');
@@ -1099,7 +1119,7 @@ function electronIndicator(host, { open } = {}) {
 }
 
 // Everything at once: the host, the window's 'plugin' call, stopping at quit. o: {system, push, hub | link,
-// helper?(), busy?(), legacy?() → the app's settings, name?() → this computer's name, address?() → the
+// helper?(), busy?(), legacy?() → the app's settings, t?(text, vars) → in the app's language, name?() → this computer's name, address?() → the
 // address TwinDesk gives out first, retry?() → reach paired devices again now}.
 function start(o, getWin) {
   const { app, ipcMain } = require('electron');

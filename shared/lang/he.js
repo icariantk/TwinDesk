@@ -3747,5 +3747,9 @@
   "Not connected now": "לא מחובר כרגע",
   "Port and password…": "פורט וסיסמה…",
   "A token for private repositories is set on the Plugins page, under Coding agents and builds.": "אסימון למאגרים פרטיים מוגדר בדף התוספים, תחת סוכני קוד ובניות.",
-  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS ביקש סיסמה: הגדר אותה בדף OBS Studio של המחשב הזה"
+  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS ביקש סיסמה: הגדר אותה בדף OBS Studio של המחשב הזה",
+  "AirPlay receiver": "מקלט AirPlay",
+  "Receive AirPlay on this computer: an iPhone's, iPad's or Mac's screen with its sound in a window, and music from apps as a speaker. Moved from TwinDesk Web.": "קבלת AirPlay במחשב הזה: המסך של iPhone, iPad או Mac עם הצליל שלו בחלון, ומוזיקה מאפליקציות כמו לרמקול. הועבר מ-TwinDesk Web.",
+  "Open windows of its own": "לפתוח חלונות משלו",
+  "Answer TwinDesk’s own features where they ask for it": "לענות לתכונות של TwinDesk עצמו כשהן מבקשות"
 });

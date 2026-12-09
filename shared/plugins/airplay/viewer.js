@@ -8,21 +8,22 @@
 // the Audio and Overview pages with Previous, Play/Pause, Next (dacp.js) and Stop.
 // The Mac has its own receiver.
 //
-// airplayHost({dir, name(), t, pushState, say?, opts?()}) → {view(), set(on), end(), ctl(a), options(), shutdown()}
+// airplayHost({electron, dir, name(), t, pushState, say?, opts?()}) → {view(), set(on), end(), ctl(a), options(), shutdown()}
+//   electron: the AirPlay plugin's ctx.electron (./main.js); shutdown() also lets go of the window's messages.
 //   opts() → {music, sound, full}: accept music-only senders, play a mirrored screen's sound, open
-//   the mirror full screen (AirPlay & SMB's switches; settings.web.airplayMusic/airplaySound/airplayFull).
+//   the mirror full screen (the plugin's switches: music, sound, full).
 //   view().session.now (music): {title, artist, album, art (data URL), playing, position, duration, at}.
 //   ctl('toggle' | 'next' | 'prev' | 'stop').
 //   view().session.via: how the sender came in ('ethernet' | 'wifi' | '', lantype.js).
 'use strict';
 
 const path = require('path');
-const { BrowserWindow, ipcMain, screen, nativeImage } = require('electron');
 const { AirPlayReceiver } = require('./receiver.js');
 const { dacpSend } = require('./dacp.js');
-const { lanType } = require('../lantype.js');
+const { lanType } = require('../../lantype.js');
 
 function airplayHost(o) {
+  const { BrowserWindow, ipcMain, screen, nativeImage } = o.electron || require('electron');
   const t = o.t || ((s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? String(v[k]) : m)));
   let rx = null;
   let win = null;
@@ -98,20 +99,23 @@ function airplayHost(o) {
     if (w && !w.isDestroyed()) w.destroy();
   }
 
-  ipcMain.on('airplay:ready', (e) => {
+  const onReady = (e) => {
     if (!win || e.sender !== win.webContents) return;
     ready = true;
     if (mode) send(mode);
     send({ t: 'full', on: win.isFullScreen() });
     if (config) send(config);
-  });
+  };
   // The window's buttons: full screen, and stop (the sender stops too).
-  ipcMain.on('airplay:control', (e, cmd) => {
+  const onControl = (e, cmd) => {
     if (!win || e.sender !== win.webContents) return;
     if (cmd === 'full' && win.mirroring) win.setFullScreen(!win.isFullScreen());
     if (cmd === 'stop') { if (rx && rx.active) rx.end(); else close(); }
-  });
-  ipcMain.on('airplay:size', (e, s) => { if (win && e.sender === win.webContents && s) fit(Number(s.w), Number(s.h)); });
+  };
+  const onSize = (e, s) => { if (win && e.sender === win.webContents && s) fit(Number(s.w), Number(s.h)); };
+  ipcMain.on('airplay:ready', onReady);
+  ipcMain.on('airplay:control', onControl);
+  ipcMain.on('airplay:size', onSize);
 
   // Music: playing while packets come (a pause is a FLUSH, then none); the pages hear of a change.
   const setPlaying = (on) => {
@@ -205,7 +209,12 @@ function airplayHost(o) {
         send({ t: 'mute', on: !v.sound });
       }
     },
-    shutdown: () => stop(),
+    shutdown: () => {
+      stop();
+      ipcMain.removeListener('airplay:ready', onReady);
+      ipcMain.removeListener('airplay:control', onControl);
+      ipcMain.removeListener('airplay:size', onSize);
+    },
   };
 }
 

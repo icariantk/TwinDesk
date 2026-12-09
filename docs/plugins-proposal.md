@@ -15,7 +15,10 @@ messages, G1 for computers), `devices` (connected devices, buttons on them in Ov
 switches and `{vars}` on plugin pages. Wave 2 is done too: OBS Studio, Spotify and Coding agents and
 builds left the Deck for plugins of their own, on `deck` (the Deck's extension point: G5), `helper` (the
 native helper's ops a manifest names: G4), secret settings sealed at rest (`safeStorage`: G6), and
-`schemes` for `ctx.open`.
+`schemes` for `ctx.open`. Wave 3 started with the AirPlay receiver, out of TwinDesk Web and into a plugin
+(Windows and Linux), on window scripts for bundled plugins (`ui`: G2), `ctx.state`, `ctx.t`, `electron`
+and `hooks` (named places in the app's code a plugin answers). TwinDesk Web, Terminal/SSH and the iPhone
+signer are next; taking optional plugins out of the default download is Step 5.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

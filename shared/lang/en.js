@@ -2850,5 +2850,9 @@
   "Not connected now": "Not connected now",
   "Port and password…": "Port and password…",
   "A token for private repositories is set on the Plugins page, under Coding agents and builds.": "A token for private repositories is set on the Plugins page, under Coding agents and builds.",
-  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS asked for a password: set it on this computer’s OBS Studio page"
+  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS asked for a password: set it on this computer’s OBS Studio page",
+  "AirPlay receiver": "AirPlay receiver",
+  "Receive AirPlay on this computer: an iPhone's, iPad's or Mac's screen with its sound in a window, and music from apps as a speaker. Moved from TwinDesk Web.": "Receive AirPlay on this computer: an iPhone's, iPad's or Mac's screen with its sound in a window, and music from apps as a speaker. Moved from TwinDesk Web.",
+  "Open windows of its own": "Open windows of its own",
+  "Answer TwinDesk’s own features where they ask for it": "Answer TwinDesk’s own features where they ask for it"
 });

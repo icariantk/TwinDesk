@@ -2851,5 +2851,9 @@
   "Not connected now": "当前未连接",
   "Port and password…": "端口和密码…",
   "A token for private repositories is set on the Plugins page, under Coding agents and builds.": "私有仓库的令牌在“插件”页面的“编程代理和构建”下设置。",
-  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS 要求输入密码：请在这台电脑的 OBS Studio 页面设置"
+  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS 要求输入密码：请在这台电脑的 OBS Studio 页面设置",
+  "AirPlay receiver": "AirPlay 接收器",
+  "Receive AirPlay on this computer: an iPhone's, iPad's or Mac's screen with its sound in a window, and music from apps as a speaker. Moved from TwinDesk Web.": "在这台电脑上接收 AirPlay：在窗口中显示 iPhone、iPad 或 Mac 的屏幕和声音，并像扬声器一样播放来自应用的音乐。已从 TwinDesk Web 移到这里。",
+  "Open windows of its own": "打开自己的窗口",
+  "Answer TwinDesk’s own features where they ask for it": "在 TwinDesk 自身功能需要时作出响应"
 });

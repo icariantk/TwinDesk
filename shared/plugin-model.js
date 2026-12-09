@@ -41,6 +41,8 @@
     shell: { label: 'Run programs on this computer, and ask for the administrator’s password', risk: 'high', enforced: true, firstParty: true },
     deck: { label: 'Add actions and widgets to the Deck', risk: 'medium', enforced: true },
     helper: { label: 'Use TwinDesk’s own helper for this computer’s system', risk: 'high', enforced: true, firstParty: true },
+    electron: { label: 'Open windows of its own', risk: 'high', enforced: true, firstParty: true },
+    hooks: { label: 'Answer TwinDesk’s own features where they ask for it', risk: 'medium', enforced: true, firstParty: true },
   };
   const DESKTOP = Object.keys(CAPS);
 
@@ -168,13 +170,15 @@
     const helper = [...new Set(Array.isArray(raw.helper) ? raw.helper.slice(0, 40) : [])];
     if (helper.some((x) => typeof x !== 'string' || !/^[a-zA-Z][\w]{1,40}$/.test(x))) return bad('helper: the helper’s op names');
     if (helper.length && !needs.includes('helper')) needs.push('helper');
+    // ui: its window scripts and styles (.js, .css in its folder), drawn with the app's own parts; bundled only.
+    const ui = bundled ? [...new Set(Array.isArray(raw.ui) ? raw.ui.slice(0, 10) : [])].filter((x) => typeof x === 'string' && /^[\w-]+(\/[\w-]+)*\.(js|css)$/.test(x)) : [];
     // schemes: links of these kinds ctx.open may open too (spotify: …), for a bundled plugin; else web pages only.
     const schemes = bundled ? [...new Set(Array.isArray(raw.schemes) ? raw.schemes.slice(0, 10) : [])].filter((x) => typeof x === 'string' && /^[a-z][a-z0-9+.-]{1,30}$/.test(x) && !['file', 'javascript', 'data', 'vbscript'].includes(x)) : [];
     return {
       ok: true,
       why: '',
       m: {
-        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools, messages, helper, schemes,
+        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools, messages, helper, schemes, ui,
         description: str(raw.description, 300), author: str(raw.author, 100), homepage: /^https:\/\//.test(raw.homepage || '') ? str(raw.homepage, 300) : '',
         twindesk: str(eng.twindesk, 40), api: API,
         default: bundled && raw.default === true,
