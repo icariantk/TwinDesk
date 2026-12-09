@@ -3416,8 +3416,13 @@
   "Swap source and destination": "Trocar origem e destino",
   "Delete portal": "Excluir portal",
   "Reverse is only available for local portals on this computer.": "A inversão está disponível apenas para portais locais neste computador.",
-  "Keep the display awake, and lock your computers together.": "Mantenha a tela ligada e bloqueie seus computadores juntos.",
-  "Keep the display awake while another computer is connected, and lock your computers together. Moved from General.": "Mantém a tela ligada enquanto outro computador está conectado e bloqueia seus computadores juntos. Antes ficava em Geral.",
+  "Keep the display awake, lock your computers together, and wake them from the network.": "Mantenha a tela ligada, bloqueie seus computadores juntos e acorde-os pela rede.",
+  "Keep the display awake while another computer is connected, lock your computers together, and wake them from the network. Moved from General.": "Mantém a tela ligada enquanto outro computador está conectado, bloqueia seus computadores juntos e os acorda pela rede. Antes ficava em Geral.",
   "Keep this computer awake, hear when it locks, and lock it": "Manter este computador ativo, saber quando ele é bloqueado e bloqueá-lo",
-  "TwinDesk’s own messages to your computers": "As mensagens do próprio TwinDesk para seus computadores"
+  "TwinDesk’s own messages to your computers": "As mensagens do próprio TwinDesk para seus computadores",
+  "See your connected devices, and add buttons to them in Overview": "Ver seus dispositivos conectados e adicionar botões a eles na Visão geral",
+  "See this computer’s network addresses": "Ver os endereços de rede deste computador",
+  "Run programs on this computer, and ask for the administrator’s password": "Executar programas neste computador e pedir a senha de administrador",
+  "Windows didn’t allow it": "O Windows não permitiu",
+  "No wired network adapter is connected": "Nenhum adaptador de rede com fio está conectado"
 });

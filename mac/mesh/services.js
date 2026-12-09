@@ -30,7 +30,6 @@ const { FileClip } = require('../fclip');
 const MeshFileClip = require('../../shared/fclip-mesh.js').meshFileClip(FileClip, { mac: true });
 const { DropSet } = require('./dropset');
 const { SendSet } = require('./sendset');
-const { Wake } = require('../wake');
 const { AppSend } = require('../appsend');
 const { Peer } = require('./peer');
 const { AudioSet } = require('./audioset');
@@ -275,11 +274,9 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   });
   meshHub.bus.onPeer('welcome', sendUnit);
   for (const x of meshHub.sessions.list()) if (x.connected) sendUnit(x.id);
-  const wake = new Wake({ server, getSettings: s, saveSettings: () => store.saveSettings(s()), bus: meshHub.bus, // every device, not only the selected one
-    peer: (pid) => { const x = meshHub.sessions.get(pid); return x ? { name: x.displayName(), os: x.peerOs, address: x.ctx ? x.ctx.address : '' } : null; } });
   kvm.blockEdge = () => pcView.focused || pcApps.focused; // moving inside the PC window never crosses to the PC
 
-  for (const x of [stream, clipboard, kvm, terminal, drop, fileSend, smb, apps, sshClient, audio, pcView, pcApps, notifs, fileClip, wake, appSend]) x.on('change', pushState);
+  for (const x of [stream, clipboard, kvm, terminal, drop, fileSend, smb, apps, sshClient, audio, pcView, pcApps, notifs, fileClip, appSend]) x.on('change', pushState);
   displays.on('change', () => {
     input.releaseAll(); // the shared display moved or changed size mid-press
     pushState();
@@ -308,7 +305,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   return {
     ownSound,
     setSshAlias: (fn) => { sshAlias = fn; },
-    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, filesRelay, smb, apps, sshClient, audio, audioPeer, pcView, pcApps, hub, fileSend, notifs, history, fileClip, wake, appSend,
+    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, filesRelay, smb, apps, sshClient, audio, audioPeer, pcView, pcApps, hub, fileSend, notifs, history, fileClip, appSend,
     shutdown() {
       pcView.shutdown();
       pcApps.shutdown();

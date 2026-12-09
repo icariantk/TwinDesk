@@ -244,7 +244,7 @@ function normalize(s) {
     drop: require('../shared/drop.js').normalize(s.drop), // Drop: on, and the devices blocked there (shared/drop.js)
     fullkvm: { unlock: bool((s.fullkvm || {}).unlock, false), unlockAsk: (s.rev || 0) >= 12 ? bool((s.fullkvm || {}).unlockAsk, false) : false /* rev 12: the phone is asked only when Unlock is pressed, once off for everyone */, unlockPhones: bool((s.fullkvm || {}).unlockPhones, true), unlockComputers: bool((s.fullkvm || {}).unlockComputers, false) }, // Full KVM › Biometric unlock (shared/fullkvm/unlock-host.js), off until switched on; unlockAsk: the lock screen asks by itself (on); who may unlock: phones (on), computers (off)
     unlocker: unlocker(s.unlocker), // Unlock other computers with Windows Hello (shared/unlock-client.js), off until switched on; keys: computer id → key id
-    wake: { peers: wakePeers(wk.peers) }, // {deviceId: {name, os, macs, address, at}} from wol.info
+    wake: { peers: wakePeers(wk.peers) }, // {deviceId: {name, os, macs, address, at}} from wol.info, before the Power plugin
     // moveWindows: a window dragged past the shared edge with moveKey held goes to the other
     // computer (pcapps.js moveOut), off until switched on; moveKey: which modifier.
     pcApps: { allow: bool(pca.allow, false), moveWindows: bool(pca.moveWindows, false), moveKey: MOVE_KEYS.includes(pca.moveKey) ? pca.moveKey : 'ControlRight' },
@@ -335,7 +335,8 @@ function pairSync(v) {
   return out;
 }
 
-// wol.info per paired device, as wake.js stored it (at most 20, MAC addresses checked).
+// wol.info per paired device, as wake.js stored it before the Power plugin (shared/plugins/power), which
+// takes them once (at most 20, MAC addresses checked).
 function wakePeers(v) {
   const out = {};
   if (!v || typeof v !== 'object') return out;

@@ -281,7 +281,7 @@ Nothing new on the wire: `pair.sync` already was the pair's consent, agreed by b
 
 What still ran on the facade and only served (or heard) the selected device:
 
-- **Wake** (`*/wake.js`, `bus`): every device is told how to wake this computer when it connects, and a
+- **Wake** (`*/wake.js`, `bus`; since then the Power plugin, `shared/plugins/power/wake.js`): every device is told how to wake this computer when it connects, and a
   device's `wol.info` is kept whichever device is selected. A device never selected here couldn't wake it.
 - **Terminal, this computer's side** (`windows/sshd.js`, `linux/sshd.js`, `mac/terminal.js`: `bus`,
   `consent`): every device's `ssh.key` is heard and installed under its own marker, by its own pair's

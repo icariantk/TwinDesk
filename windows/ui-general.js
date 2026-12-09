@@ -35,9 +35,7 @@ UI.tab({
     const fwCheck = UI.button(t('Check again'), () => api.checkFirewall(), 'small');
     const fwFix = UI.button(t('Fix'), () => api.fixFirewall(), 'small primary');
     const fwRow = UI.row(t('Firewall'), '', [fwPill, fwCheck, fwFix], { literal: true });
-    // (as the Mac): wake is a switch; Send to sends files from Explorer.
-    const wakeSw = UI.switch((v) => api.setWake(v), { label: t('Wake from the network') });
-    const wakeRow = UI.row(t('Let the other computer wake {me}'), '', [wakeSw]);
+    // Send to: sends files from Explorer (as the Mac's Share menu entry).
     const sendToRow = UI.row(t('TwinDesk in Send to'), '', [], { literal: true });
     const helperPill = el('span', { class: 'pill' });
     const helperRow = UI.row(t('Mouse and keyboard helper'), '', [helperPill]);
@@ -146,7 +144,7 @@ UI.tab({
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
       UI.card(t('Overview'), partRows),
-      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, sendToRow]),
+      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, sendToRow]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow, vddRow]),
@@ -215,12 +213,6 @@ UI.tab({
       fwRow.setHint(fw.ok === false ? UI.firewallHint(fw) : '');
       fwCheck.disabled = !!fw.checking;
       fwFix.hidden = fw.checking || fw.ok !== false || !!fw.error;
-      const w = s.wake || {};
-      wakeSw.set(w.on === true);
-      wakeSw.disable(!w.checked || w.on == null || !!w.busy);
-      wakeRow.setHint(w.error ? t(w.error) : w.busy ? t('Changing…') : !w.checked ? t('Checking…')
-        : w.on == null ? t('No network adapter here can wake {me}')
-          : t('Its network adapter wakes {me} on a magic packet. Asks for administrator rights to change it'));
       sendToRow.setHint(s.peer ? t('Right-click files › Send to › {device} (TwinDesk)', { device: s.peer.name }) : t('Shows up once a computer is paired'));
       const h = s.kvmState.helper;
       helperPill.textContent = h ? (h === 'starting' ? t('Starting…') : t('Not running')) : t('Running');

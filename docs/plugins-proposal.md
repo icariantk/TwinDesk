@@ -7,8 +7,12 @@ be plugins from now on. Still to do from here: the sandbox (6), Deck and helper 
 (4.5, 4.6), the marketplace (5), and moving existing modules over (7, steps 1–3).
 
 Status (2026-12-09): [2.1](#21-what-can-move-now-a-review-2026-12-09) reviews which of today's
-features the host can carry as it is, what stops the rest, and the order to move them in. Wave 1
-(Keep the display awake and Lock together, as the bundled **Power** plugin) is the first move.
+features the host can carry as it is, what stops the rest, and the order to move them in. Wave 1 is
+done: Keep the display awake, Lock together and Wake-on-LAN are the bundled **Power** plugin. On the way
+the host gained capabilities the next waves reuse: `power`, `messages` (a prefix of TwinDesk's own
+messages, G1 for computers), `devices` (connected devices, buttons on them in Overview: part of G7),
+`network`, `shell` (programs, and the administrator's password: part of G4 and G6), `migrate()` (G3), and
+switches and `{vars}` on plugin pages.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

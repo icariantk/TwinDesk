@@ -2829,8 +2829,13 @@
   "Delete portal": "Portalı sil",
   "Reverse is only available for local portals on this computer.": "Ters çevirme yalnızca bu bilgisayardaki yerel portallar için kullanılabilir.",
   "Power": "Güç",
-  "Keep the display awake, and lock your computers together.": "Ekranı açık tut ve bilgisayarlarını birlikte kilitle.",
-  "Keep the display awake while another computer is connected, and lock your computers together. Moved from General.": "Başka bir bilgisayar bağlıyken ekranı açık tutar ve bilgisayarlarını birlikte kilitler. Genel'den taşındı.",
+  "Keep the display awake, lock your computers together, and wake them from the network.": "Ekranı açık tut, bilgisayarlarını birlikte kilitle ve onları ağdan uyandır.",
+  "Keep the display awake while another computer is connected, lock your computers together, and wake them from the network. Moved from General.": "Başka bir bilgisayar bağlıyken ekranı açık tutar, bilgisayarlarını birlikte kilitler ve onları ağdan uyandırır. Genel'den taşındı.",
   "Keep this computer awake, hear when it locks, and lock it": "Bu bilgisayarı uyanık tut, kilitlendiğini duy ve kilitle",
-  "TwinDesk’s own messages to your computers": "TwinDesk'in bilgisayarlarına kendi mesajları"
+  "TwinDesk’s own messages to your computers": "TwinDesk'in bilgisayarlarına kendi mesajları",
+  "See your connected devices, and add buttons to them in Overview": "Bağlı cihazlarını gör ve Genel Bakış'ta onlara düğmeler ekle",
+  "See this computer’s network addresses": "Bu bilgisayarın ağ adreslerini gör",
+  "Run programs on this computer, and ask for the administrator’s password": "Bu bilgisayarda program çalıştır ve yönetici parolasını iste",
+  "Windows didn’t allow it": "Windows buna izin vermedi",
+  "No wired network adapter is connected": "Bağlı kablolu ağ bağdaştırıcısı yok"
 });

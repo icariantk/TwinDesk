@@ -2827,8 +2827,13 @@
   "Delete portal": "Eliminar portal",
   "Reverse is only available for local portals on this computer.": "Invertir solo está disponible para portales locales en este equipo.",
   "Power": "Energía",
-  "Keep the display awake, and lock your computers together.": "Mantén la pantalla encendida y bloquea tus equipos juntos.",
-  "Keep the display awake while another computer is connected, and lock your computers together. Moved from General.": "Mantiene la pantalla encendida mientras hay otro equipo conectado y bloquea tus equipos juntos. Antes estaba en General.",
+  "Keep the display awake, lock your computers together, and wake them from the network.": "Mantén la pantalla encendida, bloquea tus equipos juntos y despiértalos desde la red.",
+  "Keep the display awake while another computer is connected, lock your computers together, and wake them from the network. Moved from General.": "Mantiene la pantalla encendida mientras hay otro equipo conectado, bloquea tus equipos juntos y los despierta desde la red. Antes estaba en General.",
   "Keep this computer awake, hear when it locks, and lock it": "Mantener este equipo activo, saber cuándo se bloquea y bloquearlo",
-  "TwinDesk’s own messages to your computers": "Los mensajes propios de TwinDesk a tus equipos"
+  "TwinDesk’s own messages to your computers": "Los mensajes propios de TwinDesk a tus equipos",
+  "See your connected devices, and add buttons to them in Overview": "Ver tus dispositivos conectados y añadirles botones en Resumen",
+  "See this computer’s network addresses": "Ver las direcciones de red de este equipo",
+  "Run programs on this computer, and ask for the administrator’s password": "Ejecutar programas en este equipo y pedir la contraseña de administrador",
+  "Windows didn’t allow it": "Windows no lo permitió",
+  "No wired network adapter is connected": "No hay ningún adaptador de red por cable conectado"
 });

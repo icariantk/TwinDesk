@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // General tab (same cards as the PC's): open at login, the switching popup, firewall self-check
-// (+ Fix), wake from the network, the desktop session and input access (Wayland), the
+// (+ Fix), the desktop session and input access (Wayland), the
 // helper, Bluetooth for devices not on this network, this computer and Quit (some desktops have
 // no tray to quit from).
 'use strict';
@@ -35,8 +35,6 @@ UI.tab({
     const fwCheck = UI.button(t('Check again'), () => api.checkFirewall(), 'small');
     const fwFix = UI.button(t('Fix'), () => api.fixFirewall(), 'small primary');
     const fwRow = UI.row(t('Firewall'), '', [fwPill, fwCheck, fwFix], { literal: true });
-    const wakeSw = UI.switch((v) => api.setWake(v), { label: t('Wake from the network') });
-    const wakeRow = UI.row(t('Let the other computer wake {me}'), '', [wakeSw]);
     const sessPill = el('span', { class: 'pill' });
     const sessRow = UI.row(t('Desktop session'), '', [sessPill], { literal: true });
     const inPill = el('span', { class: 'pill' });
@@ -149,7 +147,7 @@ UI.tab({
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
       UI.card(t('Overview'), partRows),
-      UI.card(t('Network and Bluetooth'), [ifaceRow, bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, keepRow]),
+      UI.card(t('Network and Bluetooth'), [ifaceRow, bleRow, blePcRow, bleWifiRow, fallbackRow, keepRow]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, sessRow, inRow, helperRow]),
@@ -213,12 +211,6 @@ UI.tab({
       fwRow.setHint(fw.checking ? '' : fw.message ? t(fw.message) : '');
       fwCheck.disabled = !!fw.checking;
       fwFix.hidden = fw.checking || fw.ok !== false;
-      const w = s.wake || {};
-      wakeSw.set(w.on === true);
-      wakeSw.disable(!w.checked || w.on == null || !!w.busy);
-      wakeRow.setHint(w.error ? t(w.error) : w.busy ? t('Changing…') : !w.checked ? t('Checking…')
-        : w.on == null ? t('No wired network adapter here can wake {me}')
-          : t('Its wired network adapter wakes {me} on a magic packet. Asks for your password to change it'));
 
       const ss = s.session || {};
       const x11 = ss.type === 'x11';

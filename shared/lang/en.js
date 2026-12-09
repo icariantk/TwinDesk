@@ -2829,8 +2829,13 @@
   "Delete portal": "Delete portal",
   "Reverse is only available for local portals on this computer.": "Reverse is only available for local portals on this computer.",
   "Power": "Power",
-  "Keep the display awake, and lock your computers together.": "Keep the display awake, and lock your computers together.",
-  "Keep the display awake while another computer is connected, and lock your computers together. Moved from General.": "Keep the display awake while another computer is connected, and lock your computers together. Moved from General.",
+  "Keep the display awake, lock your computers together, and wake them from the network.": "Keep the display awake, lock your computers together, and wake them from the network.",
+  "Keep the display awake while another computer is connected, lock your computers together, and wake them from the network. Moved from General.": "Keep the display awake while another computer is connected, lock your computers together, and wake them from the network. Moved from General.",
   "Keep this computer awake, hear when it locks, and lock it": "Keep this computer awake, hear when it locks, and lock it",
-  "TwinDesk’s own messages to your computers": "TwinDesk’s own messages to your computers"
+  "TwinDesk’s own messages to your computers": "TwinDesk’s own messages to your computers",
+  "See your connected devices, and add buttons to them in Overview": "See your connected devices, and add buttons to them in Overview",
+  "See this computer’s network addresses": "See this computer’s network addresses",
+  "Run programs on this computer, and ask for the administrator’s password": "Run programs on this computer, and ask for the administrator’s password",
+  "Windows didn’t allow it": "Windows didn’t allow it",
+  "No wired network adapter is connected": "No wired network adapter is connected"
 });

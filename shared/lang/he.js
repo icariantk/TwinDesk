@@ -3726,8 +3726,13 @@
   "Swap source and destination": "החלף בין המקור ליעד",
   "Delete portal": "מחק שער",
   "Reverse is only available for local portals on this computer.": "היפוך זמין רק לשערים מקומיים במחשב זה.",
-  "Keep the display awake, and lock your computers together.": "השארת המסך דלוק ונעילה משותפת של המחשבים שלך.",
-  "Keep the display awake while another computer is connected, and lock your computers together. Moved from General.": "משאיר את המסך דלוק כל עוד מחשב אחר מחובר, ונועל את המחשבים שלך יחד. הועבר מ'כללי'.",
+  "Keep the display awake, lock your computers together, and wake them from the network.": "השארת המסך דלוק, נעילה משותפת של המחשבים שלך והערתם דרך הרשת.",
+  "Keep the display awake while another computer is connected, lock your computers together, and wake them from the network. Moved from General.": "משאיר את המסך דלוק כל עוד מחשב אחר מחובר, נועל את המחשבים שלך יחד ומעיר אותם דרך הרשת. הועבר מ'כללי'.",
   "Keep this computer awake, hear when it locks, and lock it": "להשאיר את המחשב ער, לדעת מתי הוא ננעל ולנעול אותו",
-  "TwinDesk’s own messages to your computers": "ההודעות של TwinDesk עצמו למחשבים שלך"
+  "TwinDesk’s own messages to your computers": "ההודעות של TwinDesk עצמו למחשבים שלך",
+  "See your connected devices, and add buttons to them in Overview": "לראות את המכשירים המחוברים שלך ולהוסיף להם כפתורים בסקירה",
+  "See this computer’s network addresses": "לראות את כתובות הרשת של המחשב הזה",
+  "Run programs on this computer, and ask for the administrator’s password": "להריץ תוכניות במחשב הזה ולבקש את סיסמת המנהל",
+  "Windows didn’t allow it": "Windows לא איפשר זאת",
+  "No wired network adapter is connected": "אין מתאם רשת קווי מחובר"
 });

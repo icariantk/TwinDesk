@@ -10,7 +10,7 @@ const { apply } = require('./settings');
 // ctx: link, discovery, screen, clip, kvm, terminal, fileDrop, smb, apps, phone, phoneViews, connectPhoneDev(d), settings, save(), push(), buildState(),
 //      checkFirewall(), fixFirewall(), setStartup(on)
 function setupIpc(ctx) {
-  const { link, discovery, screen, clip, kvm, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, wake, settings } = ctx;
+  const { link, discovery, screen, clip, kvm, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, settings } = ctx;
 
   const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
   const change = (section, partial, after) => {
@@ -113,9 +113,6 @@ function setupIpc(ctx) {
     ctx.batteryAlerts.forget(id);
     return link.forgetGuest(id);
   });
-  handle('wakePeer', (id) => typeof id === 'string' && wake.wake(id));
-  handle('setWake', (on) => wake.set(on === true)); // A switch
-  handle('checkWake', () => wake.check());
   handle('openMonitor', () => screen.open(false));
   handle('remoteScreen', (arg) => arg && typeof arg === 'object' && screen.control({ share: arg.share, mode: arg.mode })); // screen.ctl
 

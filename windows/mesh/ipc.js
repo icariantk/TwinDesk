@@ -10,7 +10,7 @@ const { apply } = require('./settings');
 // ctx: hub, link (the selected device's facade), discovery, screen, clip, kvm, terminal, fileDrop, smb, apps, phone, phoneViews, connectPhoneDev(d), settings, save(), push(), buildState(),
 //      checkFirewall(), fixFirewall(), setStartup(on)
 function setupIpc(ctx) {
-  const { hub, link, discovery, screen, clip, kvm, layoutSync, terminal, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, wake, settings } = ctx;
+  const { hub, link, discovery, screen, clip, kvm, layoutSync, terminal, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, settings } = ctx;
 
   const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
   const change = (section, partial, after) => {
@@ -116,9 +116,6 @@ function setupIpc(ctx) {
     hub.forgetPeer(deviceId);
     kvm.forgetDevice(deviceId);
   });
-  handle('wakePeer', (id) => typeof id === 'string' && wake.wake(id));
-  handle('setWake', (on) => wake.set(on === true)); // A switch
-  handle('checkWake', () => wake.check());
   // The page's device's Monitor 2 (#256): the first one, else one of its own while the first shows another.
   const viewerOf = () => (ctx.viewers && ctx.viewers() && ctx.viewers().of(hub.selectedId)) || screen;
   handle('openMonitor', () => (ctx.viewers && ctx.viewers() ? ctx.viewers().open(hub.selectedId) : screen.open(false)));

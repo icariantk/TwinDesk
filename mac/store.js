@@ -123,7 +123,7 @@ const DEFAULT_SETTINGS = {
 
   // The other computer's screen in a window here; framegen: shared/framegen.js.
   receive: { on: false, fullScreen: false, input: true, framegen: false },
-  wake: { peers: {} }, // {deviceId: {name, macs, address, at}} from wol.info, for Wake
+  wake: { peers: {} }, // {deviceId: {name, macs, address, at}} from wol.info, before the Power plugin (shared/plugins/power), which takes them once
   pairSync: {}, // {deviceId: {feature: {out, in}}} two-way switches per pair (pairsync.js)
   smb: { connectPc: false, sharing: false, folder: '', secret: '' }, // secret = safeStorage
   // TwinDesk Web (shared/web/webhub.js): this Mac as a page for iPhones and browsers; off until turned on.

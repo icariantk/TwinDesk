@@ -34,7 +34,6 @@
 //   receive: { on, fullScreen, input, session, kind, status, stats, open },   // (pcview.js)
 //   papps: { on, apps: [{id, name, icon}], listing, launch: {id: ''|'ok'|why}, windows: [{wid, id, title, live}] },   //
 //   ui: { tab }, app: { openAtLogin, keepAwake },
-//   wake: { womp, peers: {id: {name, os, at}}, last },   // (wake.js)
 // }
 'use strict';
 
@@ -318,7 +317,6 @@ function publishState() {
       state.receive = { ...settings.receive, ...svc.pcView.view };
       state.papps = { ...settings.papps, ...svc.pcApps.view };
     }
-    if (svc) state.wake = svc.wake.view;
     const ctlView = devctl ? devctl.view : null;
     const onPhone = !!(state.client && (state.client.os === 'android' || state.client.os === 'ios'));
     if (svc && svc.phone) state.phone = { ...svc.phone.view, settings: settings.phone, ctl: onPhone ? ctlView : null, qs: onPhone && ctlView ? ctlView.qs || null : null, top: onPhone && ctlView ? ctlView.top || [] : [] };
@@ -1430,7 +1428,7 @@ app.whenReady().then(() => {
     // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
     if (!modulesAtStart.includes('drop')) drop = require('../../shared/drop-host.js').start({ selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, hub }, () => win);
     // Plugins (docs/plugins.md): the features people add, each one with only what it asked for; through the same links as Drop.
-    plugins = require('../../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, hub }, () => win); // Keep the display awake and Lock together: the Power plugin (shared/plugins/power)
+    plugins = require('../../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, name: () => id.macName, retry: () => links.poke(), hub }, () => win); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
     // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
     meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: id.macId, name: () => id.macName, os: P.OS.MAC, devLocal: devctl.local, onChange: pushState });
     // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.
@@ -1445,7 +1443,7 @@ app.whenReady().then(() => {
     // accepted it) and can be managed for power; it is never unlocked by another.
     mgr = require('../../shared/mesh-mgr.js').onHub({
       hub, mesh, selfId: id.macId, name: () => id.macName, settings: () => settings, save: () => store.saveSettings(settings), devLocal: devctl.local, onChange: pushState,
-      wake: (pid) => !!(svc && svc.wake && svc.wake.wake(pid)), wakes: () => Object.keys(((settings.wake || {}).peers) || {}),
+      wake: (pid) => !!(plugins && plugins.deviceRun(pid, 'wake')), wakes: () => (plugins ? plugins.deviceIds('wake') : []), // the Power plugin's Wake
     });
     // Touch ID unlocks the computers that accepted this Mac as their manager for Biometric unlock (shared/unlock-client.js).
     unlocker = require('../../shared/unlock-client.js').unlockClient({

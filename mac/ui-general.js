@@ -47,9 +47,7 @@ UI.tab({
     const proximityLockLabel = t('Lock Mac when the phone disconnects');
     const proximityLockSw = UI.switch((v) => api.setProximityLock(v), { label: proximityLockLabel });
     const hudSw = UI.switch((v) => api.setApp({ hud: v }), { label: t('Show a popup when switching') });
-    // Wake this Mac from the other computer; the Share menu entry.
-    const wakeSw = UI.switch((v) => api.setWakeOnLan(v), { label: t('Wake from the network') });
-    const wakeRow = UI.row(t('Let {name} wake {me}'), '', [wakeSw]);
+    // The Share menu entry.
     // Bluetooth when not on the same network: with phones (on unless switched off), with computers (off unless switched on).
     const bleSw = UI.switch((v) => api.setNet({ ble: v }), { label: t('Bluetooth with phones') });
     const bleRow = UI.row(t('Bluetooth with phones'), '', [bleSw]);
@@ -145,7 +143,7 @@ UI.tab({
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
       UI.card(t('Overview'), partRows),
-      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, shareRow]),
+      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, shareRow]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       ...(relayCard ? [relayCard.el] : []), // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow]),
@@ -207,10 +205,6 @@ UI.tab({
           apiRow.setHint(s.localApi.on ? t('For your own scripts here: its address and key are in {file}, and the key changes each time it starts', { file: s.localApi.file }) : t('Lets your own scripts on this computer send files and set the clipboard. Nothing from a browser'));
         }
       }
-      const w = s.wake || {};
-      wakeSw.set(w.womp === true);
-      wakeSw.disable(w.womp == null);
-      wakeRow.setHint(w.womp == null ? t('Checking…') : t('Wake for network access. Asks for your password to change it'));
       if (s.net) {
         bleSw.set(s.net.ble);
         blePcSw.set(s.net.blePc === true);

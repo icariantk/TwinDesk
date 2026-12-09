@@ -56,9 +56,12 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | `accessibility` | `ctx.ui`: `tree(windowId)`, `at(x, y)`, `act(rid, action, value)`, `status()` / `enable(on)` (Linux) — the controls of apps (UI Automation, the Mac's accessibility, AT-SPI) — **only plugins that come with TwinDesk**; `act` refused as input is | ✓ | ✓ | ✓ (AT-SPI with python3 and PyGObject; no positions on Wayland) | — |
 | `screen` | `ctx.screen.displays()`, `.capture({display, rect, maxSide, format})`; `ctx.image.size()`, `.diff()` — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ (Wayland: an installed tool, every display in one picture) | — |
 | `power` | `ctx.power.awake(on)` (the display stays on while any plugin holds it; let go when it stops), `.onLock(fn(how))` (this computer locked: powerMonitor, and logind's LockedHint on Linux), `.lock()` → Promise — **only plugins that come with TwinDesk** (shared/plugin-power.js) | ✓ | ✓ | ✓ | — |
-| `messages` | `ctx.wire`: TwinDesk's own messages of the prefixes in the manifest's `messages`, to and from every connected device, of any version: `devices()` → `[{id, name, os}]`, `onChange(fn)` (a device came or went), `on(type, fn(msg, from))`, `send(to \| '*', {t, …})` → count — **only plugins that come with TwinDesk** (features moved out of the app keep their wire format) | ✓ | ✓ | ✓ | — |
+| `messages` | `ctx.wire`: TwinDesk's own messages of the prefixes in the manifest's `messages`, to and from every connected device, of any version: `on(type, fn(msg, from))`, `send(to \| '*', {t, …})` → count — **only plugins that come with TwinDesk** (features moved out of the app keep their wire format) | ✓ | ✓ | ✓ | — |
+| `devices` | `ctx.devices`: `list()` → `[{id, name, os}]` every connected device, of any TwinDesk (phones too); `onChange(fn)` (one came or went); `actions(fn() → {deviceId: [action]})`: buttons on devices' rows in Overview › Paired (below); `retry()`: reach paired devices again now (one just woke up) | ✓ | ✓ | ✓ | — |
+| `network` | `ctx.network`: `interfaces()` → `[{name, address, netmask, broadcast, mac}]` (IPv4, not internal), `address()` (the one TwinDesk gives out first), `macs()` (shared/plugin-network.js) | ✓ | ✓ | ✓ | — |
+| `shell` | `ctx.shell`: `run(file, args)` → stdout (no shell); `admin(script)` → `sh -c` as root after the system's password prompt (Linux: pkexec, Mac: osascript), rejects `cancelled` when declined; `ps(file.ps1, params, {admin})` (Windows: a script of its own folder, elevated with one UAC prompt) — **only plugins that come with TwinDesk** (shared/plugin-shell.js) | ✓ | ✓ | ✓ | — |
 
-A capability marked first-party (`screen`, `input`, `windows`, `accessibility`, `power`, `messages`) is never given to a plugin added
+A capability marked first-party (`screen`, `input`, `windows`, `accessibility`, `power`, `messages`, `shell`) is never given to a plugin added
 by hand, whatever it asks: the Plugins page says "Only plugins that come with TwinDesk can use: screen".
 
 The systems and their capabilities are `SYSTEMS` in `shared/plugin-model.js`. A plugin that needs
@@ -112,9 +115,10 @@ on, and why the Plugins page warns. Running each added plugin in its own process
 A bundled plugin's text (name, description, labels, hints, card titles) is translated like the rest of
 TwinDesk: add its strings to `shared/lang`. A plugin added by hand is shown as written.
 
-**A feature moved out of TwinDesk** (proposal, 2.1) exports `migrate(old)` next to `activate`: the first
-time it runs, with no settings of its own yet, it gets TwinDesk's own settings (`settings.json`) and
-returns its values (`shared/plugins/power`: `app.keepAwake` → `awake`).
+**A feature moved out of TwinDesk** (proposal, 2.1) exports `migrate(old, {dataDir})` next to `activate`:
+the first time it runs, with no settings of its own yet, it gets TwinDesk's own settings (`settings.json`)
+and returns its values; data that isn't a setting goes in its `dataDir()` (`shared/plugins/power`:
+`app.keepAwake` → `awake`, `wake.peers` → `wake.json`).
 
 Settings are drawn for you: on the plugin's page (where its page doesn't place them itself), or on the
 Plugins page for a plugin without one. Values are checked against the definition every time they're
@@ -177,9 +181,14 @@ to these shapes, text only):
     { label: 'Gaming PC', hint: 'win', value: '2 ms', kind: 'good' },        // a value on the right
     { label: 'Ping all', button: { label: 'Ping now', op: 'now', args: {}, primary: true } }, // calls ctx.handle('now')
     { setting: 'every' },                                                    // one of its settings, here
+    { label: 'Let the other computer wake {me}', vars: { me: 'nitro' },      // a switch: ctx.handle('wakeOn') gets {on}
+      toggle: { on: true, op: 'wakeOn', disabled: false } },
   ], hide: ['key'] },             // settings that don't apply now: not drawn, not even under Settings
 ]
 ```
+
+`vars` fill `{names}` in a row's label, hint and value. A bundled plugin's text is translated first, so
+`{me}` stays a name, not part of the sentence to translate.
 
 A card may be a chat instead (the Agent plugin's page): the window keeps it while the page is open and
 changes it in place, so what's being written, the scroll and the opened steps stay.
@@ -201,6 +210,19 @@ changes it in place, so what's being written, the scroll and the opened steps st
 ```
 
 So a plugin can't put HTML or script in the window, and the same page could later be drawn by a phone.
+
+### Buttons on devices (Overview)
+
+With `devices`, `ctx.devices.actions(fn)` puts buttons on devices' rows in Overview › Paired, on all six
+apps. `fn` is read again with every state push and returns, per device id:
+
+```js
+{ 'device-id': [{ op: 'wake', args: { id }, label: 'Wake', when: 'offline',   // offline | online | any
+  busy: false, hint: 'Waking {name}…', vars: { name: 'Ryzen9' } }] }        // hint: the row's line while busy
+```
+
+A press calls `ctx.handle(op, args)`. The apps' own code reaches them too: `host.deviceRun(id, op)` and
+`host.deviceIds(op)` (Multi-device's manager wakes a computer through the Power plugin's `wake`).
 
 ## On the wire
 

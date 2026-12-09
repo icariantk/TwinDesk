@@ -2830,8 +2830,13 @@
   "Delete portal": "删除传送门",
   "Reverse is only available for local portals on this computer.": "反转仅适用于此电脑上的本地传送门。",
   "Power": "电源",
-  "Keep the display awake, and lock your computers together.": "保持屏幕常亮，并让你的电脑一起锁定。",
-  "Keep the display awake while another computer is connected, and lock your computers together. Moved from General.": "有其他电脑连接时保持屏幕常亮，并让你的电脑一起锁定。已从“通用”移到这里。",
+  "Keep the display awake, lock your computers together, and wake them from the network.": "保持屏幕常亮，让你的电脑一起锁定，并通过网络唤醒它们。",
+  "Keep the display awake while another computer is connected, lock your computers together, and wake them from the network. Moved from General.": "有其他电脑连接时保持屏幕常亮，让你的电脑一起锁定，并通过网络唤醒它们。已从“通用”移到这里。",
   "Keep this computer awake, hear when it locks, and lock it": "让这台电脑保持唤醒、得知它何时锁定，并锁定它",
-  "TwinDesk’s own messages to your computers": "TwinDesk 发给你的电脑的自有消息"
+  "TwinDesk’s own messages to your computers": "TwinDesk 发给你的电脑的自有消息",
+  "See your connected devices, and add buttons to them in Overview": "查看你已连接的设备，并在“概览”中为它们添加按钮",
+  "See this computer’s network addresses": "查看这台电脑的网络地址",
+  "Run programs on this computer, and ask for the administrator’s password": "在这台电脑上运行程序，并请求管理员密码",
+  "Windows didn’t allow it": "Windows 不允许",
+  "No wired network adapter is connected": "没有连接有线网络适配器"
 });
