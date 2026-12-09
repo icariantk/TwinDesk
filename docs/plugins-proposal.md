@@ -6,6 +6,10 @@ apps. How to write one: [plugins.md](plugins.md). Today's features stay as they 
 be plugins from now on. Still to do from here: the sandbox (6), Deck and helper extension points
 (4.5, 4.6), the marketplace (5), and moving existing modules over (7, steps 1–3).
 
+Status (2026-12-09): [2.1](#21-what-can-move-now-a-review-2026-12-09) reviews which of today's
+features the host can carry as it is, what stops the rest, and the order to move them in. Wave 1
+(Keep the display awake and Lock together, as the bundled **Power** plugin) is the first move.
+
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether
 they use one feature or thirty. This proposal reviews how those features are put together today and
@@ -15,6 +19,7 @@ cloud, everything works on the local network, GPL).
 
 - [1. What's there today](#1-whats-there-today)
 - [2. Every capability, and what it would become](#2-every-capability-and-what-it-would-become)
+  - [2.1 What can move now: a review (2026-12-09)](#21-what-can-move-now-a-review-2026-12-09)
 - [3. Goals and non-goals](#3-goals-and-non-goals)
 - [4. The design](#4-the-design)
 - [5. The marketplace](#5-the-marketplace)
@@ -88,6 +93,48 @@ plugin *not* in the default download, installed from the marketplace).
 Thirty-one module ids collapse to about **20 first-party plugins**; four or five of them leave the
 default download (Terminal, Web, AirPlay, iPhone signer, Full KVM), which together are most of what
 the default install carries but few people use.
+
+### 2.1 What can move now: a review (2026-12-09)
+
+The table above says where each feature should end up. This says what can actually move, given the
+host as it is after Computer use and the Agent (`shared/plugin-host.js`, `plugin-model.js`): a plugin
+gets settings, a page drawn from data (cards, chat), handlers, timers, the Local API and agent tools,
+messages to the same plugin elsewhere in the `plugin` envelope (with bytes, asks and per-device grants),
+and the first-party services `screen`, `input`, `windows`, `accessibility`, `clipboard`, `notify`,
+`open`, `files`. That was built for new features talking computer to computer. Almost every existing
+feature needs something it doesn't have yet:
+
+| | Gap | Who needs it |
+|---|---|---|
+| **G1** | **The phones speak today's messages only.** Plugin messages go in the `plugin` envelope, which Android and iOS don't know; a plugin can't own `deck.*`, `task.*`, `phone.*`. Moving a feature into the envelope would also break it with older and upstream builds. Answer: a first-party plugin claims its prefixes (`messages` in 4.2) and keeps its wire format. | Deck, Drop, task alerts, Remote, Notifications, Phone hub, iPhone signer, ReZume |
+| **G2** | **A page is data only.** Today's pages are scripts (`ui-*.js`: the Deck editor, xterm, the shelf). First-party plugins need `pages[].script` (4.2). | Almost every feature with a page |
+| **G3** | **Settings live in `settings.json`**, cleaned by each app's `normalize()`; a plugin's live in `plugins.json`. Each move needs a one-time migration. | All |
+| **G4** | **No helper.** No `ctx.helper` (4.6): lock, sound, BLE, the Deck's system actions. | Lock together, Audio, the Deck's system tiles |
+| **G5** | **No `ctx.deck`** (4.5, 1): Deck actions and widgets. | OBS, Spotify, the coding agents, GitHub builds |
+| **G6** | **Electron services missing:** `powerSaveBlocker`, `powerMonitor` lock events, `safeStorage`, extra windows. | Keep awake, Lock together, OBS's password, the AirPlay viewer, the iPhone signer's vault |
+| **G7** | **No app events:** a device connected (of any version), a file received, a call started; the paired devices that aren't connected. | Wake-on-LAN, automations (4.5, 2) |
+
+Bundled plugins also need their text translated (today a plugin's labels are shown as written), or a
+moved page would lose the languages General had.
+
+**The order, by what each wave needs:**
+
+| Wave | Features | Why these | Needs |
+|---|---|---|---|
+| **1. Small, computer to computer** | Keep the display awake (`shared/keepawake.js`, 33 lines), Lock together (`shared/locksync.js`, 96), then Wake-on-LAN (`*/wake.js`, three copies of ~140) | No phone side, a setting or two, few wiring points; they prove the move itself (settings migrated, wiring deleted from all four mains). Together: the "Power & presence" plugin of the table above. | G3, G4 and G6 as one scoped `power` service, G1 for `lock.*`; G7 for Wake-on-LAN, which also sits in Overview › Paired |
+| **2. Deck integrations** | OBS (`shared/obs.js`), the coding agents widget (`deck-agents.js`), Spotify, GitHub builds | The best proof of the API for other people (Step 6). The phone draws tiles from the catalog the computer sends, so merging the catalog on the computer needs no phone change. | G5; `ctx.secrets` (G6) for OBS |
+| **3. Optional, out of the download** | AirPlay receiver (`shared/airplay/`), TwinDesk Web, Terminal/SSH, iPhone signer | Self-contained (the signer is already one gated `create()` per main). AirPlay first: no peer protocol, and it carries `playfair.wasm`; it starts inside `web.js` today, so that's untangled first. | G2, G6; G1 for Terminal (`sshd` with phones) and the signer |
+| **4. The big Bundled features** | Clipboard, Files, Mount/Drive (45–56 wiring points per main), Screens, Audio, Camera, Notifications, Remote, Phone hub, Drop, ReZume | This is Steps 2–3: the four copies of the wiring become one. | Everything, G1 first |
+
+**Stays Core:** the session, pairing and links, the mouse and keyboard engine, the Local API, Debug and
+its MCP tools (it's how a broken plugin gets fixed, so it mustn't depend on plugins), Multi-device.
+
+**Services, not plugins.** Some features do more good as a `ctx` service other plugins use than as a
+plugin of their own: `ctx.files.send(device, paths)` over today's file transfer (so the Agent can send
+a file), `ctx.notifyPhone` over task alerts. That's how `clipboard`, `notify` and `screen` were done,
+and it's cheap.
+
+This changes Step 2's order below: Deck, Drop and Terminal are not the easy first moves (G1, G2).
 
 ---
 
@@ -362,8 +409,9 @@ the generated lists equal today's.
 
 **Step 2 — The host API, and the first features moved behind it.**
 Add `shared/plugin-host.js` (`ctx` for first-party plugins: `peer`, `settings`, `state`, `handle`,
-`deck`, `localApi`, `helper`, `tray`, `log`). Move, in order of how self-contained they are: Deck,
-Drop, Terminal/SSH, AirPlay, iPhone signer, TwinDesk Web, ReZume, Camera. Each move deletes its
+`deck`, `localApi`, `helper`, `tray`, `log`). Move them in the waves of 2.1: Power (Keep awake, Lock
+together, Wake-on-LAN), the Deck integrations, then AirPlay, TwinDesk Web, Terminal/SSH and the iPhone
+signer, then the rest once first-party plugins can keep their message prefixes. Each move deletes its
 wiring from `linux/main.js`, `windows/main.js`, `mac/main.js` and `linux/mesh/main.js` and puts it in
 the plugin's `main.js` once. Off now means its main side doesn't start either (the 11 hand-written
 `modulesAtStart.includes` checks go away).
