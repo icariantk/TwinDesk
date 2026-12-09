@@ -626,44 +626,19 @@
         }
         return out;
       }
-      // A GitHub token for private repositories: kept sealed on this computer, never shown back.
-      let ghHas = null;
+      // A GitHub token for private repositories: the Coding agents and builds plugin's (the Plugins page).
       function gitHubField() {
-        const box = el('div', { class: 'deck-path-row' });
-        const draw = () => {
-          if (!api.deckGitHub) return box.replaceChildren();
-          if (ghHas === null) { api.deckGitHub().then((r) => { ghHas = !!(r && r.hasToken); draw(); }).catch(() => {}); return undefined; }
-          const tok = el('input', { type: 'password', attrs: { placeholder: ghHas ? t('Saved') : t('Optional'), autocomplete: 'off', spellcheck: 'false' } });
-          const saveBtn = UI.button(t('Save'), async () => { if (!tok.value.trim()) return; const r = await api.deckGitHub(tok.value); ghHas = !!(r && r.hasToken); draw(); refresh(); }, 'small');
-          const clear = UI.button(t('Remove'), async () => { await api.deckGitHub(null); ghHas = false; draw(); }, 'small');
-          return box.replaceChildren(tok, saveBtn, ...(ghHas ? [clear] : []));
-        };
-        draw();
-        return field(t('Token'), box, t('A fine-grained token with read access to Actions. Stays on this computer.'));
+        const go = UI.button(t('Open'), () => UI.go && UI.go('plugins'), 'small');
+        return field(t('Token'), el('div', { class: 'deck-path-row' }, [go]), t('A token for private repositories is set on the Plugins page, under Coding agents and builds.'));
       }
-      // OBS Studio's connection (shared/obs.js): whether it answers, its port and password. The
-      // password stays on this computer (sealed); the field never shows it back.
-      let obsCfg = null;
+      // OBS Studio's connection: whether it answers; its port and password are on the OBS Studio plugin's page.
       function obsSetup(o) {
         const status = el('span', { class: 'deck-field-hint', text: !o ? t('Checking OBS Studio…') : o.on ? t('Connected to OBS Studio') : t(o.why || 'OBS isn’t running') });
-        const port = input(String((obsCfg && obsCfg.port) || 4455), () => {}, { inputmode: 'numeric', maxlength: 5, class: 'deck-obs-port' });
-        const pass = el('input', { type: 'password', value: '', attrs: { placeholder: obsCfg && obsCfg.hasPass ? t('Saved: type to change') : t('Password'), autocomplete: 'off' } });
-        const save = UI.button(t('Connect'), async () => {
-          if (!api.deckSetObs) return;
-          save.disabled = true;
-          const r = await api.deckSetObs({ port: Number(port.value), pass: pass.value });
-          pass.value = '';
-          obsCfg = api.deckObs ? await api.deckObs() : obsCfg;
-          dev = { ...(dev || {}), obs: r };
-          save.disabled = false;
-          draw();
-        }, 'small');
-        if (!obsCfg && api.deckObs) Promise.resolve(api.deckObs()).then((c) => { obsCfg = c; if (c) port.value = String(c.port); pass.placeholder = c && c.hasPass ? t('Saved: type to change') : t('Password'); }).catch(() => {});
+        const go = UI.button(t('Port and password…'), () => UI.go && UI.go('plugin-obs'), 'small');
         return el('div', { class: 'deck-field' }, [
           el('span', { class: 'deck-field-label', text: t('OBS Studio') }),
-          el('div', { class: 'deck-path-row' }, [port, pass, save]),
+          el('div', { class: 'deck-path-row' }, [go]),
           status,
-          el('span', { class: 'deck-field-hint', text: t('In OBS: Tools › WebSocket Server Settings › Enable WebSocket server. Show Connect Info has the port and password.') }),
         ]);
       }
 

@@ -74,7 +74,7 @@ contextBridge.exposeInMainWorld('macshare', {
   drop: call('drop'), // Drop (shared/drop-host.js)
   plugin: call('plugin'), // Plugins (shared/plugin-host.js)
   soundRoute: call('soundRoute'), soundSpeakers: call('soundSpeakers'), soundOwn: call('soundOwn'), soundVolume: call('soundVolume'), // Audio › the mixer
-  deckSave: call('deckSave'), deckTry: call('deckTry'), deckApps: call('deckApps'), deckState: call('deckState'), deckGitHub: call('deckGitHub'), deckObs: call('deckObs'), deckSetObs: call('deckSetObs'), deckRun: call('deckRun'), deckPick: call('deckPick'), // the Deck page
+  deckSave: call('deckSave'), deckTry: call('deckTry'), deckApps: call('deckApps'), deckState: call('deckState'), deckRun: call('deckRun'), deckPick: call('deckPick'), // the Deck page
   iosSign: call('iosSign'), iosSignIpa: call('iosSignIpa'), // TwinDesk iPhone (shared/iossign.js)
   setRemote: call('setRemote'), // Remote tab (shared/phone-remote.js)
   setReZume: call('setReZume'), // ReZume tab (shared/rezume.js)

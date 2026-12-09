@@ -2837,5 +2837,18 @@
   "See this computer’s network addresses": "Видеть сетевые адреса этого компьютера",
   "Run programs on this computer, and ask for the administrator’s password": "Запускать программы на этом компьютере и запрашивать пароль администратора",
   "Windows didn’t allow it": "Windows не разрешила это",
-  "No wired network adapter is connected": "Проводной сетевой адаптер не подключён"
+  "No wired network adapter is connected": "Проводной сетевой адаптер не подключён",
+  "Coding agents and builds": "Агенты кода и сборки",
+  "The Deck's OBS Studio tiles: record, stream, scenes, sources, replay and the virtual camera, through OBS's own WebSocket on this computer. Moved from the Deck.": "Плитки OBS Studio на Deck: запись, трансляция, сцены, источники, повтор и виртуальная камера через собственный WebSocket OBS на этом компьютере. Перенесено из Deck.",
+  "Record, stream and switch scenes from the Deck.": "Запись, трансляция и смена сцен с Deck.",
+  "The Deck's Coding agents, Agent usage and Build status widgets: Claude Code and Codex sessions from their own files on this computer, and a repository's latest GitHub Actions runs. Moved from the Deck.": "Виджеты Deck «Агенты кода», «Использование агентов» и «Статус сборки»: сеансы Claude Code и Codex из их собственных файлов на этом компьютере и последние запуски GitHub Actions репозитория. Перенесено из Deck.",
+  "The Deck's Spotify tiles: a playlist, album or song opened in the Spotify app, and its shuffle and repeat. Spotify's own links: nothing goes over the internet from TwinDesk. Moved from the Deck.": "Плитки Spotify на Deck: плейлист, альбом или песня в приложении Spotify, а также перемешивание и повтор. Собственные ссылки Spotify: TwinDesk ничего не отправляет в интернет. Перенесено из Deck.",
+  "Add actions and widgets to the Deck": "Добавлять действия и виджеты на Deck",
+  "Use TwinDesk’s own helper for this computer’s system": "Использовать собственный помощник TwinDesk для системы этого компьютера",
+  "Port": "Порт",
+  "GitHub token": "Токен GitHub",
+  "Not connected now": "Сейчас не подключено",
+  "Port and password…": "Порт и пароль…",
+  "A token for private repositories is set on the Plugins page, under Coding agents and builds.": "Токен для приватных репозиториев задаётся на странице «Плагины», в разделе «Агенты кода и сборки».",
+  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS запросил пароль: задайте его на странице OBS Studio этого компьютера"
 });

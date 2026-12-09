@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// OBS Studio for the Deck's OBS tiles (shared/deck.js): obs-websocket 5, which OBS 28 and later has
+// OBS Studio for the Deck's OBS tiles (the OBS Studio plugin, ./main.js): obs-websocket 5, which OBS 28 and later has
 // built in (Tools › WebSocket Server Settings), on 127.0.0.1. Only a WebSocket to this computer: no
 // process is started and nothing is installed, so nothing here looks like anything to an antivirus.
 //
@@ -7,8 +7,8 @@
 // it, closed IDLE_MS after the last request. No events are subscribed and nothing polls; while
 // OBS isn't running a tile says so and nothing tries again by itself.
 //
-// Config (settings.deckObs, the computer's Deck page): {port, pass}. pass is sealed with
-// Electron's safeStorage where there is one (seal/unseal below).
+// Config (the plugin's settings, its page): {port, pass}; pass is a secret setting, sealed at rest by
+// the plugin host (shared/seal.js).
 'use strict';
 
 const crypto = require('crypto');
@@ -22,7 +22,7 @@ const RPC = 1;
 let WS = null;
 function ws() {
   if (WS) return WS;
-  for (const p of ['ws', ...['mac', 'windows', 'linux'].map((d) => path.join(__dirname, '..', d, 'node_modules', 'ws'))]) {
+  for (const p of ['ws', ...['mac', 'windows', 'linux'].map((d) => path.join(__dirname, '..', '..', '..', d, 'node_modules', 'ws'))]) {
     try { WS = require(p); return WS; } catch (_) {}
   }
   try { WS = require.main.require('ws'); } catch (_) {}
@@ -50,7 +50,7 @@ const NEEDS_NAME = ['scene', 'mute'];
 // Words people see (shared/i18n.js has them translated).
 const WHY = {
   off: 'OBS isn’t running, or its WebSocket server is off (OBS › Tools › WebSocket Server Settings)',
-  auth: 'OBS asked for a password: set it on this computer’s Deck page, under OBS Studio',
+  auth: 'OBS asked for a password: set it on this computer’s OBS Studio page',
   name: 'No scene or source set for this tile',
 };
 
@@ -164,22 +164,4 @@ class Obs {
   }
 }
 
-// The password at rest: safeStorage (Keychain, DPAPI, libsecret) where Electron has it, else as is.
-function seal(pass) {
-  if (!pass) return '';
-  try {
-    const { safeStorage } = require('electron');
-    if (safeStorage && safeStorage.isEncryptionAvailable()) return 'enc:' + safeStorage.encryptString(String(pass)).toString('base64');
-  } catch (_) {}
-  return 'plain:' + String(pass);
-}
-function unseal(v) {
-  if (typeof v !== 'string' || !v) return '';
-  if (v.startsWith('plain:')) return v.slice(6);
-  if (v.startsWith('enc:')) {
-    try { return require('electron').safeStorage.decryptString(Buffer.from(v.slice(4), 'base64')); } catch (_) { return ''; }
-  }
-  return '';
-}
-
-module.exports = { Obs, authOf, seal, unseal, REQ, WHY, DEFAULT_PORT };
+module.exports = { Obs, authOf, REQ, WHY, DEFAULT_PORT };

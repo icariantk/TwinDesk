@@ -3734,5 +3734,18 @@
   "See this computer’s network addresses": "לראות את כתובות הרשת של המחשב הזה",
   "Run programs on this computer, and ask for the administrator’s password": "להריץ תוכניות במחשב הזה ולבקש את סיסמת המנהל",
   "Windows didn’t allow it": "Windows לא איפשר זאת",
-  "No wired network adapter is connected": "אין מתאם רשת קווי מחובר"
+  "No wired network adapter is connected": "אין מתאם רשת קווי מחובר",
+  "Coding agents and builds": "סוכני קוד ובניות",
+  "The Deck's OBS Studio tiles: record, stream, scenes, sources, replay and the virtual camera, through OBS's own WebSocket on this computer. Moved from the Deck.": "האריחים של OBS Studio ב-Deck: הקלטה, שידור, סצנות, מקורות, שידור חוזר ומצלמה וירטואלית, דרך ה-WebSocket של OBS במחשב הזה. הועבר מה-Deck.",
+  "Record, stream and switch scenes from the Deck.": "להקליט, לשדר ולהחליף סצנות מה-Deck.",
+  "The Deck's Coding agents, Agent usage and Build status widgets: Claude Code and Codex sessions from their own files on this computer, and a repository's latest GitHub Actions runs. Moved from the Deck.": "הווידג'טים של ה-Deck לסוכני קוד, שימוש בסוכנים ומצב בנייה: סשנים של Claude Code ו-Codex מהקבצים שלהם במחשב הזה, והריצות האחרונות של GitHub Actions במאגר. הועבר מה-Deck.",
+  "The Deck's Spotify tiles: a playlist, album or song opened in the Spotify app, and its shuffle and repeat. Spotify's own links: nothing goes over the internet from TwinDesk. Moved from the Deck.": "האריחים של Spotify ב-Deck: רשימת השמעה, אלבום או שיר באפליקציית Spotify, וגם ערבוב וחזרה. הקישורים של Spotify עצמה: TwinDesk לא שולח דבר לאינטרנט. הועבר מה-Deck.",
+  "Add actions and widgets to the Deck": "להוסיף פעולות ווידג'טים ל-Deck",
+  "Use TwinDesk’s own helper for this computer’s system": "להשתמש בעוזר של TwinDesk עצמו עבור המערכת של המחשב הזה",
+  "Port": "פורט",
+  "GitHub token": "אסימון GitHub",
+  "Not connected now": "לא מחובר כרגע",
+  "Port and password…": "פורט וסיסמה…",
+  "A token for private repositories is set on the Plugins page, under Coding agents and builds.": "אסימון למאגרים פרטיים מוגדר בדף התוספים, תחת סוכני קוד ובניות.",
+  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS ביקש סיסמה: הגדר אותה בדף OBS Studio של המחשב הזה"
 });

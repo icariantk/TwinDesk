@@ -2837,5 +2837,18 @@
   "See this computer’s network addresses": "Bu bilgisayarın ağ adreslerini gör",
   "Run programs on this computer, and ask for the administrator’s password": "Bu bilgisayarda program çalıştır ve yönetici parolasını iste",
   "Windows didn’t allow it": "Windows buna izin vermedi",
-  "No wired network adapter is connected": "Bağlı kablolu ağ bağdaştırıcısı yok"
+  "No wired network adapter is connected": "Bağlı kablolu ağ bağdaştırıcısı yok",
+  "Coding agents and builds": "Kodlama ajanları ve derlemeler",
+  "The Deck's OBS Studio tiles: record, stream, scenes, sources, replay and the virtual camera, through OBS's own WebSocket on this computer. Moved from the Deck.": "Deck'in OBS Studio kutucukları: kayıt, yayın, sahneler, kaynaklar, tekrar ve sanal kamera; bu bilgisayardaki OBS'in kendi WebSocket'i üzerinden. Deck'ten taşındı.",
+  "Record, stream and switch scenes from the Deck.": "Deck'ten kaydet, yayınla ve sahne değiştir.",
+  "The Deck's Coding agents, Agent usage and Build status widgets: Claude Code and Codex sessions from their own files on this computer, and a repository's latest GitHub Actions runs. Moved from the Deck.": "Deck'in Kodlama ajanları, Ajan kullanımı ve Derleme durumu widget'ları: bu bilgisayardaki kendi dosyalarından Claude Code ve Codex oturumları ve bir deponun son GitHub Actions çalıştırmaları. Deck'ten taşındı.",
+  "The Deck's Spotify tiles: a playlist, album or song opened in the Spotify app, and its shuffle and repeat. Spotify's own links: nothing goes over the internet from TwinDesk. Moved from the Deck.": "Deck'in Spotify kutucukları: Spotify uygulamasında açılan bir çalma listesi, albüm veya şarkı ve karıştırma ile tekrar. Spotify'ın kendi bağlantıları: TwinDesk internete hiçbir şey göndermez. Deck'ten taşındı.",
+  "Add actions and widgets to the Deck": "Deck'e eylemler ve widget'lar ekle",
+  "Use TwinDesk’s own helper for this computer’s system": "Bu bilgisayarın sistemi için TwinDesk'in kendi yardımcısını kullan",
+  "Port": "Bağlantı noktası",
+  "GitHub token": "GitHub belirteci",
+  "Not connected now": "Şu anda bağlı değil",
+  "Port and password…": "Bağlantı noktası ve parola…",
+  "A token for private repositories is set on the Plugins page, under Coding agents and builds.": "Özel depolar için belirteç, Eklentiler sayfasında Kodlama ajanları ve derlemeler altında ayarlanır.",
+  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS bir parola istedi: bunu bu bilgisayarın OBS Studio sayfasında ayarla"
 });

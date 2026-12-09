@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// What the Deck's Agents, Usage and Build widgets show (shared/deck-model.js widget agents|quota|build):
+// What the Deck's Agents, Usage and Build widgets show (shared/deck-model.js widget agents|quota|build), for the
+// Coding agents and builds plugin (./main.js):
 //   agents()  the coding agents' sessions on this computer, from their own session logs: Claude Code
 //             (~/.claude/projects/<project>/<session>.jsonl, or $CLAUDE_CONFIG_DIR) and Codex
 //             (~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl, or $CODEX_HOME). Files are only read:
