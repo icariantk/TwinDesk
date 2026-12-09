@@ -2838,5 +2838,18 @@
   "See this computer’s network addresses": "查看这台电脑的网络地址",
   "Run programs on this computer, and ask for the administrator’s password": "在这台电脑上运行程序，并请求管理员密码",
   "Windows didn’t allow it": "Windows 不允许",
-  "No wired network adapter is connected": "没有连接有线网络适配器"
+  "No wired network adapter is connected": "没有连接有线网络适配器",
+  "Coding agents and builds": "编程代理和构建",
+  "The Deck's OBS Studio tiles: record, stream, scenes, sources, replay and the virtual camera, through OBS's own WebSocket on this computer. Moved from the Deck.": "Deck 上的 OBS Studio 磁贴：通过这台电脑上 OBS 自己的 WebSocket 进行录制、直播、切换场景和来源、回放和虚拟摄像头。已从 Deck 移到这里。",
+  "Record, stream and switch scenes from the Deck.": "在 Deck 上录制、直播和切换场景。",
+  "The Deck's Coding agents, Agent usage and Build status widgets: Claude Code and Codex sessions from their own files on this computer, and a repository's latest GitHub Actions runs. Moved from the Deck.": "Deck 上的“编程代理”“代理用量”和“构建状态”小组件：来自这台电脑上各自文件的 Claude Code 和 Codex 会话，以及某个仓库最近的 GitHub Actions 运行。已从 Deck 移到这里。",
+  "The Deck's Spotify tiles: a playlist, album or song opened in the Spotify app, and its shuffle and repeat. Spotify's own links: nothing goes over the internet from TwinDesk. Moved from the Deck.": "Deck 上的 Spotify 磁贴：在 Spotify 应用中打开的歌单、专辑或歌曲，以及随机播放和重复。使用 Spotify 自己的链接：TwinDesk 不会向互联网发送任何内容。已从 Deck 移到这里。",
+  "Add actions and widgets to the Deck": "向 Deck 添加操作和小组件",
+  "Use TwinDesk’s own helper for this computer’s system": "使用 TwinDesk 自己的助手来操作这台电脑的系统",
+  "Port": "端口",
+  "GitHub token": "GitHub 令牌",
+  "Not connected now": "当前未连接",
+  "Port and password…": "端口和密码…",
+  "A token for private repositories is set on the Plugins page, under Coding agents and builds.": "私有仓库的令牌在“插件”页面的“编程代理和构建”下设置。",
+  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS 要求输入密码：请在这台电脑的 OBS Studio 页面设置"
 });

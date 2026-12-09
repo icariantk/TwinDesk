@@ -2837,5 +2837,18 @@
   "See this computer’s network addresses": "See this computer’s network addresses",
   "Run programs on this computer, and ask for the administrator’s password": "Run programs on this computer, and ask for the administrator’s password",
   "Windows didn’t allow it": "Windows didn’t allow it",
-  "No wired network adapter is connected": "No wired network adapter is connected"
+  "No wired network adapter is connected": "No wired network adapter is connected",
+  "Coding agents and builds": "Coding agents and builds",
+  "The Deck's OBS Studio tiles: record, stream, scenes, sources, replay and the virtual camera, through OBS's own WebSocket on this computer. Moved from the Deck.": "The Deck's OBS Studio tiles: record, stream, scenes, sources, replay and the virtual camera, through OBS's own WebSocket on this computer. Moved from the Deck.",
+  "Record, stream and switch scenes from the Deck.": "Record, stream and switch scenes from the Deck.",
+  "The Deck's Coding agents, Agent usage and Build status widgets: Claude Code and Codex sessions from their own files on this computer, and a repository's latest GitHub Actions runs. Moved from the Deck.": "The Deck's Coding agents, Agent usage and Build status widgets: Claude Code and Codex sessions from their own files on this computer, and a repository's latest GitHub Actions runs. Moved from the Deck.",
+  "The Deck's Spotify tiles: a playlist, album or song opened in the Spotify app, and its shuffle and repeat. Spotify's own links: nothing goes over the internet from TwinDesk. Moved from the Deck.": "The Deck's Spotify tiles: a playlist, album or song opened in the Spotify app, and its shuffle and repeat. Spotify's own links: nothing goes over the internet from TwinDesk. Moved from the Deck.",
+  "Add actions and widgets to the Deck": "Add actions and widgets to the Deck",
+  "Use TwinDesk’s own helper for this computer’s system": "Use TwinDesk’s own helper for this computer’s system",
+  "Port": "Port",
+  "GitHub token": "GitHub token",
+  "Not connected now": "Not connected now",
+  "Port and password…": "Port and password…",
+  "A token for private repositories is set on the Plugins page, under Coding agents and builds.": "A token for private repositories is set on the Plugins page, under Coding agents and builds.",
+  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS asked for a password: set it on this computer’s OBS Studio page"
 });

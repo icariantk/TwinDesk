@@ -2835,5 +2835,18 @@
   "See this computer’s network addresses": "Die Netzwerkadressen dieses Computers sehen",
   "Run programs on this computer, and ask for the administrator’s password": "Programme auf diesem Computer ausführen und nach dem Administratorpasswort fragen",
   "Windows didn’t allow it": "Windows hat es nicht erlaubt",
-  "No wired network adapter is connected": "Kein kabelgebundener Netzwerkadapter ist verbunden"
+  "No wired network adapter is connected": "Kein kabelgebundener Netzwerkadapter ist verbunden",
+  "Coding agents and builds": "Coding-Agenten und Builds",
+  "The Deck's OBS Studio tiles: record, stream, scenes, sources, replay and the virtual camera, through OBS's own WebSocket on this computer. Moved from the Deck.": "Die OBS-Studio-Kacheln des Decks: Aufnahme, Stream, Szenen, Quellen, Wiederholung und virtuelle Kamera, über OBS’ eigenen WebSocket auf diesem Computer. Aus dem Deck hierher verschoben.",
+  "Record, stream and switch scenes from the Deck.": "Aufnehmen, streamen und Szenen wechseln vom Deck aus.",
+  "The Deck's Coding agents, Agent usage and Build status widgets: Claude Code and Codex sessions from their own files on this computer, and a repository's latest GitHub Actions runs. Moved from the Deck.": "Die Deck-Widgets Coding-Agenten, Agent-Nutzung und Build-Status: Claude-Code- und Codex-Sitzungen aus ihren eigenen Dateien auf diesem Computer und die letzten GitHub-Actions-Läufe eines Repositorys. Aus dem Deck hierher verschoben.",
+  "The Deck's Spotify tiles: a playlist, album or song opened in the Spotify app, and its shuffle and repeat. Spotify's own links: nothing goes over the internet from TwinDesk. Moved from the Deck.": "Die Spotify-Kacheln des Decks: eine Playlist, ein Album oder ein Song in der Spotify-App, dazu Zufallswiedergabe und Wiederholen. Spotifys eigene Links: TwinDesk sendet nichts ins Internet. Aus dem Deck hierher verschoben.",
+  "Add actions and widgets to the Deck": "Dem Deck Aktionen und Widgets hinzufügen",
+  "Use TwinDesk’s own helper for this computer’s system": "TwinDesks eigenen Helfer für das System dieses Computers verwenden",
+  "Port": "Port",
+  "GitHub token": "GitHub-Token",
+  "Not connected now": "Gerade nicht verbunden",
+  "Port and password…": "Port und Passwort…",
+  "A token for private repositories is set on the Plugins page, under Coding agents and builds.": "Ein Token für private Repositorys wird auf der Seite Plugins unter Coding-Agenten und Builds festgelegt.",
+  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS hat nach einem Passwort gefragt: Lege es auf der Seite OBS Studio dieses Computers fest"
 });

@@ -12,7 +12,10 @@ done: Keep the display awake, Lock together and Wake-on-LAN are the bundled **Po
 the host gained capabilities the next waves reuse: `power`, `messages` (a prefix of TwinDesk's own
 messages, G1 for computers), `devices` (connected devices, buttons on them in Overview: part of G7),
 `network`, `shell` (programs, and the administrator's password: part of G4 and G6), `migrate()` (G3), and
-switches and `{vars}` on plugin pages.
+switches and `{vars}` on plugin pages. Wave 2 is done too: OBS Studio, Spotify and Coding agents and
+builds left the Deck for plugins of their own, on `deck` (the Deck's extension point: G5), `helper` (the
+native helper's ops a manifest names: G4), secret settings sealed at rest (`safeStorage`: G6), and
+`schemes` for `ctx.open`.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

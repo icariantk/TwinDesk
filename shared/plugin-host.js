@@ -42,6 +42,8 @@
 const fs = require('fs');
 const path = require('path');
 const M = require('./plugin-model.js');
+const Seal = require('./seal.js');
+const DeckExt = require('./deck-ext.js');
 const Quiet = require('./quiet.js');
 
 const FILE = 'plugins.json';
@@ -412,7 +414,7 @@ class PluginHost {
     const old = this.services.legacy();
     if (!old) return;
     const dataDir = () => { const d = path.join(this.dataDir, 'plugin-data', id); fs.mkdirSync(d, { recursive: true }); return d; };
-    this.cfg.settings[id] = M.settings(p.m, mod.migrate(old, { dataDir }));
+    this.cfg.settings[id] = this._sealed(p, M.settings(p.m, mod.migrate(old, { dataDir, unseal: Seal.unseal })));
     this._save();
     this.log(`[plugins] ${id}: settings taken from TwinDesk’s own`);
   }
@@ -460,7 +462,7 @@ class PluginHost {
         fs.mkdirSync(d, { recursive: true });
         return d;
       },
-      settings: () => M.settings(p.m, this.cfg.settings[id]),
+      settings: () => this._values(p),
       save: (partial) => this._setSettings(p, partial),
       onSettings: (fn) => live.onSettings.push(fn),
       handle: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.handlers.set(op, fn); },
@@ -479,7 +481,15 @@ class PluginHost {
     };
     if (can('peer')) ctx.peer = this._peerApi(p);
     if (can('notify') && this.services.notify) ctx.notify = (title, body) => this.services.notify(String(title || p.m.name).slice(0, 100), String(body || '').slice(0, 300));
-    if (can('open') && this.services.open) ctx.open = (target) => this.services.open(String(target || ''));
+    if (can('open') && this.services.open) {
+      // Web pages and files; a bundled plugin's own schemes (manifest schemes: spotify) too.
+      ctx.open = (target) => {
+        target = String(target || '');
+        const scheme = (/^([a-z][a-z0-9+.-]*):/i.exec(target) || [])[1];
+        if (scheme && p.m.schemes.includes(scheme.toLowerCase()) && this.services.openLink) return this.services.openLink(target);
+        return this.services.open(target);
+      };
+    }
     if (can('files') && this.services.pick) ctx.pickFiles = () => this.services.pick();
     if (can('screen') && this.services.screen) {
       const sc = this.services.screen;
@@ -507,6 +517,33 @@ class PluginHost {
       };
     }
     if (can('messages')) ctx.wire = this._wireApi(p);
+    if (can('deck')) {
+      const owner = p.m.name;
+      const keep = (off) => { live.stops.push(off); };
+      ctx.deck = {
+        // Tiles of this action kind run here: run(action) → Promise; after: ms before the Deck's state again.
+        kind: (k, o) => keep(DeckExt.kind(String(k), owner, { run: (a) => Promise.resolve().then(() => o.run(a)), after: Number(o.after) || 0 })),
+        // A key of deck.state: want({widgets, uses(kind), req}) → bool, get(same) → value (only while wanted).
+        state: (key, o) => keep(DeckExt.state(String(key), owner, { want: o.want, get: o.get })),
+        // A widget's tap: run(action) → Promise.
+        widget: (what, o) => keep(DeckExt.widget(String(what), owner, { run: (a) => Promise.resolve().then(() => o.run(a)) })),
+        // Caps it adds (what the Deck's editor and the device offer): fn() → {key: bool}.
+        caps: (fn) => keep(DeckExt.caps(owner, () => this._safe(p, fn))),
+        // Its state changed: the devices get the Deck's state again now.
+        refresh: () => DeckExt.refresh(),
+      };
+    }
+    if (can('helper') && this.services.helper) {
+      const ops = new Set(p.m.helper);
+      ctx.helper = {
+        // One of the native helper's ops this plugin's manifest lists (helper): → its answer.
+        request: (op, args = {}, ms = 15000) => {
+          if (!ops.has(op)) return Promise.reject(new Error(`helper: ${op} isn’t in ${p.m.id}’s manifest`));
+          const h = this.services.helper();
+          return h ? h.request(op, args, ms) : Promise.reject(new Error('TwinDesk’s helper isn’t running'));
+        },
+      };
+    }
     if (can('devices')) {
       ctx.devices = {
         // Every connected device, whatever its TwinDesk: [{id, name, os}]
@@ -621,7 +658,7 @@ class PluginHost {
 
   _setSettings(p, partial) {
     if (!partial || typeof partial !== 'object') return false;
-    const cur = { ...(this.cfg.settings[p.m.id] || {}) };
+    const cur = this._open(p, this.cfg.settings[p.m.id]); // what's kept, in the clear (not the defaults)
     let changed = false;
     for (const d of p.m.settings) {
       if (!(d.key in partial)) continue;
@@ -629,11 +666,28 @@ class PluginHost {
       if (cur[d.key] !== v) { cur[d.key] = v; changed = true; }
     }
     if (!changed) return false;
-    this.cfg.settings[p.m.id] = cur;
+    this.cfg.settings[p.m.id] = this._sealed(p, cur);
     this._save();
-    if (p.live) for (const fn of p.live.onSettings) this._safe(p, fn, M.settings(p.m, cur));
+    if (p.live) for (const fn of p.live.onSettings) this._safe(p, fn, this._values(p));
     this.push();
     return true;
+  }
+
+  // A plugin's settings in the clear: its secret ones are kept sealed (shared/seal.js) in plugins.json.
+  _values(p) {
+    return M.settings(p.m, this._open(p, this.cfg.settings[p.m.id]));
+  }
+
+  _open(p, kept) {
+    const out = { ...(kept || {}) };
+    for (const d of p.m.settings) if (d.secret && typeof out[d.key] === 'string') out[d.key] = Seal.unseal(out[d.key]);
+    return out;
+  }
+
+  _sealed(p, values) {
+    const out = { ...values };
+    for (const d of p.m.settings) if (d.secret && d.key in out) out[d.key] = out[d.key] ? Seal.seal(out[d.key]) : '';
+    return out;
   }
 
   // ---- other devices using a plugin's tools here ----
@@ -831,7 +885,7 @@ class PluginHost {
   view() {
     const list = [];
     for (const p of this.plugins.values()) {
-      const values = M.settings(p.m, this.cfg.settings[p.m.id]);
+      const values = this._values(p);
       for (const d of p.m.settings) if (d.secret) values[d.key] = values[d.key] ? '••••••' : '';
       let cards = [];
       if (p.live && p.live.page) {
@@ -963,6 +1017,7 @@ function electronServices(getWin, o = {}) {
   return {
     notify: (title, body) => { try { new Notification({ title, body }).show(); } catch (_) { /* none */ } },
     open: (target) => (/^https?:\/\//i.test(target) ? shell.openExternal(target) : path.isAbsolute(target) ? shell.openPath(target) : Promise.resolve('')),
+    openLink: (target) => shell.openExternal(target), // a scheme the plugin's manifest names (ctx.open checks it)
     pick: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openFile', 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
     pickFolder: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openDirectory'] }); return r.canceled ? '' : r.filePaths[0] || ''; },
     clipboard: { read: () => clipboard.readText(), write: (text) => clipboard.writeText(text) },
@@ -977,6 +1032,7 @@ function electronServices(getWin, o = {}) {
     ...(o.legacy ? { legacy: o.legacy } : {}), // the app's settings, for a moved feature's migrate()
     ...(o.name ? { name: o.name } : {}), // this computer's name
     ...(o.retry ? { retry: o.retry } : {}), // reach paired devices again now (ctx.devices.retry)
+    ...(o.helper ? { helper: () => { try { return o.helper() || null; } catch (_) { return null; } } } : {}), // ctx.helper (ops the manifest lists)
     ...(o.helper ? (() => {
       const I = require('./plugin-input.js');
       const el = require('electron');
