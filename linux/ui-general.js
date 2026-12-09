@@ -27,15 +27,10 @@ UI.tab({
     const recvOpen = UI.button(t('Open'), () => api.openReceivedFolder(), 'small');
     const recvRow = UI.row(t('Received files'), '', [recvOpen, recvReset, recvChange], { literal: true });
     const hudSw = UI.switch((v) => api.setApp({ hud: v }), { label: t('Show a popup when switching') });
-    // Off, While connected, or Always: connected or not, for a computer on its own (settings.app.keepAwake, keepAwakeAlways)
-    const awakeSeg = UI.segmented([
-      { value: 'off', label: t('Off') }, { value: 'connected', label: t('While connected') }, { value: 'always', label: t('Always') },
-    ], (v) => api.setApp({ keepAwake: v !== 'off', keepAwakeAlways: v === 'always' })); // #240, shared/keepawake.js
     const proximityLabel = t('Lock this computer when the phone disconnects');
     const proximitySw = UI.switch((v) => api.setProximityLock(v), { label: proximityLabel, disabled: true });
     const proximityHint = t('If the last paired phone disconnects unexpectedly, you have 15 seconds to cancel.');
     const proximityRow = UI.row(proximityLabel, proximityHint, [proximitySw]);
-    const lockSw = UI.switch((v) => api.setApp({ lockTogether: v }), { label: t('Lock together') }); // #322, shared/locksync.js
     const fwPill = el('span', { class: 'pill' });
     const fwCheck = UI.button(t('Check again'), () => api.checkFirewall(), 'small');
     const fwFix = UI.button(t('Fix'), () => api.fixFirewall(), 'small primary');
@@ -135,8 +130,6 @@ UI.tab({
       UI.card(t('Startup'), [
         UI.row(t('Open at login'), t('Starts in the tray'), [startup]),
         recvRow,
-        UI.row(t('Keep the display awake'), '', [awakeSeg.el]),
-        UI.row(t('Lock together'), t('This computer locks when another connected computer locks, and the other way round. On each computer'), [lockSw]),
       ]),
       UI.card(t('Security'), [proximityRow]),
       UI.card(t('Appearance'), [
@@ -195,12 +188,10 @@ UI.tab({
       for (const k of Object.keys(partSw)) partSw[k].set(ov[k] !== false);
       startup.set(s.startup);
       hudSw.set(s.app.hud);
-      awakeSeg.set(s.app.keepAwake === false ? 'off' : s.app.keepAwakeAlways === true ? 'always' : 'connected');
       const canLock = s.proximityLockSupported === true;
       proximitySw.disable(!canLock);
       proximitySw.set(canLock && s.app.proximityLock === true);
       proximityRow.setHint(canLock ? proximityHint : t('Automatic screen locking is unavailable on this desktop.'));
-      lockSw.set(s.app.lockTogether === true);
       pingSw.set(s.app.keepPinging === true);
       apiRow.hidden = !s.localApi;
       notifyCmd = s.localApi && s.localApi.on && s.localApi.notify ? (/\s/.test(s.localApi.notify) ? `"${s.localApi.notify}"` : s.localApi.notify) : '';

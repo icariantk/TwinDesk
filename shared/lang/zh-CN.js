@@ -2828,5 +2828,10 @@
   "Reverse direction": "反转方向",
   "Swap source and destination": "交换源和目标",
   "Delete portal": "删除传送门",
-  "Reverse is only available for local portals on this computer.": "反转仅适用于此电脑上的本地传送门。"
+  "Reverse is only available for local portals on this computer.": "反转仅适用于此电脑上的本地传送门。",
+  "Power": "电源",
+  "Keep the display awake, and lock your computers together.": "保持屏幕常亮，并让你的电脑一起锁定。",
+  "Keep the display awake while another computer is connected, and lock your computers together. Moved from General.": "有其他电脑连接时保持屏幕常亮，并让你的电脑一起锁定。已从“通用”移到这里。",
+  "Keep this computer awake, hear when it locks, and lock it": "让这台电脑保持唤醒、得知它何时锁定，并锁定它",
+  "TwinDesk’s own messages to your computers": "TwinDesk 发给你的电脑的自有消息"
 });

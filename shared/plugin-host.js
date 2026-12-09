@@ -26,6 +26,11 @@
 //   Window query: plugins = host.pageQuery() (the pages are registered at load, as every page)
 //   In an Electron app: start({system, push, hub | link}, () => window) does all of it.
 //
+// Features that came with TwinDesk and moved into a plugin (docs/plugins-proposal.md, 2.1) keep what
+// they had: their own messages (manifest `messages`: the prefixes they own, ctx.wire, so older TwinDesks
+// still understand them), and their settings from settings.json (the plugin's exported migrate(old),
+// run once, the first time it runs, when plugins.json has none for it).
+//
 // Plugins run in TwinDesk's own process: what a plugin didn't ask for isn't in its ctx, but a plugin
 // can still require() anything. So the ones the person adds are off until switched on, and the
 // Plugins page says what each one asked for. (A sandboxed process for them is the next step.)
@@ -91,7 +96,8 @@ const errText = (e) => String((e && e.message) || e || 'failed').slice(0, 300);
 
 class PluginHost {
   // system: an id of TdPlugins.SYSTEMS ('mac' | 'win' | 'linux'); version: the app's; services:
-  // {notify(title, body), open(target), pick() → [paths], pickFolder() → path, clipboard: {read(), write(text)}};
+  // {notify(title, body), open(target), pick() → [paths], pickFolder() → path, clipboard: {read(), write(text)},
+  // power (shared/plugin-power.js), legacy() → the app's settings; screen, input, windows, ui as electronServices};
   // push(): the window's state changed.
   constructor({ system, version = '', bundledDir = '', userDir = '', dataDir = '', services = {}, push = () => {}, log = console.log }) {
     this.system = system;
@@ -112,6 +118,7 @@ class PluginHost {
     this.uses = new Map(); // plugin id -> {from, op, at}: the last remote tool run here
     this.denied = new Map(); // plugin id -> {from, op, at}: the last one refused (not allowed)
     this.incoming = new Map(); // "from|plugin|q" -> a question with bytes, its pieces so far
+    this.wired = new Set(); // message types ctx.wire listens to on the devices' connection
     this.cfg = this._load();
   }
 
@@ -123,11 +130,13 @@ class PluginHost {
     this.mesh = !!o.hub;
     this.net.on(M.T.HI, (m, from) => this._hi(m, from));
     this.net.on(M.T.MSG, (m, from) => this._msg(m, from));
-    this.net.onUp((id) => this._sayHi(id));
+    this.net.onUp((id) => { this._sayHi(id); this._devicesChanged(); });
     this.net.onDown((id) => {
+      this._devicesChanged();
       if (!this.peers.delete(id)) return;
       this._peersChanged();
     });
+    for (const type of this.wired) this._listen(type);
     for (const id of this.net.ids()) this._sayHi(id);
   }
 
@@ -150,6 +159,21 @@ class PluginHost {
     for (const [id, v] of Object.entries(m.pl).slice(0, 200)) if (M.ID.test(id) && typeof v === 'string') pl[id] = v.slice(0, 40);
     this.peers.set(from, pl);
     this._peersChanged();
+  }
+
+  // A device connected or went, whatever its TwinDesk (ctx.wire.onChange).
+  _devicesChanged() {
+    for (const p of this.plugins.values()) if (p.live) for (const fn of p.live.onDevices) this._safe(p, fn);
+  }
+
+  // One of today's messages (ctx.wire): to the plugin that owns its prefix, while it's on.
+  _listen(type) {
+    if (this.net) this.net.on(type, (m, from) => {
+      for (const p of this.plugins.values()) {
+        const fn = p.live && p.live.wire.get(type);
+        if (fn) this._safe(p, fn, m, from);
+      }
+    });
   }
 
   _peersChanged() {
@@ -314,7 +338,9 @@ class PluginHost {
         seen.add(r.m.id);
         const had = this.plugins.get(r.m.id);
         if (had && had.live && (had.dir !== pdir || had.m.version !== r.m.version)) this._stop(had); // replaced
-        const fit = M.fit(r.m, this.system, this.version);
+        let fit = M.fit(r.m, this.system, this.version);
+        const owner = r.m.messages.map((x) => [x, [...this.plugins.values()].find((o) => o.m.id !== r.m.id && o.m.messages.includes(x))]).find(([, o]) => o);
+        if (owner) fit = { ok: false, why: `${owner[0]}.* messages are ${owner[1].m.name}’s`, missing: [], granted: [] };
         this.plugins.set(r.m.id, { m: r.m, dir: pdir, source, fit, error: '', live: had && had.dir === pdir && had.m.version === r.m.version ? had.live : null });
       }
     }
@@ -353,11 +379,12 @@ class PluginHost {
     const file = path.resolve(p.dir, p.m.main);
     if (!inside(p.dir, file)) { p.error = 'main is outside the plugin'; return false; }
     p.error = '';
-    p.live = { stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], page: null };
+    p.live = { stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], onDevices: [], wire: new Map(), page: null };
     try {
       if (p.source === 'user') delete require.cache[file]; // switched off and on: its new code
       const mod = require(file);
       if (!mod || typeof mod.activate !== 'function') throw new Error(`${p.m.main} doesn’t export activate(ctx)`);
+      this._migrate(p, mod);
       if (typeof mod.deactivate === 'function') p.live.stops.push(() => mod.deactivate());
       const live = p.live;
       Promise.resolve(mod.activate(this._ctx(p))).then((ret) => {
@@ -372,6 +399,17 @@ class PluginHost {
       this._fail(p, e);
       return false;
     }
+  }
+
+  // A feature that moved into a plugin: its settings from settings.json, once.
+  _migrate(p, mod) {
+    const id = p.m.id;
+    if (!p.m.bundled || typeof mod.migrate !== 'function' || this.cfg.settings[id] || !this.services.legacy) return;
+    const old = this.services.legacy();
+    if (!old) return;
+    this.cfg.settings[id] = M.settings(p.m, mod.migrate(old));
+    this._save();
+    this.log(`[plugins] ${id}: settings taken from TwinDesk’s own`);
   }
 
   _fail(p, e) {
@@ -454,7 +492,41 @@ class PluginHost {
     if (can('windows') && this.services.windows) ctx.windows = this.services.windows;
     if (can('accessibility') && this.services.ui) ctx.ui = this.services.ui;
     if (can('clipboard') && this.services.clipboard) ctx.clipboard = { read: () => this.services.clipboard.read(), write: (text) => this.services.clipboard.write(String(text || '').slice(0, 1e6)) };
+    if (can('power') && this.services.power) {
+      const pw = this.services.power;
+      live.stops.push(() => pw.awake(id, false));
+      ctx.power = {
+        awake: (on) => pw.awake(id, !!on),
+        onLock: (fn) => { if (typeof fn === 'function') live.stops.push(pw.onLock((how) => this._safe(p, fn, how))); },
+        lock: () => pw.lock(),
+      };
+    }
+    if (can('messages')) ctx.wire = this._wireApi(p);
     return ctx;
+  }
+
+  // Today's messages of the prefixes it owns, to and from every connected device of any TwinDesk.
+  _wireApi(p) {
+    const live = p.live;
+    const own = (type) => typeof type === 'string' && p.m.messages.some((x) => type.startsWith(x + '.'));
+    return {
+      devices: () => (this.net ? this.net.ids() : []).map((dev) => ({ id: dev, ...this.net.info(dev) })),
+      onChange: (fn) => { if (typeof fn === 'function') live.onDevices.push(fn); },
+      on: (type, fn) => {
+        if (!own(type) || typeof fn !== 'function') throw new Error(`wire: ${type} isn’t one of ${p.m.messages.join(', ')}`);
+        live.wire.set(type, fn);
+        if (!this.wired.has(type)) { this.wired.add(type); this._listen(type); }
+      },
+      // to: a device id, or '*' (every connected device). msg: {t, …}. → how many it went to
+      send: (to, msg) => {
+        if (!msg || !own(msg.t)) throw new Error(`wire: ${msg && msg.t} isn’t one of ${p.m.messages.join(', ')}`);
+        if (!this._fits(msg)) throw new Error('message too large');
+        if (!this.net || p.live !== live) return 0;
+        let n = 0;
+        for (const dev of to === '*' ? this.net.ids() : [to]) if (this.net.send(dev, msg)) n += 1;
+        return n;
+      },
+    };
   }
 
   _peerApi(p) {
@@ -713,7 +785,7 @@ class PluginHost {
       }
       list.push({
         id: p.m.id, name: p.m.name, version: p.m.version, description: p.m.description, author: p.m.author, homepage: p.m.homepage,
-        source: p.source, enabled: this.enabled(p), on: this.wanted(p), running: !!p.live, ok: p.fit.ok, why: p.fit.why, error: p.error,
+        source: p.source, bundled: p.m.bundled, enabled: this.enabled(p), on: this.wanted(p), running: !!p.live, ok: p.fit.ok, why: p.fit.why, error: p.error,
         needs: p.m.needs, wants: p.m.wants, granted: p.fit.granted, page: p.m.page, settings: p.m.settings, values, cards,
         devices: [...this.peers.values()].filter((pl) => pl[p.m.id]).length,
         tools: p.m.tools.map((t) => ({ op: t.op, description: t.description, remote: t.remote })),
@@ -745,7 +817,7 @@ class PluginHost {
   // window is open: they're there after a restart).
   pageQuery() {
     const pages = [...this.plugins.values()].filter((p) => p.m.page && p.fit.ok)
-      .map((p) => ({ id: p.m.id, title: p.m.page.title, icon: p.m.page.icon, desc: p.m.page.desc }));
+      .map((p) => ({ id: p.m.id, title: p.m.page.title, icon: p.m.page.icon, desc: p.m.page.desc, bundled: p.m.bundled }));
     return pages.length ? JSON.stringify(pages) : '';
   }
 
@@ -845,6 +917,8 @@ function electronServices(getWin, o = {}) {
       idle: () => { try { return require('electron').powerMonitor.getSystemIdleTime(); } catch (_) { return 0; } },
     }),
     image: require('./plugin-screen.js').electronImage(),
+    power: require('./plugin-power.js').powerService({ platform: o.system, helper: () => { try { return (o.helper && o.helper()) || null; } catch (_) { return null; } } }),
+    ...(o.legacy ? { legacy: o.legacy } : {}), // the app's settings, for a moved feature's migrate()
     ...(o.helper ? (() => {
       const I = require('./plugin-input.js');
       const el = require('electron');
@@ -911,7 +985,7 @@ function electronIndicator(host, { open } = {}) {
 }
 
 // Everything at once: the host, the window's 'plugin' call, stopping at quit. o: {system, push, hub | link,
-// helper?(), busy?()}.
+// helper?(), busy?(), legacy?() → the app's settings}.
 function start(o, getWin) {
   const { app, ipcMain } = require('electron');
   const host = new PluginHost({
@@ -925,7 +999,7 @@ function start(o, getWin) {
   });
   ipcMain.handle('plugin', (_e, a) => host.act(a));
   host.indicator = electronIndicator(host, { open: () => { const w = getWin(); if (w && !w.isDestroyed()) { w.show(); w.focus(); } } });
-  app.on('before-quit', () => host.stopAll());
+  app.on('before-quit', () => { host.stopAll(); host.services.power.stop(); });
   host.start();
   if (o.hub || o.link) host.attach(o);
   return host;

@@ -887,7 +887,7 @@ app.whenReady().then(() => {
   // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
   if (!modulesAtStart.includes('drop')) drop = require('../shared/drop-host.js').start({ selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } } }, () => win);
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for; through the same links as Drop.
-  plugins = require('../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } } }, () => win);
+  plugins = require('../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } }, legacy: () => settings }, () => win); // Keep the display awake and Lock together: the Power plugin (shared/plugins/power)
   // Controller sharing (Camera & Controller › Controller, shared/pad-share.js): a controller here plays on the other
   // computer. A Mac has no virtual controller driver: it only sends.
   {
@@ -916,12 +916,6 @@ app.whenReady().then(() => {
   // Apps › Move windows: a window grabbed with the move key crossed with the pointer. A
   // copy of the other computer’s window goes home there (pcapps.js); one of this Mac’s goes over
   // window by window, shared on its own (appsend.js, movewin.js), apart from how apps open.
-  // General › Lock together (#322, shared/locksync.js): this Mac locked, the other computer locks too.
-  const lockSync = new (require('../shared/locksync.js').LockSync)({
-    platform: 'mac', helper: svc.helper, enabled: () => settings.app.lockTogether === true,
-    send: (m) => { const c = peer.current; if (c && !P.isPhoneOs(c.os)) peer.sendToClient(m); },
-  }).start();
-  peer.on('t:lock.now', (m, ctx) => !(ctx && P.isPhoneOs(ctx.os)) && lockSync.onMessage((ctx && ctx.name) || ''));
   svc.kvm.onMoveWindow = (m) => {
     const wid = Number(m.moving);
     if (!wid || svc.pcApps.returnWindow(wid)) return;

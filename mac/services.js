@@ -4,7 +4,6 @@
 // awake while a PC is connected.
 'use strict';
 
-const { powerSaveBlocker } = require('electron');
 const { Helper } = require('./helper');
 const { Displays } = require('./displays');
 const { Stream } = require('./stream');
@@ -115,25 +114,11 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
     setTimeout(() => helper.start(), delay);
   });
 
-  // Keep the display awake while a PC is connected, or Always (app.keepAwakeAlways).
-  let blocker = null;
-  function updateAwake() {
-    const want = s().app.keepAwake !== false && (s().app.keepAwakeAlways === true || !!server.current);
-    if (want && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
-    if (!want && blocker !== null) {
-      powerSaveBlocker.stop(blocker);
-      blocker = null;
-    }
-  }
-  server.on('client', updateAwake);
-  server.on('closed', updateAwake);
-  updateAwake(); // Always: from startup, nothing connected
-
   helper.start();
 
   return {
     ownSound,
-    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, smb, apps, sshClient, audio, pcView, pcApps, hub, fileSend, notifs, history, fileClip, wake, appSend, updateAwake,
+    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, smb, apps, sshClient, audio, pcView, pcApps, hub, fileSend, notifs, history, fileClip, wake, appSend,
     shutdown() {
       pcView.shutdown();
       pcApps.shutdown();

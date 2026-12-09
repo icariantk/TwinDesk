@@ -2827,5 +2827,10 @@
   "Reverse direction": "Reverse direction",
   "Swap source and destination": "Swap source and destination",
   "Delete portal": "Delete portal",
-  "Reverse is only available for local portals on this computer.": "Reverse is only available for local portals on this computer."
+  "Reverse is only available for local portals on this computer.": "Reverse is only available for local portals on this computer.",
+  "Power": "Power",
+  "Keep the display awake, and lock your computers together.": "Keep the display awake, and lock your computers together.",
+  "Keep the display awake while another computer is connected, and lock your computers together. Moved from General.": "Keep the display awake while another computer is connected, and lock your computers together. Moved from General.",
+  "Keep this computer awake, hear when it locks, and lock it": "Keep this computer awake, hear when it locks, and lock it",
+  "TwinDesk’s own messages to your computers": "TwinDesk’s own messages to your computers"
 });

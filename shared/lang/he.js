@@ -3726,4 +3726,8 @@
   "Swap source and destination": "החלף בין המקור ליעד",
   "Delete portal": "מחק שער",
   "Reverse is only available for local portals on this computer.": "היפוך זמין רק לשערים מקומיים במחשב זה.",
+  "Keep the display awake, and lock your computers together.": "השארת המסך דלוק ונעילה משותפת של המחשבים שלך.",
+  "Keep the display awake while another computer is connected, and lock your computers together. Moved from General.": "משאיר את המסך דלוק כל עוד מחשב אחר מחובר, ונועל את המחשבים שלך יחד. הועבר מ'כללי'.",
+  "Keep this computer awake, hear when it locks, and lock it": "להשאיר את המחשב ער, לדעת מתי הוא ננעל ולנעול אותו",
+  "TwinDesk’s own messages to your computers": "ההודעות של TwinDesk עצמו למחשבים שלך"
 });

@@ -1,11 +1,10 @@
 // TwinDesk — Copyright (C) 2026 inukaasith, Erdoğan Yeşil. GPL-3.0, see LICENSE.
 // Creates the helper-backed services and wires them together: display, stream, Monitor 2 input,
-// clipboard, shared cursor/keyboard. Restarts the helper if it dies and keeps the display
-// awake while a device is connected. The pooled features (clipboard, notifications) talk to the
+// clipboard, shared cursor/keyboard. Restarts the helper if it dies (keeping the display awake: the
+// Power plugin, shared/plugins/power). The pooled features (clipboard, notifications) talk to the
 // mesh through the hub's bus (docs/mesh.md); the one-to-one features get `server` (peer.js).
 'use strict';
 
-const { powerSaveBlocker } = require('electron');
 const { Helper } = require('./helper'); // Multi-device's helper (several watched edges), else the one-to-one one
 const { Displays } = require('./displays');
 const { Stream } = require('./stream');
@@ -304,26 +303,12 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
     setTimeout(() => helper.start(), delay);
   });
 
-  // Keep the display awake while a computer is connected (any device, not only the selected one), or Always.
-  let blocker = null;
-  function updateAwake() {
-    const want = s().app.keepAwake !== false && (s().app.keepAwakeAlways === true || meshHub.bus.connectedIds().length > 0);
-    if (want && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
-    if (!want && blocker !== null) {
-      powerSaveBlocker.stop(blocker);
-      blocker = null;
-    }
-  }
-  meshHub.bus.onPeer('welcome', updateAwake);
-  meshHub.bus.onPeer('closed', updateAwake);
-  updateAwake(); // Always: from startup, nothing connected
-
   helper.start();
 
   return {
     ownSound,
     setSshAlias: (fn) => { sshAlias = fn; },
-    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, filesRelay, smb, apps, sshClient, audio, audioPeer, pcView, pcApps, hub, fileSend, notifs, history, fileClip, wake, appSend, updateAwake,
+    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, filesRelay, smb, apps, sshClient, audio, audioPeer, pcView, pcApps, hub, fileSend, notifs, history, fileClip, wake, appSend,
     shutdown() {
       pcView.shutdown();
       pcApps.shutdown();

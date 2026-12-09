@@ -55,8 +55,10 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | `windows` | `ctx.windows`: `list`, `front`, `focus`, `place`, `close`, `launch` — **only plugins that come with TwinDesk** | — (not yet) | ✓ | ✓ (X11) | — |
 | `accessibility` | `ctx.ui`: `tree(windowId)`, `at(x, y)`, `act(rid, action, value)`, `status()` / `enable(on)` (Linux) — the controls of apps (UI Automation, the Mac's accessibility, AT-SPI) — **only plugins that come with TwinDesk**; `act` refused as input is | ✓ | ✓ | ✓ (AT-SPI with python3 and PyGObject; no positions on Wayland) | — |
 | `screen` | `ctx.screen.displays()`, `.capture({display, rect, maxSide, format})`; `ctx.image.size()`, `.diff()` — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ (Wayland: an installed tool, every display in one picture) | — |
+| `power` | `ctx.power.awake(on)` (the display stays on while any plugin holds it; let go when it stops), `.onLock(fn(how))` (this computer locked: powerMonitor, and logind's LockedHint on Linux), `.lock()` → Promise — **only plugins that come with TwinDesk** (shared/plugin-power.js) | ✓ | ✓ | ✓ | — |
+| `messages` | `ctx.wire`: TwinDesk's own messages of the prefixes in the manifest's `messages`, to and from every connected device, of any version: `devices()` → `[{id, name, os}]`, `onChange(fn)` (a device came or went), `on(type, fn(msg, from))`, `send(to \| '*', {t, …})` → count — **only plugins that come with TwinDesk** (features moved out of the app keep their wire format) | ✓ | ✓ | ✓ | — |
 
-A capability marked first-party (`screen`, `input`, `windows`, `accessibility`) is never given to a plugin added
+A capability marked first-party (`screen`, `input`, `windows`, `accessibility`, `power`, `messages`) is never given to a plugin added
 by hand, whatever it asks: the Plugins page says "Only plugins that come with TwinDesk can use: screen".
 
 The systems and their capabilities are `SYSTEMS` in `shared/plugin-model.js`. A plugin that needs
@@ -105,6 +107,14 @@ on, and why the Plugins page warns. Running each added plugin in its own process
 | `tools` | tools for AI agents (MCP): `[{op, description, input, remote}]`. `op` is one of its `ctx.handle()` ops, `input` a JSON Schema object of its arguments, `remote: true` lets other devices of the mesh call it here (only those the person allowed, below). Adds `localApi` to `needs` |
 | `settings` | `bool`, `text` (`max`, `secret`), `number` (`min`, `max`), `choice` (`options: [{value, label}]`); each with `key`, `label`, `hint`, `default` |
 | `default` | bundled plugins only: on until the person switches it off |
+| `messages` | bundled plugins only: the prefixes of TwinDesk's own messages it owns (`["lock"]`: `lock.*`). Adds `messages` to `needs`; no two plugins may own the same one |
+
+A bundled plugin's text (name, description, labels, hints, card titles) is translated like the rest of
+TwinDesk: add its strings to `shared/lang`. A plugin added by hand is shown as written.
+
+**A feature moved out of TwinDesk** (proposal, 2.1) exports `migrate(old)` next to `activate`: the first
+time it runs, with no settings of its own yet, it gets TwinDesk's own settings (`settings.json`) and
+returns its values (`shared/plugins/power`: `app.keepAwake` → `awake`).
 
 Settings are drawn for you: on the plugin's page (where its page doesn't place them itself), or on the
 Plugins page for a plugin without one. Values are checked against the definition every time they're
@@ -246,6 +256,6 @@ by a device (and again after 5 minutes without one) shows a notification on that
 5. Enable it in Plugins (its page appears in the sidebar; after a restart if it was installed while the window was open), then switch it on there.
 
 What a plugin can't do yet: use the rest of the native helper (Bluetooth, sound), add Deck tiles,
-or run code on phones. Those are the next extension points (proposal, 4.5 and 4.6); until then, a
+or run code on phones. The proposal's 2.1 lists what each of today's features is waiting for. Those are the next extension points (proposal, 4.5 and 4.6); until then, a
 feature that needs them is built in the usual way. [computer-use-plugin.md](computer-use-plugin.md)
 works out the screen, input and windows capabilities for a computer-use plugin.

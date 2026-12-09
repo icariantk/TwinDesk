@@ -1025,13 +1025,6 @@ app.whenReady().then(() => {
   // In Multi-device it goes to the device the pointer went to, selected first, with what that
   // device said about taking windows (shared/mesh-movewin.js: #250, #251).
   const meshMoves = require('../../shared/mesh-movewin.js').meshMoves(hub, P.T);
-  // General › Lock together (#322, shared/locksync.js): this Mac locked, every connected computer locks too.
-  const isPc = (pid) => { const s = hub.sessions.get(pid); return !!s && s.connected && !P.isPhoneOs(s.peerOs); };
-  const lockSync = new (require('../../shared/locksync.js').LockSync)({
-    platform: 'mac', helper: svc.helper, enabled: () => settings.app.lockTogether === true,
-    send: (m) => { for (const pid of hub.bus.connectedIds()) if (isPc(pid)) hub.bus.send(pid, m); },
-  }).start();
-  hub.bus.on('lock.now', (m, from) => isPc(from) && lockSync.onMessage(hub.sessions.get(from).displayName()));
   svc.kvm.onMoveWindow = (m, to) => {
     const wid = Number(m.moving);
     if (!wid || svc.pcApps.returnWindow(wid)) return;
@@ -1437,7 +1430,7 @@ app.whenReady().then(() => {
     // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
     if (!modulesAtStart.includes('drop')) drop = require('../../shared/drop-host.js').start({ selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, hub }, () => win);
     // Plugins (docs/plugins.md): the features people add, each one with only what it asked for; through the same links as Drop.
-    plugins = require('../../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), hub }, () => win);
+    plugins = require('../../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, hub }, () => win); // Keep the display awake and Lock together: the Power plugin (shared/plugins/power)
     // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
     meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: id.macId, name: () => id.macName, os: P.OS.MAC, devLocal: devctl.local, onChange: pushState });
     // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.

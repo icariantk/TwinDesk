@@ -2825,5 +2825,10 @@
   "Reverse direction": "Invertir dirección",
   "Swap source and destination": "Intercambiar origen y destino",
   "Delete portal": "Eliminar portal",
-  "Reverse is only available for local portals on this computer.": "Invertir solo está disponible para portales locales en este equipo."
+  "Reverse is only available for local portals on this computer.": "Invertir solo está disponible para portales locales en este equipo.",
+  "Power": "Energía",
+  "Keep the display awake, and lock your computers together.": "Mantén la pantalla encendida y bloquea tus equipos juntos.",
+  "Keep the display awake while another computer is connected, and lock your computers together. Moved from General.": "Mantiene la pantalla encendida mientras hay otro equipo conectado y bloquea tus equipos juntos. Antes estaba en General.",
+  "Keep this computer awake, hear when it locks, and lock it": "Mantener este equipo activo, saber cuándo se bloquea y bloquearlo",
+  "TwinDesk’s own messages to your computers": "Los mensajes propios de TwinDesk a tus equipos"
 });

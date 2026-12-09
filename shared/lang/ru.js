@@ -2827,5 +2827,10 @@
   "Reverse direction": "Поменять направление",
   "Swap source and destination": "Поменять источник и назначение местами",
   "Delete portal": "Удалить портал",
-  "Reverse is only available for local portals on this computer.": "Смена направления доступна только для локальных порталов на этом компьютере."
+  "Reverse is only available for local portals on this computer.": "Смена направления доступна только для локальных порталов на этом компьютере.",
+  "Power": "Питание",
+  "Keep the display awake, and lock your computers together.": "Не давать экрану гаснуть и блокировать компьютеры вместе.",
+  "Keep the display awake while another computer is connected, and lock your computers together. Moved from General.": "Не даёт экрану гаснуть, пока подключён другой компьютер, и блокирует компьютеры вместе. Перенесено из раздела «Общие».",
+  "Keep this computer awake, hear when it locks, and lock it": "Не давать компьютеру засыпать, узнавать о блокировке и блокировать его",
+  "TwinDesk’s own messages to your computers": "Собственные сообщения TwinDesk вашим компьютерам"
 });

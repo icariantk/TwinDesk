@@ -32,6 +32,10 @@
     input: { label: 'Move the pointer, click and type on this computer', risk: 'high', enforced: true, firstParty: true },
     windows: { label: 'See, move and close this computer’s windows, and open apps', risk: 'high', enforced: true, firstParty: true },
     accessibility: { label: 'Read and use the controls of this computer’s apps (buttons, fields, menus)', risk: 'high', enforced: true, firstParty: true },
+    power: { label: 'Keep this computer awake, hear when it locks, and lock it', risk: 'medium', enforced: true, firstParty: true },
+    // A feature moved from TwinDesk into a plugin keeps its own messages (lock.now …), so older
+    // TwinDesks and the phones still understand it: the manifest's `messages` are the prefixes it owns.
+    messages: { label: 'TwinDesk’s own messages to your computers', risk: 'medium', enforced: true, firstParty: true },
   };
   const DESKTOP = Object.keys(CAPS);
 
@@ -57,6 +61,7 @@
   const MAX_BIN = 16 * 1024 * 1024; // the bytes of an answer made with ctx.bin() (a screenshot), in pieces
 
   const ID = /^[a-z][a-z0-9-]{1,39}$/;
+  const PREFIX = /^[a-z][a-z0-9]{1,19}$/; // a message prefix a plugin owns (manifest messages): lock → lock.*
   const OP = /^[a-zA-Z][\w.-]{0,63}$/;
   const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/;
   const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -151,11 +156,14 @@
     if (tools.some((x) => !x)) return bad('tools: each one an op, a description and input as a JSON Schema object');
     if (new Set(tools.map((x) => x.op)).size !== tools.length) return bad('tools: two with the same op');
     if (tools.length && !needs.includes('localApi')) needs.push('localApi'); // agents reach them through the Local API
+    const messages = [...new Set(Array.isArray(raw.messages) ? raw.messages.slice(0, 20) : [])];
+    if (messages.some((x) => typeof x !== 'string' || !PREFIX.test(x) || x === 'plugin')) return bad('messages: prefixes like "lock" (2–20 lowercase letters and digits)');
+    if (messages.length && !needs.includes('messages')) needs.push('messages');
     return {
       ok: true,
       why: '',
       m: {
-        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools,
+        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools, messages,
         description: str(raw.description, 300), author: str(raw.author, 100), homepage: /^https:\/\//.test(raw.homepage || '') ? str(raw.homepage, 300) : '',
         twindesk: str(eng.twindesk, 40), api: API,
         default: bundled && raw.default === true,

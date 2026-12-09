@@ -797,7 +797,6 @@ function setupIpc(ctx) {
     setApp(partial) {
       setGroup('app', partial);
       ctx.login.apply(settings.app.openAtLogin);
-      ctx.updateAwake();
       if (ctx.applyLocalApi) ctx.applyLocalApi(); // General › Local API
     },
     setProximityLock(on) {
