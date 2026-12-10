@@ -2857,5 +2857,8 @@
   "Answer TwinDesk’s own features where they ask for it": "Answer TwinDesk’s own features where they ask for it",
   "Install TwinDesk on an iPhone or iPad from this computer and keep it from expiring, signed with your own Apple ID. Moved from General › Modules.": "Install TwinDesk on an iPhone or iPad from this computer and keep it from expiring, signed with your own Apple ID. Moved from General › Modules.",
   "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)": "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)",
-  "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules."
+  "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.",
+  "What's in use on one device, to go on with on the other: a browser tab, a document, a phone app, an app's window. Off until turned on.": "What's in use on one device, to go on with on the other: a browser tab, a document, a phone app, an app's window. Off until turned on.",
+  "Add items to TwinDesk’s menu in the tray": "Add items to TwinDesk’s menu in the tray",
+  "Read and change TwinDesk’s own settings for its feature": "Read and change TwinDesk’s own settings for its feature"
 });

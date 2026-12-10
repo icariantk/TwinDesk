@@ -26,6 +26,7 @@ const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
 const P = require('../shared/protocol.js');
+const Hooks = require('../shared/app-hooks.js'); // what plugins and this app give each other
 const { createPhoneBatteryWatch, showDesktopNotification } = require('../shared/battery-alerts.js');
 const { receivedDir } = require('../shared/received.js'); // General › Received files
 const CL = require('../shared/cursorlock.js');
@@ -149,9 +150,6 @@ let phoneRemote = null; // the phone's Remote page: touchpad, keyboard and gamep
 let vcam = null; // Camera: the running camera's picture, to the tab and the virtual camera (shared/vcam.js, vcam.js)
 let nowPlaying = null; // what plays on the phone, for the Overview's media controls (shared/nowplaying.js)
 let btAudio = null; // the phone's sound here over Bluetooth (shared/btaudio.js)
-let rezume = null; // ReZume (shared/rezume.js), only once it's turned on
-let rezumeShelf = null; // … its notification and taskbar button (shared/rezume-shelf.js)
-let rezumeAct = null; // … what's in front here (activity.js)
 let helper = null;
 let kvm = null;
 let sound = null;
@@ -263,7 +261,7 @@ function start() {
   if (settings.drive.on || (settings.drive.folders || []).length) loadDrive(); // Drive, or shared folders
   require('../shared/drive-wake.js').driveWake((t, fn) => link.on(t, fn), () => drive, loadDrive); // a computer's shared folder offered here
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
-  plugins = require('../shared/plugin-host.js').start({ system: 'linux', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, t, id: () => device.id, name: () => device.name, address: () => ownAddresses()[0], link }, () => mainWin); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
+  plugins = require('../shared/plugin-host.js').start({ system: 'linux', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, settingsChange: (section, partial) => { if (partial && !applySettings(settings, section, partial)) return false; saveSettings(); pushState(); return true; }, language: () => i18n.locale, t, id: () => device.id, name: () => device.name, address: () => ownAddresses()[0], link }, () => mainWin); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
   // Controller sharing (Camera & Controller › Controller, shared/pad-share.js): a controller here plays on the other
   // computer, or its controller here. Nothing runs until it's shared or one is offered.
   padShare = new (require('../shared/pad-share.js').PadShare)({
@@ -307,9 +305,6 @@ function start() {
     near: { list: () => (bleHost ? bleHost.list() : []), invite: (devId) => bleHost && bleHost.invite(devId) }, // iPhones linked over Bluetooth
     usbSerials: () => (iosNet ? iosNet.view.devices.filter((x) => x.app).map((x) => x.serial) : []),
   });
-  // ReZume off here (not loaded): still answer the other side's policy, so it shows ReZume as off
-  // here, not missing, and offers nothing.
-  link.on(P.T.RZ_POLICY, () => { if (!rezume) link.send({ t: P.T.RZ_POLICY, on: false, web: false, docs: false, apps: false, push: false }); });
   // The other side runs an older TwinDesk (shared/appinfo.js): say so once.
   devctl.on('outdated', (o) => {
     const { FEATURES } = require('../shared/appinfo.js');
@@ -430,7 +425,7 @@ function start() {
   fileRecv.onBatch = (b) => {
     live.done('recv', b.files ? t(b.files === 1 ? 'Received {count} file' : 'Received {count} files', { count: b.files }) : t('Nothing arrived'), t('From {name}', { name: peerName() }));
     if (b.kind === 'send' && phonePhoto && phonePhoto.arrived(b.placed)) return; // photo: copied; scan: the PDF stays in received files
-    if (rezume && rezume.received(b)) return; // a document taken here: it opens
+    if (Hooks.call('fileReceived', b)) return; // a plugin took it (ReZume's document: it opens)
     if (b.kind === 'paste') fileClip.pasted(b);
     else if (b.files) hud.show('driven', { key: b.files === 1 ? 'Received {count} file from {name}' : 'Received {count} files from {name}', vars: { count: b.files, name: peerName() } });
   };
@@ -494,14 +489,41 @@ function start() {
     get fileRecv() { return fileRecv; },
     clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     devctl: () => devctl, chats: () => chats, qrPair: qrPairView, adbQr: adbQrDo, link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs, sshd, apps, pcApps, peerApps, updates, settings, save: saveSettings, push: pushState, buildState,
-    get rezume() { return rezume; }, loadReZume,
     get phone() { return phone; }, get phoneViews() { return phoneViews; }, get camShare() { return camShare; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get nowPlaying() { return nowPlaying; }, get btAudio() { return btAudio; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadNowPlaying, loadBtAudio, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
     get proximityLock() { return proximityLock; },
     get net() { return net; }, get wifi() { return wifi; }, applyNet, joinHotspot, openBluetoothSettings,
     checkFirewall, fixFirewall, fixInput, leaveInputGroup, removeInput, setStartup, onApp: () => { updateTray(buildState()); applyLocalApi(); }, onLanguage: changeLanguage, onLook: () => theme.setPref(settings.ui.theme) });
   pairSync = new PairSync({ link, settings, save: saveSettings, set: ipc.set }); // Two-way switches per pair
   nativeTheme.on('updated', pushState);
-  loadReZume(); // only while it's on
+  // ReZume and other plugins (shared/plugins/rezume): what only this app has, served once (shared/app-hooks.js).
+  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o) });
+  Hooks.serve('rezume', {
+    link: {
+      on: (t, fn) => link.on(t, fn),
+      send: (m) => link.send(m),
+      peer: () => (link.status.state === 'connected' && link.current ? { os: link.current.os, name: peerName() } : null),
+      welcome: (fn) => link.on('welcome', fn),
+      closed: (fn) => link.on('closed', fn),
+    },
+    activity: () => require('./activity').create({ helper }),
+    openPhoneApp: (pkg, name) => phoneViews && phoneViews.openApp(pkg, name),
+    phone: () => phone,
+    files: { send: (p, batch) => fileDrop.sendBatch([p], 'rezume', batch), expect: (batch, dir) => fileRecv.expectBatch(batch, dir || receivedDir(settings, app.getPath('downloads')), 0, false) },
+    live: { tls: () => hostServer && hostServer.tls, mounter: require('./phonedrive').mounter, wifi: (kind) => new Promise((r) => waitWifi(kind, () => r(true), () => r(false))) },
+    // An app's window between two computers: ours streamed there as the Apps tab's are (pcapps.js),
+    // theirs shown here (peerapps.js; a Mac's come through apps.js, which takes them as they come).
+    window: {
+      canSend: () => !!(pcApps && pcApps.canAdopt),
+      send: (a) => !!(pcApps && pcApps.adopt(a)),
+      accept: (on) => {
+        const set = () => { if (peerApps) peerApps.acceptReZume(on); return true; };
+        return on ? waitWifi('apps', set) : set();
+      },
+      stop: (a) => pcApps && pcApps.unadopt(a),
+    },
+    peerName,
+    shelf: { appIcon: path.join(__dirname, 'assets', 'icon.png') },
+  });
   afterLane().then(() => link.start());
   link.on('welcome', () => { // a Mac app's launcher was used while the Mac wasn't connected
     if (pendingMacApp && Date.now() < pendingMacApp.until) openMacApp(pendingMacApp.id);
@@ -795,94 +817,6 @@ function loadDeck() {
     });
   }
   return deck.attach(phoneServer);
-}
-
-// ReZume: what's in use here goes on on the other device, and theirs here (shared/rezume.js).
-// Loaded the first time it's turned on: until then nothing is looked at.
-function loadReZume() {
-  if (rezume || !settings.rezume.on) return rezume;
-  try { return loadReZumeNow(); } catch (e) { console.error('[rezume] couldn’t start: ' + (e && e.stack || e)); rezume = null; return null; }
-}
-function loadReZumeNow() {
-  const { shell } = require('electron');
-  const { ReZume } = require('../shared/rezume.js');
-  const { ReZumeShelf } = require('../shared/rezume-shelf.js');
-  rezumeAct = require('./activity').create({ helper });
-  rezume = new ReZume({
-    link: {
-      on: (t, fn) => link.on(t, fn),
-      send: (m) => link.send(m),
-      peer: () => (link.status.state === 'connected' && link.current ? { os: link.current.os, name: peerName() } : null),
-      welcome: (fn) => link.on('welcome', fn),
-      closed: (fn) => link.on('closed', fn),
-    },
-    cfg: () => settings.rezume,
-    detect: () => rezumeAct.detect(),
-    appIcon: (a) => rezumeAct.appIcon(a),
-    open: { url: (u) => shell.openExternal(u), file: (p) => shell.openPath(p), phoneApp: (pkg, name) => phoneViews && phoneViews.openApp(pkg, name) },
-    sendFile: (p, batch) => !!fileDrop.sendBatch([p], 'rezume', batch),
-    expectFile: (batch, dir) => fileRecv.expectBatch(batch, dir || receivedDir(settings, app.getPath('downloads')), 0, false),
-    // Documents opened in place (shared/rzlive.js), the chooser (shared/rzpick.js), and where copies go.
-    cacheDir: path.join(app.getPath('temp'), 'TwinDesk ReZume'),
-    live: liveDocs(),
-    pick: (o, ways) => require('../shared/rzpick.js').pick(o, ways, { peer: peerName(), language: i18n.locale }),
-    adb: () => phoneAdb(phone && phone.bridge),
-    phoneApps: () => (phone && phone.apps) || [],
-    save: saveSettings,
-    // An app's window between two computers: ours streamed there as the Apps tab's are (pcapps.js),
-    // theirs shown here (peerapps.js; a Mac's come through apps.js, which takes them as they come).
-    window: {
-      canSend: () => !!(pcApps && pcApps.canAdopt),
-      send: (app) => !!(pcApps && pcApps.adopt(app)),
-      accept: (on) => {
-        const set = () => { if (peerApps) peerApps.acceptReZume(on); return true; };
-        return on ? waitWifi('apps', set) : set();
-      },
-      stop: (app) => pcApps && pcApps.unadopt(app),
-    },
-  });
-  rezume.on('change', pushState);
-  rezume.on('opened', (o) => hud && hud.show('home', { key: o.how === 'sent' ? 'Sent to {name}: {title}' : 'From {name}: {title}', vars: { name: peerName(), title: o.title } }));
-  rezumeShelf = new ReZumeShelf({ rezume, cfg: () => settings.rezume, peerName, appIcon: path.join(__dirname, 'assets', 'icon.png') });
-  rezume.apply();
-  return rezume;
-}
-
-// ReZume's live documents: shared with the session's certificate, mounted as the phone drive is.
-function liveDocs() {
-  const { LiveShare } = require('../shared/rzlive.js');
-  const ls = new LiveShare({ tls: () => hostServer && hostServer.tls, mounter: require('./phonedrive').mounter });
-  return {
-    share: (p) => ls.share(p),
-    mount: (info) => waitWifi('folder', () => ls.mount(info), () => { throw new Error('The other computer could not be reached over Wi-Fi'); }),
-    stop: () => ls.stop(),
-    shutdown: () => ls.shutdown(),
-  };
-}
-
-// The phone through wireless debugging, for ReZume: its app in front, and a tab opened there at once.
-function phoneAdb(b) {
-  if (!b || b.state !== 'ready' || !b.serial) return null;
-  return {
-    ready: true,
-    front: async () => {
-      const r = await b.adb.shell(b.serial, 'dumpsys activity activities | grep -m 1 -E "topResumedActivity|mResumedActivity"', { timeout: 4000 });
-      const m = /\s([\w.]+)\/[\w.$]+/.exec(r.out || '');
-      return m ? m[1] : '';
-    },
-    openUrl: (u) => b.adb.shell(b.serial, `am start -a android.intent.action.VIEW -d '${String(u).replace(/'/g, "'\\''")}'`, { timeout: 6000 }),
-  };
-}
-
-// The tray's ReZume items: Continue the other side's, Send ours there.
-function rezumeItems() {
-  const h = rezume && settings.rezume.tray ? rezume.view : null;
-  if (!h || !h.connected) return [];
-  const cut = (t) => (t.length > 48 ? t.slice(0, 47) + '…' : t);
-  const items = [];
-  if (h.incoming) items.push({ label: t('Continue {title} from {name}', { title: cut(h.incoming.title || h.incoming.name || h.incoming.appName), name: peerName() }), click: () => rezume.take() });
-  if (h.last && h.send) items.push({ label: t('Send {title} to {name}', { title: cut(h.last.title), name: peerName() }), click: () => rezume.push() });
-  return items;
 }
 
 // What the Remote tab shows while Remote isn't loaded.
@@ -1451,7 +1385,6 @@ function buildState() {
     remote: phoneRemote ? phoneRemote.view : phoneServer ? REMOTE_OFF : null,
     phoneMedia: nowPlaying ? nowPlaying.view : null,
     btAudio: btAudio ? btAudio.view : null,
-    rezume: rezume ? rezume.view : { ...settings.rezume, connected: false }, // ReZume tab (shared/rezume.js)
     ui: settings.ui,
     look: Look.view(settings.ui, null), // Linux has no system accent colour to read
     app: settings.app,
@@ -1730,7 +1663,7 @@ function updateTray(s) {
   const host = s.paired && s.paired.macName;
   const again = !connected && host && (s.link.state === 'stopped' || !!s.link.busy);
   const key = JSON.stringify([name, again, away, pcApps ? pcApps.moved.size : 0, kvm.linked, kvm.paused, kvm.locked, kvm.mode, settings.keys.lockKeys, sharing, s.pcScreen.mode, watching, k.driveOther, k.beDriven, settings.clipboard.enabled,
-    settings.audio.send, settings.app.hud, k.keyboard, settings.files.edgeDrag, settings.files.shortcuts, settings.files.copyKeys, rezumeItems().map((i) => i.label), found.map((d) => [d.id, d.name, d.os]), s.updates && s.updates.available && s.updates.latest]);
+    settings.audio.send, settings.app.hud, k.keyboard, settings.files.edgeDrag, settings.files.shortcuts, settings.files.copyKeys, (plugins ? plugins.trayItems('rezume') : []).map((i) => i.label), found.map((d) => [d.id, d.name, d.os]), s.updates && s.updates.available && s.updates.latest]);
   if (key === trayKey) return;
   trayKey = key;
   const other = name || t('Other Computer');
@@ -1777,7 +1710,7 @@ function updateTray(s) {
     again: again ? { label: s.link.busy ? t('Take Over {name}', { name: host }) : t('Connect to {name}', { name: host }), click: () => link.connect(true) } : null,
     disconnect: connected ? { label: t('Disconnect {name}', { name }), click: () => { proximityLock?.cancel(); link.disconnect(); } } : null,
     update: s.updates && s.updates.available ? { label: t('Download TwinDesk {version}…', { version: s.updates.latest }), click: showUpdateWindow } : null,
-    rezume: rezumeItems(),
+    rezume: plugins ? plugins.trayItems('rezume') : [], // ReZume's items (the ReZume plugin's ctx.tray)
     fileShelf: showFileShelf,
     open: showMain,
     quit: () => app.quit(),
@@ -1809,9 +1742,6 @@ app.on('before-quit', () => {
   desktopApps.shutdown();
   if (notifs) notifs.shutdown();
   if (phoneViews) phoneViews.shutdown();
-  if (rezumeShelf) rezumeShelf.shutdown();
-  if (rezume) rezume.shutdown();
-  if (rezumeAct) rezumeAct.stop();
   if (wired) wired.stop();
   if (phoneDrive) phoneDrive.shutdown();
   if (phone) phone.bridge.adb.killServer();

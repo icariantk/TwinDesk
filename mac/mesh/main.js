@@ -49,6 +49,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 const P = require('../../shared/protocol.js');
+const Hooks = require('../../shared/app-hooks.js'); // what plugins and this app give each other
 const CL = require('../../shared/cursorlock.js');
 const trayMenu = require('../../shared/traymenu.js');
 const I18n = require('../../shared/i18n.js');
@@ -305,7 +306,6 @@ function publishState() {
     state.camera = svc && svc.camShare ? { ...svc.camShare.state, on: settings.camera.on !== false } : svc ? { on: false } : null; // Camera tab
     state.vcam = svc && svc.vcam ? svc.vcam.view() : svc ? { checked: true, supported: true, on: false } : null;
     // ReZume tab; mesh: why it isn't here (only with one phone, shared/rezume-solo.js)
-    state.rezume = svc ? { ...(svc.rz ? svc.rz.view : { ...settings.rezume, connected: false }), mesh: svc.rzSolo ? svc.rzSolo.blocked() : '', meshWith: svc.rzSolo ? svc.rzSolo.view() : null } : null;
     state.web = web ? web.view() : { cfg: { ...settings.web }, devices: [] }; // TwinDesk Web
     state.chats = chats ? chats.view() : null; // Messages' WhatsApp, Instagram… conversations
     if (svc) {
@@ -1216,70 +1216,42 @@ app.whenReady().then(() => {
   svc.phoneViews.cableFor = (phone) => svc.ios.cableFor(phone) || svc.android.cableFor(phone);
   svc.phoneViews.makeRelay = (r) => (r.os === 'android' ? svc.android.makeRelay(r) : svc.ios.makeRelay(r));
   svc.phoneViews.onUsbScreen = svc.ios.onUsbScreen;
-  // ReZume (shared/rezume.js) with one device of the mesh, picked on the ReZume page and the same on
-  // both (shared/rezume-solo.js, settings.rezume.with); a phone alone without a pick. Loaded the
-  // first time it's turned on; its offers in the Dock (dockstub.js), the menu bar and a notification.
+  // ReZume is with one device of the mesh, picked on the ReZume page and the same on both
+  // (shared/rezume-solo.js, settings.rezume.with); a phone alone without a pick.
   const RzSolo = require('../../shared/rezume-solo.js');
   svc.rzSolo = RzSolo.soloLink({ bus: hub.bus, sessions: hub.sessions, partner: {
     get: () => settings.rezume.with,
     set: (v) => { settings.rezume.with = v; store.saveSettings(settings); pushState(); },
   } });
-  hub.bus.on(P.T.RZ_POLICY, (m, from) => { if (!svc.rz && from && from === svc.rzSolo.id()) hub.bus.send(from, { t: P.T.RZ_POLICY, on: false, web: false, docs: false, apps: false, push: false }); }); // off here: the phone shows it off
-  svc.loadRezume = () => {
-    if (svc.rz || !settings.rezume.on) return svc.rz || null;
-    const { shell } = require('electron');
-    const { ReZume } = require('../../shared/rezume.js');
-    const { ReZumeShelf } = require('../../shared/rezume-shelf.js');
-    const { DockStub } = require('../dockstub');
-    svc.rzAct = require('../activity').create({ cfg: () => settings.rezume });
-    const solo = () => (svc.rzSolo.id() ? svc.phone.unit(svc.rzSolo.id()) : null);
-    const name = () => { const p = svc.rzSolo.link.peer(); return p ? p.name : 'the phone'; };
-    // A document goes through Files, which is the selected device's: the device ReZume is with is
-    // selected for it (as crossing to it with the pointer does).
-    const toPartner = () => { const to = svc.rzSolo.id(); return !!to && (hub.selectedId === to || !!hub.select(to)); };
-    svc.rz = new ReZume({
-      link: svc.rzSolo.link,
-      cfg: () => settings.rezume,
-      detect: () => svc.rzAct.detect(),
-      // Looks only when the app or window in front changed (the helper's frontWatch).
-      watch: (() => {
-        let fn = null;
-        const onEvent = (n) => n === 'front' && fn && fn();
-        const arm = () => fn && svc.helper.request('frontWatch', { on: true }).catch(() => {});
-        svc.helper.on('event', onEvent);
-        svc.helper.on('ready', arm); // a restarted helper watches again
-        return {
-          start: (f) => { fn = f; return svc.helper.request('frontWatch', { on: true }).then((r) => !!r.ax); },
-          stop: () => { fn = null; svc.helper.send('frontWatch', { on: false }); },
-        };
-      })(),
-      appIcon: (a) => svc.rzAct.appIcon(a),
-      open: { url: (u) => shell.openExternal(u), file: (p) => shell.openPath(p), phoneApp: (pkg, n) => { const u = solo(); if (u) u.views.openApp(pkg, n || (u.phone.apps.find((a) => a.id === pkg) || {}).name); } },
-      cacheDir: path.join(app.getPath('temp'), 'TwinDesk ReZume'),
-      pick: (o, ways) => require('../../shared/rzpick.js').pick(o, ways, { peer: name(), language: i18n.locale }),
-      adb: () => { const u = solo(); return RzSolo.phoneAdb(u && u.bridge); },
-      phoneApps: () => { const u = solo(); return (u && u.phone.apps) || []; },
-      sendFile: (p, batch) => toPartner() && !!svc.fileSend.sendBatch([p], 'rezume', batch),
-      expectFile: (batch, dir) => { if (toPartner()) svc.drop.expectBatch(batch, dir || '', true); },
-      save: () => store.saveSettings(settings),
-    });
-    svc.rz.on('change', pushState);
-    svc.rz.on('opened', (o) => hud && hud.show('home', { key: o.how === 'sent' ? 'Sent to {name}: {title}' : 'From {name}: {title}', vars: { name: name(), title: o.title } }));
-    let stub = null;
-    const dock = {
-      show(o, take, dismiss) {
-        if (stub) stub.stop();
-        stub = new DockStub({ id: 'rezume:' + (o.app || o.kind), name: (o.appName || 'ReZume') + ' (ReZume)', icon: o.icon }, (ev) => (ev === 'quit' ? dismiss() : take()));
-        stub.menu([o.title || o.name || o.appName || '']);
-      },
-      hide() { if (stub) { stub.stop(); stub = null; } },
-    };
-    svc.rzShelf = new ReZumeShelf({ rezume: svc.rz, cfg: () => settings.rezume, peerName: name, dock, badge: path.join(__dirname, '..', 'assets', 'sidebar-icon@4x.png') });
-    svc.rz.apply();
-    return svc.rz;
-  };
-  svc.rezume = () => svc.rz || null;
-  try { svc.loadRezume(); } catch (e) { console.error('[rezume] couldn’t start: ' + (e && e.stack || e)); svc.rz = null; }
+  // ReZume and other plugins (shared/plugins/rezume): what only this Mac has, served once (shared/app-hooks.js).
+  // A document goes through Files, which is the selected device's: the device ReZume is with is selected
+  // for it (as crossing to it with the pointer does).
+  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o) });
+  const rzUnit = () => (svc.rzSolo.id() ? svc.phone.unit(svc.rzSolo.id()) : null);
+  const toPartner = () => { const to = svc.rzSolo.id(); return !!to && (hub.selectedId === to || !!hub.select(to)); };
+  Hooks.serve('rezume', {
+    link: svc.rzSolo.link,
+    activity: () => require('../activity').create({ cfg: () => settings.rezume }),
+    // Looks only when the app or window in front changed (the helper's frontWatch).
+    watch: () => {
+      let fn = null;
+      svc.helper.on('event', (n) => n === 'front' && fn && fn());
+      svc.helper.on('ready', () => fn && svc.helper.request('frontWatch', { on: true }).catch(() => {})); // a restarted helper watches again
+      return {
+        start: (f) => { fn = f; return svc.helper.request('frontWatch', { on: true }).then((r) => !!r.ax); },
+        stop: () => { fn = null; svc.helper.send('frontWatch', { on: false }); },
+      };
+    },
+    openPhoneApp: (pkg, n) => { const u = rzUnit(); if (u) u.views.openApp(pkg, n || (u.phone.apps.find((a) => a.id === pkg) || {}).name); },
+    phone: () => { const u = rzUnit(); return u ? { bridge: u.bridge, apps: u.phone.apps } : null; },
+    files: {
+      send: (p, batch) => toPartner() && svc.fileSend.sendBatch([p], 'rezume', batch),
+      expect: (batch, dir) => { if (toPartner()) svc.drop.expectBatch(batch, dir || '', true); },
+    },
+    peerName: () => { const pr = svc.rzSolo.link.peer(); return pr ? pr.name : 'the phone'; },
+    shelf: { dock: dockShelf(), badge: path.join(__dirname, '..', 'assets', 'sidebar-icon@4x.png') },
+    solo: { blocked: () => svc.rzSolo.blocked(), view: () => svc.rzSolo.view(), choose: (id) => svc.rzSolo.choose(id) },
+  });
   // Camera tab: the selected computer's camera here and this Mac's there (shared/camshare.js, over
   // peer: the selected device), a phone's through its own stack (phoneview.js openCamera), loaded
   // only while Camera is on. Camera › Virtual camera (shared/vcam.js, ../vcam.js): the running
@@ -1422,7 +1394,7 @@ app.whenReady().then(() => {
       connected: (pid) => { const x = hub.sessions.get(pid); return !!x && x.connected; },
     });
     // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
-    plugins = require('../../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, t, id: () => id.macId, name: () => id.macName, retry: () => links.poke(), hub }, () => win); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
+    plugins = require('../../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, settingsChange: (section, partial) => { if (partial) settings[section] = { ...settings[section], ...partial }; store.saveSettings(settings); pushState(); return true; }, language: () => i18n.locale, t, id: () => id.macId, name: () => id.macName, retry: () => links.poke(), hub }, () => win); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
     // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
     meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: id.macId, name: () => id.macName, os: P.OS.MAC, devLocal: devctl.local, onChange: pushState });
     // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.
@@ -1504,7 +1476,7 @@ app.whenReady().then(() => {
   svc.drop.on('batch', (b) => {
     if (b.kind === 'send' && svc.phonePhoto && svc.phonePhoto.arrived(b.placed)) return; // photo: copied; scan: the PDF stays in received files
     if (svc.filesRelay.done(b)) return; // a phone's batch for another device: passed on (shared/files-relay.js)
-    if (svc.rz && svc.rz.received(b)) return; // a document taken here with ReZume: it opens
+    if (Hooks.call('fileReceived', b)) return; // a plugin took it (ReZume's document: it opens)
     // The device it came from (dropset.js: b.from), not the selected one.
     const from = b.from ? hub.sessions.get(b.from) : null;
     if (b.kind === 'send') hud.show('driven', { key: b.files === 1 ? 'Received {count} file from {name}' : 'Received {count} files from {name}', vars: { count: b.files, name: from ? from.displayName() : peer.current ? peer.current.name : { key: 'the other computer' } } });
@@ -1905,3 +1877,17 @@ app.on('before-quit', () => {
   if (links) links.close();
   if (server) server.close();
 });
+
+// ReZume's offer as a Dock icon of its app (dockstub.js), for the ReZume plugin's shelf.
+function dockShelf() {
+  const { DockStub } = require('../dockstub');
+  let stub = null;
+  return {
+    show(o, take, dismiss) {
+      if (stub) stub.stop();
+      stub = new DockStub({ id: 'rezume:' + (o.app || o.kind), name: (o.appName || 'ReZume') + ' (ReZume)', icon: o.icon }, (ev) => (ev === 'quit' ? dismiss() : take()));
+      stub.menu([o.title || o.name || o.appName || '']);
+    },
+    hide() { if (stub) { stub.stop(); stub = null; } },
+  };
+}

@@ -62,11 +62,13 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | `deck` | `ctx.deck`: actions and widgets on the Deck (below): `kind(k, {run, after})`, `state(key, {want, get})`, `widget(what, {run})`, `caps(fn)`, `refresh()` (shared/deck-ext.js) | ✓ | ✓ | ✓ | — |
 | `electron` | `ctx.electron`: Electron itself, for windows of its own (the AirPlay receiver's) — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ | — |
 | `hooks` | `ctx.hooks.provide(name, fn)`: answers a named place in TwinDesk's own code (shared/app-hooks.js: `airplayTarget`) — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ | — |
-| `app` | `ctx.app.service(name)`, `ctx.app.ready(name)` → Promise: what only the app's main has, served by name (shared/app-hooks.js: `iphones`, the iPhone's session, Bluetooth and cable) — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ | — |
+| `app` | `ctx.app.service(name)`, `ctx.app.ready(name)` → Promise: what only the app's main has, served by name (shared/app-hooks.js: `iphones`, `hud` {show(kind, {key, vars})}, `rezume`) — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ | — |
+| `settings` | `ctx.appSettings(section)`: a section of the app's own settings, kept there (pairs sync them): `get()` the live section, `set(partial)` through the app's own checks (saved, pushed), `save()` as it is, `onChange(fn)` when something else changed it — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ | — |
+| `tray` | `ctx.tray.items(fn() → [{label, click}])`: items in TwinDesk's tray (the menu bar's on the Mac), read each time the menu is made | ✓ | ✓ | ✓ | — |
 | `helper` | `ctx.helper.request(op, args, ms)`: one of TwinDesk's native helper's ops, only those the manifest's `helper` names — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ | — |
 | `shell` | `ctx.shell`: `run(file, args)` → stdout (no shell); `admin(script)` → `sh -c` as root after the system's password prompt (Linux: pkexec, Mac: osascript), rejects `cancelled` when declined; `ps(file.ps1, params, {admin})` (Windows: a script of its own folder, elevated with one UAC prompt) — **only plugins that come with TwinDesk** (shared/plugin-shell.js) | ✓ | ✓ | ✓ | — |
 
-A capability marked first-party (`screen`, `input`, `windows`, `accessibility`, `power`, `messages`, `shell`, `helper`, `electron`, `hooks`, `app`) is never given to a plugin added
+A capability marked first-party (`screen`, `input`, `windows`, `accessibility`, `power`, `messages`, `shell`, `helper`, `electron`, `hooks`, `app`, `settings`) is never given to a plugin added
 by hand, whatever it asks: the Plugins page says "Only plugins that come with TwinDesk can use: screen".
 
 The systems and their capabilities are `SYSTEMS` in `shared/plugin-model.js`. A plugin that needs
@@ -161,7 +163,7 @@ functions, clears its timers and forgets its handlers.
 | | |
 |---|---|
 | `ctx.id`, `ctx.version`, `ctx.dir` | its id, version and folder |
-| `ctx.system` | `{os: 'mac' \| 'win' \| 'linux', mesh, version, api, id(), name()}`: `id()` and `name()` are this device's |
+| `ctx.system` | `{os: 'mac' \| 'win' \| 'linux', mesh, version, api, id(), name(), language()}`: `id()` and `name()` are this device's, `language()` the app's |
 | `ctx.can(cap)` | whether it has a capability here (for `wants`) |
 | `ctx.log(...)` | into TwinDesk's log, as `[plugin <id>]` |
 | `ctx.dataDir()` | its own folder for files, made on first use |

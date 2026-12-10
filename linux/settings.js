@@ -131,8 +131,8 @@ function normalize(s) {
         airplay: bool(w.airplay, false), // Receive AirPlay, before the AirPlay receiver plugin (shared/plugins/airplay), which takes it and its switches once
         airplayMusic: bool(w.airplayMusic, true), airplaySound: bool(w.airplaySound, true), airplayFull: bool(w.airplayFull, false) }; // its switches
     })(),
-    // ReZume tab (shared/rezume.js): off until turned on; what goes, which ways, where it shows
-    rezume: require('../shared/rezume.js').normalize(s.rezume),
+    // ReZume tab (shared/rezume-settings.js; the ReZume plugin): off until turned on; what goes, which ways, where it shows
+    rezume: require('../shared/rezume-settings.js').normalize(s.rezume),
     // Camera tab (shared/camshare.js): this computer's camera to the other one, off until turned
     // on; device: which camera (a deviceId), '' = the default one; virtual: the running camera's
     // picture also goes to the virtual camera (shared/vcam.js), off until turned on; rotate: its

@@ -42,7 +42,7 @@ const { EventEmitter } = require('events');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const P = require('./protocol.js');
+const P = require('../../protocol.js');
 
 const T = P.T;
 const POLL_MS = 1500;
@@ -54,18 +54,10 @@ const DOC_WAIT_MS = 2 * 60 * 1000;
 const DOC_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 const ICON_MAX = 120000;
 
-// Defaults (each platform's settings normalize with these): off; once on, everything but the popups
-// on a computer, which every tab switch on the other one would bring up.
-const mediapos = require('./mediapos.js');
+const mediapos = require('../../mediapos.js');
+// Its settings (DEFAULTS, normalize …) are the app's: shared/rezume-settings.js.
+const { DEFAULTS, LISTS, MAX_RECORDS, normalize, records, str, when } = require('../../rezume-settings.js');
 
-const DEFAULTS = { on: false, send: true, receive: true, web: true, docs: true, apps: true, mirror: true, push: true, notify: false, taskbar: true, tray: true, tab: true, video: true, windows: false, newWindows: true, newFiles: true, live: false };
-// video: a video goes on at the same second (shared/mediapos.js); live: documents are shared, not copied
-// windows: an app's window between two computers; newWindows / newFiles: an app found for the first
-// time is on its list switched on (else off until it's let through there)
-const LISTS = { windows: 'windowApps', files: 'fileApps' };
-const MAX_RECORDS = 100;
-
-const str = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, n) : '');
 const httpUrl = (u) => {
   if (typeof u !== 'string' || u.length > 8192) return '';
   try {
@@ -77,34 +69,10 @@ const imgUrl = (v) => (typeof v === 'string' && v.length < ICON_MAX && /^data:im
 // Phone apps that are never something to go on with: home screens, the system bar, TwinDesk itself, keyboards.
 const NOT_AN_APP = /launcher|\.home$|miui\.home|systemui|com\.twindesk|inputmethod|\.keyboard|permissioncontroller|com\.android\.settings\.intelligence/i;
 
-const when = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
-
-// One allowlist: app → {name, on, found, sent, last} (found: first seen, sent: how often it went, last: when).
-function records(v) {
-  const out = {};
-  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
-  Object.entries(v)
-    .filter(([k, r]) => k && k.length <= 300 && r && typeof r === 'object')
-    .map(([k, r]) => [k, { name: str(r.name, 100), on: r.on !== false, found: when(r.found), sent: Number.isInteger(r.sent) && r.sent > 0 ? r.sent : 0, last: when(r.last) }])
-    .sort((x, y) => (y[1].last || y[1].found) - (x[1].last || x[1].found))
-    .slice(0, MAX_RECORDS)
-    .forEach(([k, r]) => { out[k] = r; });
-  return out;
-}
 
 // The copies of an earlier run or of this one: gone (a file still open may stay until next time).
 function clearCache(dir) {
   try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 2 }); } catch (_) { /* in use: next time */ }
-}
-
-function normalize(h) {
-  const out = { ...DEFAULTS };
-  for (const k of Object.keys(DEFAULTS)) if (h && typeof h[k] === 'boolean') out[k] = h[k];
-  for (const k of Object.values(LISTS)) out[k] = records(h && h[k]);
-  // Multi-device: the device ReZume is with ({id, at}: when it was picked; shared/rezume-solo.js), or null.
-  const w = h && h.with;
-  out.with = w && typeof w.id === 'string' && w.id && w.id.length <= 64 ? { id: w.id, at: Number.isFinite(w.at) ? w.at : 0 } : null;
-  return out;
 }
 
 class ReZume extends EventEmitter {

@@ -3754,5 +3754,8 @@
   "Answer TwinDesk’s own features where they ask for it": "לענות לתכונות של TwinDesk עצמו כשהן מבקשות",
   "Install TwinDesk on an iPhone or iPad from this computer and keep it from expiring, signed with your own Apple ID. Moved from General › Modules.": "להתקין את TwinDesk ב-iPhone או ב-iPad מהמחשב הזה ולמנוע את פקיעת התוקף, חתום עם ה-Apple ID שלך. הועבר מ'כללי › מודולים'.",
   "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)": "להשתמש במה שיש ל-TwinDesk עצמו (חיבורי הטלפונים שלו, Bluetooth, כבלים)",
-  "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "שיחה אחת עם כל מכשירי TwinDesk שלך: טקסט, קישורים, תמונות וקבצים, לכולם או למכשיר אחד. הועבר מ'כללי › מודולים'."
+  "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "שיחה אחת עם כל מכשירי TwinDesk שלך: טקסט, קישורים, תמונות וקבצים, לכולם או למכשיר אחד. הועבר מ'כללי › מודולים'.",
+  "What's in use on one device, to go on with on the other: a browser tab, a document, a phone app, an app's window. Off until turned on.": "מה שבשימוש במכשיר אחד, כדי להמשיך במכשיר השני: לשונית דפדפן, מסמך, אפליקציה בטלפון, חלון של אפליקציה. כבוי עד שמפעילים אותו.",
+  "Add items to TwinDesk’s menu in the tray": "להוסיף פריטים לתפריט של TwinDesk במגש",
+  "Read and change TwinDesk’s own settings for its feature": "לקרוא ולשנות את ההגדרות של TwinDesk עצמו עבור התכונה שלו"
 });

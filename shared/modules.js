@@ -29,7 +29,6 @@
     { id: 'mount', label: 'Mount', pages: ['mount'] },
     { id: 'audio', label: 'Audio', pages: ['audio'] },
     { id: 'camera', label: 'Camera', pages: ['camera'] },
-    { id: 'rezume', label: 'ReZume', pages: ['rezume'] },
     { id: 'terminal', label: 'Terminal', pages: ['terminal'] },
     { id: 'calls', label: 'Calls', pages: ['calls'] },
     { id: 'messages', label: 'Messages', pages: ['messages'] },
