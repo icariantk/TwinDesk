@@ -2868,5 +2868,7 @@
   "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "插在一台电脑上的游戏手柄可在另一台电脑上使用，在那里作为 Xbox 360 或 DualShock 4 手柄。",
   "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "一台电脑的摄像头在另一台电脑上使用，iPhone 的也可以：在“摄像头”标签页中、在窗口中，以及作为那里的虚拟摄像头。",
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "插在一台电脑上的手柄可在另一台电脑上使用，在那里作为 Xbox 360 或 DualShock 4 手柄。",
-  "Camera sharing is off: turn it on in Plugins": "共享摄像头已关闭：请在 Plugins 中打开"
+  "Camera sharing is off: turn it on in Plugins": "共享摄像头已关闭：请在 Plugins 中打开",
+  "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "从这台电脑在另一台电脑上打开终端，或从另一台电脑在这台电脑上打开，无需密码：在任何终端中输入 `ssh twindesk`。从“通用 › 模块”移来。",
+  "Read which of your devices allow its feature, each pair’s own switch": "读取你的哪些设备允许它的功能，即每一对设备自己的开关"
 });

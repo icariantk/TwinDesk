@@ -10,7 +10,7 @@ const fs = require('fs');
 const net = require('net');
 const os = require('os');
 const path = require('path');
-const P = require('../shared/protocol.js');
+const P = require('../../../protocol.js');
 
 const T = P.T;
 const OPTIONS = 'no-agent-forwarding,no-X11-forwarding,no-port-forwarding';

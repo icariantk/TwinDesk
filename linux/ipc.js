@@ -8,10 +8,10 @@ const { receivedDir } = require('../shared/received.js');
 const { LINKS } = require('../shared/about.js');
 const { apply } = require('./settings');
 
-// ctx: link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs, terminal,
-//      sshd, apps, pcApps, peerApps, phone, phoneViews, connectPhoneDev(d), settings, save(), push(), buildState(), checkFirewall(), fixFirewall(), setStartup(on)
+// ctx: link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs,
+//      apps, pcApps, peerApps, phone, phoneViews, connectPhoneDev(d), settings, save(), push(), buildState(), checkFirewall(), fixFirewall(), setStartup(on)
 function setupIpc(ctx) {
-  const { link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, sound, pcScreen, notifs, sshd, apps, pcApps, peerApps, settings } = ctx;
+  const { link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, sound, pcScreen, notifs, apps, pcApps, peerApps, settings } = ctx;
 
   const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
   const change = (section, partial, after) => {
@@ -78,7 +78,7 @@ function setupIpc(ctx) {
   handle('forget', () => {
     ctx.proximityLock?.cancel();
     link.forget();
-    sshd.revokeAll(); // forgotten: it may not log in any more
+    require('../shared/app-hooks.js').emit('forgotten'); // the Terminal plugin: it may not log in any more
   });
   // Disconnect (either side of the session); Connect again / Take over the computer we're a guest of.
   handle('disconnect', () => { ctx.proximityLock?.cancel(); return link.disconnect(); });
@@ -214,10 +214,8 @@ function setupIpc(ctx) {
   handle('setTerminal', (partial) => {
     const p = partial && typeof partial === 'object' ? { enabled: partial.enabled, allowMac: partial.allowMac } : {};
     Object.keys(p).forEach((k) => p[k] === undefined && delete p[k]);
-    change('terminal', p, () => { if (ctx.terminal) ctx.terminal.apply(); else ctx.loadTerminal(); sshd.apply(); });
+    change('terminal', p, () => require('../shared/app-hooks.js').emit('settings', 'terminal')); // the Terminal plugin applies them
   });
-  handle('setupSshd', () => sshd.setup());
-  handle('openTerminal', () => ctx.terminal && ctx.terminal.open());
   // Apps: a Mac sends its own (apps.js, through its screen stream); a PC or Linux computer through peerapps.js.
   const macPeer = () => link.peerOs === P.OS.MAC;
   handle('listApps', () => (macPeer() ? apps.refresh() : peerApps.refresh()));
@@ -389,7 +387,7 @@ function setupIpc(ctx) {
     macApps: () => peerApps.apply(),
     rezume: () => require('../shared/app-hooks.js').emit('settings', 'rezume'), // the ReZume plugin applies it
     remote: () => (ctx.phoneRemote ? ctx.phoneRemote.setAllow(settings.remote.allow) : ctx.loadRemote()),
-    terminal: () => { if (ctx.terminal) ctx.terminal.apply(); else ctx.loadTerminal(); sshd.apply(); },
+    terminal: () => require('../shared/app-hooks.js').emit('settings', 'terminal'), // the Terminal plugin applies them
     files: () => { smb.applyMount(); kvm.applyConfig(); fileClip.apply(); },
   };
   return { set: (section, partial) => change(section, partial, AFTER[section]) };

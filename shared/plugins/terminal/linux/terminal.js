@@ -9,8 +9,8 @@ const { execFile, spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const P = require('../shared/protocol.js');
-const SshConfig = require('../shared/sshconfig.js');
+const P = require('../../../protocol.js');
+const SshConfig = require('../../../sshconfig.js');
 
 const T = P.T;
 const WHY = {

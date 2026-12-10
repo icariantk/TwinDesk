@@ -41,7 +41,6 @@ const Kvm = require('./kvm');
 const { AutoJoin } = require('./autojoin');
 const LayoutSync = require('./layout-sync'); // the mesh's shared layout (docs/mesh.md)
 const firewall = require('../firewall');
-const Terminal = require('../terminal');
 const FileDrop = require('../filedrop');
 const Smb = require('../smb');
 const { SmbSet } = require('../../shared/smb-mesh.js');
@@ -55,7 +54,6 @@ const FileRecv = require('../filerecv');
 const DragRecv = require('../dragrecv');
 const { FilesSet } = require('../../shared/files-mesh.js');
 const { FileDropSet } = require('../../shared/filedrop-mesh.js');
-const Sshd = require('../sshd');
 const PcScreen = require('./pcscreen');
 const { PcScreenSet } = require('../../shared/pcscreen-set.js');
 const PcApps = require('../pcapps');
@@ -164,7 +162,6 @@ let screen = null;
 let viewers = null; // Monitor 2 per device (shared/screen-viewers.js, #256)
 let clip = null;
 let helper = null;
-let terminal = null;
 let fileDrop = null;
 let smb = null;
 let apps = null;
@@ -191,7 +188,6 @@ let fileRecv = null;
 let notifs = null;
 let historyKeeper = null; // Clipboard and Notifications › History: kept encrypted when asked (shared/histkeeper.js)
 let fileClip = null;
-let sshd = null;
 let kvm = null;
 let dbg = null; // Debug (shared/debug-start.js): this computer's tools and the mesh's
 let localApi = null; // General › Local API (shared/localapi.js), with Debug's calls
@@ -358,42 +354,19 @@ function start() {
     } else if (m.on === true && !(v.win && !v.win.isDestroyed() && v.win.isVisible())) v.open(false);
     else if (m.on !== true && v.win && !v.win.isDestroyed()) v.win.hide(); // that stream stopped: its window goes
   });
-  // Terminal, this computer to another: one per computer (shared/papps-mesh.js), each with its own alias,
-  // `ssh twindesk-<name>`, and its own pair's switch; `ssh twindesk` is the selected device's (#313).
-  const SshConfig = require('../../shared/sshconfig.js');
-  // Nicknames (shared/term-names.js): what each computer goes by in `ssh twindesk-<name>`, the mesh's list.
+  // Terminal nicknames (shared/term-names.js): what each computer goes by in `ssh twindesk-<name>`, the mesh's list,
+  // set on any computer's Terminal page (the Mac's too).
   termNames = require('../../shared/term-names.js').termNames({
     bus: hub.bus, mesh, selfId: device.id, settings: () => settings, save: saveSettings,
     isPhone: (id) => { const x = hub.sessions.get(id); return !!x && P.isPhoneOs(x.peerOs); },
     names: () => Object.fromEntries([[device.id, device.name], ...hub.peers({ indirect: true }).filter((d) => !P.isPhoneOs(d.os)).map((d) => [d.id, d.name || ''])]),
-    onChange: (ids) => {
-      for (const id of ids) {
-        const u = terminal && terminal.byId.get(id);
-        const x = hub.sessions.get(id);
-        if (u && x) u.rename(termNames.alias(id, x.displayName()));
-      }
-      pushState();
-    },
+    onChange: (ids) => { Hooks.emit('termNames', ids); pushState(); }, // the Terminal plugin: each one's alias again
   });
-  terminal = require('../../shared/papps-mesh.js').appsSet({
-    selectedId: () => hub.selectedId, empty: { status: 'no_mac', message: '', user: null, command: 'ssh ' + SshConfig.ALIAS },
-    all: ['apply'], selected: ['open'],
+  // The mesh and the nicknames, for the plugins (Terminal: a shell on each computer from here, and here from each).
+  Hooks.serve('terminal', {
+    link, hub, names: termNames,
+    ps: require('../ps'), // the OpenSSH server's PowerShell
   });
-  require('../../shared/scoped-link.js').eachDevice(hub, (pid, l) => {
-    const x = hub.sessions.get(pid);
-    if (!x || P.isPhoneOs(x.peerOs)) return;
-    terminal.ensure(pid, () => new Terminal({
-      link: l, settings, onChange: pushState, alias: termNames.alias(pid, x.displayName()),
-      enabled: () => consent.get(pid, 'terminal', 'in'), isDefault: () => hub.selectedId === pid,
-      address: () => (l.current && l.current.address) || '', peerName: () => (l.current && l.current.name) || '',
-    }));
-  });
-  hub.on('selected', (pid) => { // `ssh twindesk`: the selected device's, or none
-    const u = terminal.byId.get(pid);
-    if (u) u.takeDefault();
-    else try { SshConfig.setHost(null); } catch (_) { /* config not writable */ }
-  });
-  sshd = new Sshd({ link, bus: hub.bus, consent, settings, save: saveSettings, onChange: pushState }); // every device's key, by its own pair
   // Sending: a FileDrop per device (shared/filedrop-mesh.js), so a crossing mid-send doesn't stop it.
   fileDrop = new FileDropSet({
     hub, FileDrop, settings, outboxFile: path.join(app.getPath('userData'), 'outbox.json'),
@@ -553,7 +526,7 @@ function start() {
     peerName: (id) => ((mesh.get(id) || {}).name || ''), selfName: () => device.name, onChange: pushState,
   });
   consent.on('change', () => { // a device's pair: its policies (and its keys) again
-    clip.applySettings(); notifs.applySettings(); sshd.apply(); terminal.apply();
+    clip.applySettings(); notifs.applySettings();
     if (peerApps) peerApps.apply();
     if (pcApps) pcApps.apply();
     pushState();
@@ -738,7 +711,7 @@ function start() {
   const ipc = setupIpc({ showFileShelf, batteryAlerts, virtualDisplayId, iosScreen: (pid) => { const k = hub.mesh.known().find((x) => x.id === pid); return !!(phone && phone.first.views.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone'))); }, dbg: () => dbg, loadDrive,
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     scanDocument: () => !!phonePhoto && phonePhoto.scan(), getDrive: () => drive, folders: () => folders, history: (r) => historyKeeper && historyKeeper.act(r), get fileRecv() { return fileRecv; }, clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
-    devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, ownSound: () => ownSound, unlocker: () => unlocker, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, explorer: () => explorer, hub, link, discovery, screen, clip, kvm, layoutSync, terminal, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, updates, settings, save: saveSettings, push: pushState, buildState,
+    devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, ownSound: () => ownSound, unlocker: () => unlocker, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, explorer: () => explorer, hub, link, discovery, screen, clip, kvm, layoutSync, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, updates, settings, save: saveSettings, push: pushState, buildState,
     get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get vcam() { return vcam; }, setCamera, setCameraFrom, get phoneDrive() { return phoneDrive; }, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
     get proximityLock() { return proximityLock; },
     get net() { return net; }, applyNet, joinHotspot, applyMesh: () => autoJoin && autoJoin.schedule(),
@@ -779,7 +752,7 @@ function start() {
     connected: (pid) => { const x = hub.sessions.get(pid); return !!x && x.connected; },
   });
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
-  plugins = require('../../shared/plugin-host.js').start({ system: 'win', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, settingsChange: (section, partial) => { if (partial && !applySettings(settings, section, partial)) return false; saveSettings(); pushState(); return true; }, language: () => i18n.locale, t, id: () => device.id, name: () => device.name, address: () => ownAddresses()[0], hub }, () => mainWin); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
+  plugins = require('../../shared/plugin-host.js').start({ system: 'win', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, settingsChange: (section, partial) => { if (partial && !applySettings(settings, section, partial)) return false; saveSettings(); pushState(); return true; }, language: () => i18n.locale, t, id: () => device.id, name: () => device.name, address: () => ownAddresses()[0], hub, pairs: { get: (id, f, dir) => consent.get(id, f, dir), on: (fn) => { consent.on('change', fn); return () => consent.off('change', fn); } } }, () => mainWin); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
   // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
   meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: device.id, name: () => device.name, os: P.OS.WIN, devLocal: devctl.local, onChange: pushState });
   // The virtual controller driver and each computer's UDP input lane, for the plugins (Controller sharing).
@@ -1690,11 +1663,11 @@ function buildState() {
     pcScreen: { ...pcScreen.view(), virtuals: (settings.pcScreen.virtuals || []).map((v) => ({ ...v, displayId: virtualDisplayId(v.slot) })), vddInstalled: !!vdd.state.installed },
     pcApps: pcApps.view(),
     macApps: settings.macApps,
-    terminal: { ...settings.terminal, ...terminal.view(), installedKey: undefined, installedKeys: undefined, server: sshd.view() },
+    terminal: { ...settings.terminal, installedKey: undefined, installedKeys: undefined }, // its switches; what stands now is the Terminal plugin's
     termMesh: require('../../shared/term-mesh.js').termMeshView({ // the Terminal page's computers (shared/ui-term-mesh.js)
       selfId: device.id, selfName: device.name, consent, pairSync, names: termNames,
       devices: () => hub.peers({ indirect: true }).map((d) => ({ id: d.id, name: d.name, os: d.os, connected: !!d.connected })),
-      unit: (id) => { const u = terminal.byId.get(id); return u ? { ready: u.status === 'ready', why: u.status } : null; },
+      unit: (id) => Hooks.call('terminalUnit', id) || null, // the Terminal plugin's (none while it's off)
     }),
     files: { ...settings.files, importTo: explorer ? explorer.view : null, ...fileDrop.view(), recent: fileRecv ? fileRecv.recent : [], received: receivedDir(settings, app.getPath('downloads')), smb: smb.view(), incoming: fileRecv.view(), drag: kvm.dragRecv.view(), macDrags: kvm.peerDrags, clip: fileClip.view() },
     notifs: { ...settings.notifs, ...notifs.view() },

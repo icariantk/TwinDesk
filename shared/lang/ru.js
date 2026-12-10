@@ -2867,5 +2867,7 @@
   "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Геймпад, подключённый к одному компьютеру, играет на другом — там как контроллер Xbox 360 или DualShock 4.",
   "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "Камера одного компьютера на другом, а также камера iPhone: во вкладке «Камера», в окне и как виртуальная камера там.",
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Контроллер, подключённый к одному компьютеру, играет на другом — там как контроллер Xbox 360 или DualShock 4.",
-  "Camera sharing is off: turn it on in Plugins": "Общая камера выключена: включите её в Plugins"
+  "Camera sharing is off: turn it on in Plugins": "Общая камера выключена: включите её в Plugins",
+  "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "Терминал на другом компьютере с этого и на этом с другого, без паролей: `ssh twindesk` в любом терминале. Перенесено из «Основные › Модули».",
+  "Read which of your devices allow its feature, each pair’s own switch": "Читать, какие из ваших устройств разрешают его функцию — собственный переключатель каждой пары"
 });

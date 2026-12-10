@@ -578,6 +578,16 @@ class PluginHost {
         onChange: (fn) => { if (typeof fn === 'function') live.stops.push(Hooks.on('settings', (sec) => sec === section && this._safe(p, fn))); },
       });
     }
+    // Multi-device's two-way switches, one per pair of devices (shared/consent.js): get(id, feature, dir)
+    // that pair's switch (out: this computer's feature there; in: that device's here), onChange(fn(id | null)).
+    // One-to-one there's one pair: its switches are the app's settings (ctx.appSettings), and ctx.pairs is null.
+    if (can('pairs')) {
+      const pairs = this.services.pairs || null;
+      ctx.pairs = pairs ? {
+        get: (id, feature, dir) => !!pairs.get(String(id), String(feature), dir === 'in' ? 'in' : 'out'),
+        onChange: (fn) => { if (typeof fn === 'function') live.stops.push(pairs.on((id) => this._safe(p, fn, id))); },
+      } : null;
+    }
     // What only the app's main has (shared/app-hooks.js services: iphones …), asked for by name.
     if (can('app')) ctx.app = { service: (name) => Hooks.service(String(name)), ready: (name) => Hooks.ready(String(name)) };
     if (can('helper') && this.services.helper) {
@@ -1104,6 +1114,7 @@ function electronServices(getWin, o = {}) {
     ...(o.id ? { id: o.id } : {}), // this computer's device id
     ...(o.language ? { language: o.language } : {}), // the app's language
     ...(o.settingsChange ? { settingsChange: o.settingsChange } : {}), // (section, partial | null) → the app's own apply (null: as it is), save, push
+    ...(o.pairs ? { pairs: o.pairs } : {}), // Multi-device: {get(id, feature, dir), on(fn) → off}, the pairs' switches (shared/consent.js)
     ...(o.t ? { t: o.t } : {}), // the app's translations (ctx.t, bundled plugins)
     ...(o.retry ? { retry: o.retry } : {}), // reach paired devices again now (ctx.devices.retry)
     electron: require('electron'), // ctx.electron, for a bundled plugin's own windows

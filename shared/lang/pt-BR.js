@@ -3454,5 +3454,7 @@
   "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Um controle de jogo conectado a um computador joga em outro, como um controle de Xbox 360 ou DualShock 4 lá.",
   "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "A câmera de um computador em outro, e a de um iPhone: na aba Câmera, em uma janela e como câmera virtual lá.",
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Um controle conectado a um computador joga em outro, como um controle de Xbox 360 ou DualShock 4 lá.",
-  "Camera sharing is off: turn it on in Plugins": "Compartilhar câmera está desativado: ative em Plugins"
+  "Camera sharing is off: turn it on in Plugins": "Compartilhar câmera está desativado: ative em Plugins",
+  "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "Um terminal em outro computador a partir deste, e neste a partir de outro, sem senhas: `ssh twindesk` em qualquer terminal. Antes em Geral › Módulos.",
+  "Read which of your devices allow its feature, each pair’s own switch": "Ler quais dos seus dispositivos permitem o recurso, o próprio interruptor de cada par"
 });
