@@ -52,6 +52,12 @@ switches, read and heard), and `shared/plugin-gate.js` (the app's link and mesh,
 go of a listener). Its switches, the nicknames and the requests stay the app's, which pairs sync and the Mac
 shares. Turned off, the keys it let in are taken out.
 
+Then the Phone hub, a piece at a time. First Phone internet: Internet over USB (`tether.js`, `tetherrelay.js`) and
+the phone's internet here (`phonenet.js`), out of `phonehub.js`, which made them. They run on a stand-in for the
+hub (its session, its phone, `settings.hub`, save), on the `phoneLink` service: the phone link one-to-one, and in
+Multi-device the one phone the Phone pages show (`phonehub-link.js`), now made once and shared by the hub and the
+plugin so both follow the same phone.
+
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether
 they use one feature or thirty. This proposal reviews how those features are put together today and

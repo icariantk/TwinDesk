@@ -2870,5 +2870,7 @@
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "插在一台电脑上的手柄可在另一台电脑上使用，在那里作为 Xbox 360 或 DualShock 4 手柄。",
   "Camera sharing is off: turn it on in Plugins": "共享摄像头已关闭：请在 Plugins 中打开",
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "从这台电脑在另一台电脑上打开终端，或从另一台电脑在这台电脑上打开，无需密码：在任何终端中输入 `ssh twindesk`。从“通用 › 模块”移来。",
-  "Read which of your devices allow its feature, each pair’s own switch": "读取你的哪些设备允许它的功能，即每一对设备自己的开关"
+  "Read which of your devices allow its feature, each pair’s own switch": "读取你的哪些设备允许它的功能，即每一对设备自己的开关",
+  "Phone internet": "手机网络",
+  "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "通过 USB 连接的手机使用这台电脑的网络，这台电脑也可以使用手机的网络：移动数据、Wi-Fi 或 VPN。"
 });

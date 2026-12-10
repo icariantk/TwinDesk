@@ -1,8 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Internet over USB (#277): the phone on the cable uses this computer's internet, as gnirehtet
 // does, with nothing else to install. Tether.kt on the phone starts a VPN whose packets go
-// through `adb reverse` to a relay here (shared/tetherrelay.js), which makes the connections from
-// this computer. Made by phonehub.js; for the Mac, PC and Linux apps and Multi-device alike.
+// through `adb reverse` to a relay here (./tetherrelay.js), which makes the connections from
+// this computer. The Phone internet plugin's (./main.js); for the Mac, PC and Linux apps and Multi-device alike.
 //
 //   - Only a phone that says it can (tether.state {can: true} as its session starts: an older
 //     phone never does, so nothing shows) and only through USB debugging on the cable. The
@@ -28,7 +28,7 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { Relay, Packets } = require('./tetherrelay.js');
 
-const P = require('./protocol.js');
+const P = require('../../protocol.js');
 
 const T = { TETHER: P.T.TETHER, STATE: P.T.TETHER_STATE, SET: P.T.TETHER_SET };
 const PHONE_PORTS = [31417, 31427, 31437]; // the phone's side of adb reverse, the next one when one is taken there

@@ -120,6 +120,15 @@ function applyLocalApi() {
 let folders = null; // File Sharing › Shared folders and the Share folder sheet (shared/folders-host.js)
 let plugins = null; // Plugins (shared/plugin-host.js, docs/plugins.md)
 let phoneHub = null; // Calls, Messages and Photos (loadHub); svc.hub is not used: the mesh's hub is `hub`
+let hubLinkRef = null;
+// One phone at a time, the active one, kept while it has a call (shared/phonehub-link.js, step 4): made once, for
+// the Phone hub and the plugins alike (Phone internet), so both follow the same phone.
+function hubLinkOf() {
+  if (!hubLinkRef) hubLinkRef = require('../../shared/phonehub-link.js').hubLink({
+    phones: phonesLink, ctxOf: (id) => svc.phoneDir.ctxOf(id), sendTo: (id, m) => svc.phoneDir.hub.bus.send(id, m), held: () => !!(phoneHub && phoneHub.call),
+  });
+  return hubLinkRef;
+}
 let consent = null; // each device's own two-way switches (shared/consent.js)
 let termNames = null; // Terminal nicknames, the mesh's (shared/term-names.js)
 let edges = null; // the whole mesh's (shared/mesh-edges.js): the matrix
@@ -1640,13 +1649,17 @@ const phonesLink = {
 };
 
 function setupHub() {
-  const anyOn = () => settings.hub.calls || settings.hub.messages || settings.hub.media || settings.hub.files || settings.hub.shareServe || settings.hub.tether || settings.hub.phoneNet || !!(settings.drive.folders || []).length; // shared folders: the phone's are served
+  const anyOn = () => settings.hub.calls || settings.hub.messages || settings.hub.media || settings.hub.files || settings.hub.shareServe || !!(settings.drive.folders || []).length; // shared folders: the phone's are served
   phonesLink.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
   // The phone shares a folder: loaded for it (its listener comes with it, so this one passes it on).
   phonesLink.on(`t:${P.T.SHARE_OFFER}`, (m, ctx) => ctx && P.isPhoneOs(ctx.os) && !phoneHub && loadHub().share && phoneHub.share.onOffer(m));
   phonesLink.on(`t:${P.T.SHARE_SET}`, (m, ctx) => ctx && P.isPhoneOs(ctx.os) && !phoneHub && loadHub().share && phoneHub.share.act('serve', { on: !!m.serve }));
-  phonesLink.on('t:tether.state', (m, ctx) => ctx && ctx.os === P.OS.ANDROID && m.can === true && !phoneHub && loadHub().tether && phoneHub.tether._state(m)); // a phone that can take Internet over USB (shared/tether.js)
-  phonesLink.on('t:phonenet.state', (m, ctx) => ctx && ctx.os === P.OS.ANDROID && m.can === true && !phoneHub && loadHub().phoneNet && phoneHub.phoneNet._state(m)); // a phone that can share its internet (shared/phonenet.js)
+  // The phone's session as Calls and Messages have it, for the plugins (Phone internet).
+  Hooks.serve('phoneLink', {
+    link: () => hubLinkOf(),
+    adb: () => svc && svc.phone.bridge.adb, // Internet over USB needs it
+    cableSerial: (id) => svc && svc.wired && svc.wired.cableSerial(id),
+  });
 }
 
 let callwin = null;
@@ -1658,10 +1671,7 @@ function shareFolder(dir) {
 function loadHub() {
   if (phoneHub) return phoneHub;
   const { PhoneHub } = require('../../shared/phonehub.js');
-  // One phone at a time, the active one, kept while it has a call (shared/phonehub-link.js, step 4).
-  const hubLink = require('../../shared/phonehub-link.js').hubLink({
-    phones: phonesLink, ctxOf: (id) => svc.phoneDir.ctxOf(id), sendTo: (id, m) => svc.phoneDir.hub.bus.send(id, m), held: () => !!(phoneHub && phoneHub.call),
-  });
+  const hubLink = hubLinkOf();
   const hub = new PhoneHub({
     server: hubLink, getSettings: () => settings, save: () => store.saveSettings(settings),
     audio: (opts) => require('../callaudio.js').create({ helper: svc.helper, ...opts }), // the calls' sound over Bluetooth
@@ -1673,8 +1683,6 @@ function loadHub() {
     shareSheet: (paths) => new (require('electron').ShareMenu)({ filePaths: paths }).popup(win && !win.isDestroyed() ? { browserWindow: win } : {}), // Photos › Share
     choose: () => dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, { properties: ['openFile', 'openDirectory', 'multiSelections'] })
       .then((r) => (r.canceled ? [] : r.filePaths)),
-    tether: { adb: svc && svc.phone.bridge.adb, cableSerial: (id) => svc && svc.wired && svc.wired.cableSerial(id) }, // Internet over USB (shared/tether.js)
-    phoneNet: { sysProxy: null, stateFile: path.join(app.getPath('userData'), 'phonenet-proxy.json') }, // the phone's internet here (shared/phonenet.js, #361)
     // Photo backup (Photos › settings, off): loaded only while it's on (shared/photo-backup.js).
     backup: {
       file: path.join(app.getPath('userData'), 'photo-backup.json'), pictures: app.getPath('pictures'), receiver: () => svc.drop,
@@ -1825,7 +1833,6 @@ app.on('before-quit', () => {
     forceQuit.unref();
   }
   proximityLock?.shutdown();
-  if (phoneHub && phoneHub.phoneNet) phoneHub.phoneNet.close(); // this computer's proxy as it was (shared/phonenet.js)
   if (web) web.shutdown();
   if (svc && svc.batteryAlerts) svc.batteryAlerts.reset();
   if (svc && svc.mic) svc.mic.shutdown();

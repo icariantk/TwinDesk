@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The computer's side of Internet over USB (#277, shared/tether.js; Tether.kt on the phone): the
+// The computer's side of Internet over USB (#277, ./tether.js; Tether.kt on the phone): the
 // phone's VPN hands every IPv4 packet its apps send to one stream (adb reverse through the cable),
 // and this answers them as if it were the internet. As gnirehtet's relay does it: no raw sockets and
 // no administrator rights. Each TCP connection a phone app opens becomes a socket from this computer

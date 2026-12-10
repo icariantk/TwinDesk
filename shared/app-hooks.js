@@ -17,6 +17,7 @@
 //   phones    the phone's session, the PhoneSet, the Bluetooth speaker backend (shared/plugins/phone-media)
 //   gamepad   the virtual controller driver, Multi-device's input lanes (shared/plugins/pad-share)
 //   camera    Camera's switch, the link or the mesh (shared/plugins/cam-share)
+//   phoneLink the phone's session as Calls and Messages have it, USB debugging, the cable (shared/plugins/phone-internet)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
 //             Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.
