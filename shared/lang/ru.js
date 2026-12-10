@@ -2860,5 +2860,7 @@
   "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "Один разговор со всеми вашими устройствами TwinDesk: текст, ссылки, изображения и файлы — всем или одному устройству. Перенесено из раздела «Общие › Модули».",
   "What's in use on one device, to go on with on the other: a browser tab, a document, a phone app, an app's window. Off until turned on.": "То, что используется на одном устройстве, чтобы продолжить на другом: вкладка браузера, документ, приложение телефона, окно приложения. Выключено, пока не включите.",
   "Add items to TwinDesk’s menu in the tray": "Добавлять пункты в меню TwinDesk в трее",
-  "Read and change TwinDesk’s own settings for its feature": "Читать и изменять собственные настройки TwinDesk для своей функции"
+  "Read and change TwinDesk’s own settings for its feature": "Читать и изменять собственные настройки TwinDesk для своей функции",
+  "Phone media": "Медиа телефона",
+  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "Что играет на телефоне, с управлением на странице «Телефон», и этот компьютер как Bluetooth-колонка телефона."
 });

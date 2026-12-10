@@ -2861,5 +2861,7 @@
   "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "与你所有 TwinDesk 设备的同一个对话：文字、链接、图片和文件，发给所有设备或某一台设备。已从“通用 › 模块”移到这里。",
   "What's in use on one device, to go on with on the other: a browser tab, a document, a phone app, an app's window. Off until turned on.": "在一台设备上正在使用的内容，到另一台设备上继续：浏览器标签页、文档、手机应用、应用的窗口。在打开之前保持关闭。",
   "Add items to TwinDesk’s menu in the tray": "向 TwinDesk 托盘菜单添加项目",
-  "Read and change TwinDesk’s own settings for its feature": "读取并更改 TwinDesk 自身为其功能保存的设置"
+  "Read and change TwinDesk’s own settings for its feature": "读取并更改 TwinDesk 自身为其功能保存的设置",
+  "Phone media": "手机媒体",
+  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "手机上正在播放的内容及其在“手机”页面上的控制，以及将这台电脑用作手机的蓝牙音箱。"
 });

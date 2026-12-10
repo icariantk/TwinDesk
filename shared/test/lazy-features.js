@@ -10,9 +10,9 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LAZY = {
-  'windows/main.js': ['nowplaying', 'btaudio', 'terminal', 'gamepad', 'camshare', 'vcam', 'phone-remote', 'activity', 'mic'],
-  'linux/main.js': ['nowplaying', 'btaudio', 'a2dp', 'terminal', 'gamepad', 'camshare', 'vcam', 'phone-remote', 'activity', 'mic'],
-  'mac/main.js': ['nowplaying', 'camshare', 'vcam', 'phone-remote', 'activity', 'mic'],
+  'windows/main.js': ['terminal', 'gamepad', 'camshare', 'vcam', 'phone-remote', 'activity', 'mic'],
+  'linux/main.js': ['a2dp', 'terminal', 'gamepad', 'camshare', 'vcam', 'phone-remote', 'activity', 'mic'],
+  'mac/main.js': ['camshare', 'vcam', 'phone-remote', 'activity', 'mic'],
   'windows/mesh/main.js': ['mic'],
   'linux/mesh/main.js': ['mic'],
   'mac/mesh/main.js': ['mic'],
@@ -37,6 +37,14 @@ for (const [file, mods] of Object.entries(LAZY)) {
   for (const line of src.split('\n')) if (/^(const|let|var)\b.*require\(['"]\.\/(engine|shelf)\.js['"]\)/.test(line)) assert.fail(`the ReZume plugin loads ${line.trim()} at start`);
   const inLoad = src.slice(src.indexOf('function loadNow()'));
   assert.ok(/require\('\.\/engine\.js'\)/.test(inLoad) && /require\('\.\/shelf\.js'\)/.test(inLoad), 'the ReZume plugin loads its engine and shelf in loadNow');
+}
+
+// Phone media (the Phone media plugin) loads what plays on the phone and the Bluetooth speaker only once
+// each one's switch is on, not when the plugin starts.
+{
+  const src = fs.readFileSync(path.join(ROOT, 'shared', 'plugins', 'phone-media', 'main.js'), 'utf8');
+  for (const line of src.split('\n')) if (/^\s{0,2}(const|let|var)\b.*require\(['"]\.\/(nowplaying|btaudio)\.js['"]\)/.test(line)) assert.fail(`the Phone media plugin loads ${line.trim()} at start`);
+  assert.ok(/const loadNp = [\s\S]*require\('\.\/nowplaying\.js'\)[\s\S]*const loadBt = [\s\S]*require\('\.\/btaudio\.js'\)/.test(src), 'the Phone media plugin loads them in loadNp and loadBt');
 }
 
 // Turned off, Camera stays loaded (stopped): the tab's switch shows the setting, not that it's loaded

@@ -2860,5 +2860,7 @@
   "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "Tüm TwinDesk cihazlarınla tek bir konuşma: metin, bağlantılar, resimler ve dosyalar, herkese veya tek bir cihaza. Genel › Modüller'den taşındı.",
   "What's in use on one device, to go on with on the other: a browser tab, a document, a phone app, an app's window. Off until turned on.": "Bir cihazda kullanılanı diğerinde sürdürmek için: bir tarayıcı sekmesi, bir belge, bir telefon uygulaması, bir uygulamanın penceresi. Açılana kadar kapalı.",
   "Add items to TwinDesk’s menu in the tray": "TwinDesk'in sistem tepsisindeki menüsüne öğe ekle",
-  "Read and change TwinDesk’s own settings for its feature": "TwinDesk'in kendi ayarlarını özelliği için oku ve değiştir"
+  "Read and change TwinDesk’s own settings for its feature": "TwinDesk'in kendi ayarlarını özelliği için oku ve değiştir",
+  "Phone media": "Telefon medyası",
+  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "Telefonda çalanlar, denetimleri Telefon sayfasında, ve bu bilgisayar telefonun Bluetooth hoparlörü olarak."
 });

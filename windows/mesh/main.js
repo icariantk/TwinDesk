@@ -208,8 +208,6 @@ let wired = null; // wired.js, with the phone
 let phoneRemote = null; // each phone's Remote page: touchpad, keyboard and gamepad here (shared/perphone.js phoneRemote)
 let deck = null; // the Deck (shared/deck.js): each phone's (and web device's) buttons run here
 let modulesAtStart = []; // General › Modules: the ones off at start aren't loaded (fixed for this run)
-let nowPlaying = null; // what plays on each phone, for the Overview's media controls (shared/perphone.js)
-let btAudio = null; // the phone's sound here over Bluetooth (shared/btaudio.js), for the first phone
 let phone = null; // A phone as the peer: phone.js (its .bridge: phone-bridge.js)
 let phonePhoto = null; // Camera › Take a photo / Scan document (shared/phonephoto.js), made in startPhone
 let ios = null; // shared/ios-mesh.js: an iPhone through a USB cable (ours or another computer's)
@@ -742,7 +740,7 @@ function start() {
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     scanDocument: () => !!phonePhoto && phonePhoto.scan(), getDrive: () => drive, folders: () => folders, history: (r) => historyKeeper && historyKeeper.act(r), get fileRecv() { return fileRecv; }, clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, padShare: () => padShare, ownSound: () => ownSound, unlocker: () => unlocker, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, explorer: () => explorer, hub, link, discovery, screen, clip, kvm, layoutSync, terminal, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, updates, settings, save: saveSettings, push: pushState, buildState,
-    get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, get camShare() { return camShare; }, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get vcam() { return vcam; }, setCamera, setCameraFrom, get phoneDrive() { return phoneDrive; }, get nowPlaying() { return nowPlaying; }, get btAudio() { return btAudio; }, loadNowPlaying: () => nowPlaying, loadBtAudio, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
+    get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, get camShare() { return camShare; }, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get vcam() { return vcam; }, setCamera, setCameraFrom, get phoneDrive() { return phoneDrive; }, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
     get proximityLock() { return proximityLock; },
     get net() { return net; }, applyNet, joinHotspot, applyMesh: () => autoJoin && autoJoin.schedule(),
     checkFirewall, fixFirewall, setStartup, onApp: () => { updateTray(); applyLocalApi(); }, onLanguage: changeLanguage, onLook: () => Look.applyTheme(nativeTheme, settings.ui.theme) });
@@ -902,11 +900,6 @@ function startPhone(server, pairing) {
   iosNet.on('change', () => { if (iosNet.view.devices.some((d) => d.app)) wired.relay(); pushState(); });
   // Every phone gets its own stack (phone.js, phone-bridge.js, phoneview.js) made on a link scoped to it
   // (phones.js); `phone` is also the single-phone API for the active one.
-  // What plays on each phone (one shared/nowplaying.js per phone while Audio › Media controls is on),
-  // and on this computer for each phone's Media page (shared/pcnow.js).
-  nowPlaying = require('../../shared/perphone.js').phoneMedia({
-    NowPlaying: require('../../shared/nowplaying.js').NowPlaying, cfg: () => settings.audio, onChange: pushState, phones: () => phone,
-  });
   // Each phone's Remote page drives this computer (shared/phone-remote.js, one per phone), made once
   // Remote or Keyboard's voice typing is on; the Remote page shows the active phone's.
   phoneRemote = require('../../shared/perphone.js').phoneRemote({
@@ -974,7 +967,7 @@ function startPhone(server, pairing) {
       u.views.makeRelay = (r) => (r.os === 'android' ? android && android.makeRelay(r) : ios && ios.makeRelay(r));
       u.views.cableFor = (pid) => (ios && ios.cableFor(pid)) || (android && android.cableFor(pid)) || null;
       u.views.onUsbScreen = (udid) => ios && ios.onUsbScreen(udid);
-      nowPlaying.unit(u);
+      Hooks.emit('phoneUnit', u); // a plugin's part per phone (Phone media: what plays there)
       phoneRemote.unit(u);
       anyPhone.unit(u);
       if (loadDeck()) deck.add(u.link); // that phone's Deck runs here
@@ -986,7 +979,18 @@ function startPhone(server, pairing) {
       if (!pcNowRef) pcNowRef = now; // what plays here, for Calls › Pause what plays here (one is enough: it's this computer's)
     },
   });
-  loadBtAudio();
+  // The phones, for the plugins (Phone media: what plays on each, this computer as the first one's Bluetooth
+  // speaker: a computer is one phone's speaker at a time).
+  Hooks.serve('phones', {
+    link: () => (phone && phone.first ? phone.first.link : null),
+    set: () => phone,
+    a2dp: () => ({
+      list: async () => ((await helper.request('a2dpList', {}, 15000)).devices || []).map((d) => ({ id: String(d.id || ''), name: String(d.name || '') })),
+      open: (id) => helper.request('a2dpOpen', { dev: id }, 40000),
+      close: () => helper.request('a2dpClose'),
+      on: (fn) => helper.on('event', (name, m) => name === 'a2dp.state' && fn(m.state)),
+    }),
+  });
   // A phone notification clicked here: its app in a window (on the phone it came from).
   notifs.onClick = (m) => {
     const u = phone.unit(m.originId);
@@ -1590,27 +1594,6 @@ function meshPhoneCtl() {
   return v ? { ctl: v, qs: v.qs || null, top: v.top || [] } : { ctl: null, qs: null, top: [] };
 }
 
-// Audio › Play phone sound here (Bluetooth): this PC as the phone's Bluetooth speaker (A2dp.cs). A computer is one phone's
-// speaker at a time: the first phone that connected here (PhoneSet's first stack).
-function loadBtAudio() {
-  if (btAudio || !phone || !settings.audio.phoneBt) return btAudio;
-  const { BtAudio } = require('../../shared/btaudio.js');
-  btAudio = new BtAudio({
-    server: phone.first.link,
-    backend: {
-      list: async () => ((await helper.request('a2dpList', {}, 15000)).devices || []).map((d) => ({ id: String(d.id || ''), name: String(d.name || '') })),
-      open: (id) => helper.request('a2dpOpen', { dev: id }, 40000),
-      close: () => helper.request('a2dpClose'),
-      on: (fn) => helper.on('event', (name, m) => name === 'a2dp.state' && fn(m.state)),
-    },
-    cfg: () => settings.audio,
-    save: saveSettings,
-  });
-  btAudio.on('change', pushState);
-  btAudio.apply();
-  return btAudio;
-}
-
 // Connection › Pair a phone with a QR code (shared/ui-qrpair.js): this computer's id, name, addresses
 // and port, and a nonce that pairs with Allow only, as the USB cable does; a new one every 10 minutes.
 let qrPair = null;
@@ -1720,8 +1703,6 @@ function buildState() {
     }),
     files: { ...settings.files, importTo: explorer ? explorer.view : null, ...fileDrop.view(), recent: fileRecv ? fileRecv.recent : [], received: receivedDir(settings, app.getPath('downloads')), smb: smb.view(), incoming: fileRecv.view(), drag: kvm.dragRecv.view(), macDrags: kvm.peerDrags, clip: fileClip.view() },
     notifs: { ...settings.notifs, ...notifs.view() },
-    phoneMedia: nowPlaying ? nowPlaying.view : null,
-    btAudio: btAudio ? btAudio.view : null,
     adbQr: adbQrState, // wireless debugging's pairing QR code (shared/ui-adbqr.js)
     history: historyKeeper ? historyKeeper.view() : null,
     modules: require('../../shared/modules.js').view(settings.modules, modulesAtStart), // General › Modules

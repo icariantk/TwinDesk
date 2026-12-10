@@ -12,8 +12,11 @@
 //             usbSerials() (on a cable)}: TwinDesk iPhone (shared/plugins/iossign)
 //   hud       {show(kind, {key, vars})}: the popup when switching (hud.js), for any plugin
 //   rezume    what ReZume needs of the app (shared/plugins/rezume/main.js says what)
+//   phones    the phone's session, the PhoneSet, the Bluetooth speaker backend (shared/plugins/phone-media)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.
-//   settings(section)   the app's settings changed there by something else (a pair's sync, a pair switch)
+//   settings(section)   the app's settings changed there by something else (a pair's sync, a pair switch,
+//                       its own page's switch that a plugin's feature hangs on)
+//   phoneUnit(unit)     Multi-device: a new phone's stack (PhoneSet's onUnit)
 'use strict';
 
 const hooks = new Map(); // name -> {owner, fn}

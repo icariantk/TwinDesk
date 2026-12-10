@@ -11,7 +11,7 @@
 'use strict';
 
 const { EventEmitter } = require('events');
-const P = require('./protocol.js');
+const P = require('../../protocol.js');
 
 const T = P.T;
 const RETRY_MS = [3000, 10000, 30000, 60000];

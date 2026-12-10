@@ -32,7 +32,12 @@ phones and TwinDesks without plugins share the room, on `devices.known()` (every
 its engine, shelf, chooser, live documents and page went into a plugin, and each main serves only what is
 its own (`rezume`: its link, activity watcher, phone, files, app windows; `hud`), on `appSettings` (its
 settings stay the app's, which pairs sync), `tray` (TwinDesk's tray), the app's events (a pair changed a
-setting), the `fileReceived` hook and `system.language()`.
+setting), the `fileReceived` hook and `system.language()`. Then Phone media: what plays on the phone
+(its controls on the Phone page) and this computer as the phone's Bluetooth speaker, on the same
+`appSettings` (Audio's switches) and the `phones` service (the phone's session, Multi-device's phone set,
+the platform's speaker backend), with a `phoneUnit` event for each new phone of the set. The Audio tab's
+phone card stays the app's (`shared/ui-phone-audio.js`): the plugin fills its rows, so the phone's own
+sound route is there with the plugin off.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

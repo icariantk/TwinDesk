@@ -280,8 +280,6 @@ function pushState() {
     state.vcam = svc && svc.vcam ? svc.vcam.view() : svc ? { checked: true, supported: true, on: false } : null;
     state.remote = svc && svc.phoneRemote ? svc.phoneRemote.view
       : svc ? { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: false, live: false, busy: '', message: '', name: '' } } : null;
-    state.phoneMedia = svc && svc.nowPlaying ? svc.nowPlaying.view : null;
-    state.btAudio = null; // macOS can't be a phone's Bluetooth speaker
     state.ui = settings.ui;
     state.look = Look.view(settings.ui, systemPreferences); // General › Appearance
     state.app = settings.app;
@@ -1022,18 +1020,9 @@ app.whenReady().then(() => {
   svc.phone.bridge.wired = svc.wired;
   svc.phone.wired = svc.wired;
   svc.phoneViews = new PhoneViews({ bridge: svc.phone.bridge, phone: svc.phone, getSettings: () => settings, server: peer, fileSend: svc.fileSend });
-  // What plays on the phone, for the Overview's media controls (shared/nowplaying.js). Its sound as
-  // this Mac's Bluetooth speaker isn't here: macOS can't be one.
-  // Loaded only while Audio › Media controls is on: made when it's first turned on; returns it (or
-  // null), for ipc, whose ctx is a copy of svc.
-  svc.loadNowPlaying = () => {
-    if (svc.nowPlaying || settings.audio.phoneMedia === false) return svc.nowPlaying || null;
-    const { NowPlaying } = require('../shared/nowplaying.js');
-    svc.nowPlaying = new NowPlaying({ server: peer, cfg: () => settings.audio });
-    svc.nowPlaying.on('change', pushState);
-    return svc.nowPlaying;
-  };
-  svc.loadNowPlaying();
+  // The phone, for the plugins (Phone media: what plays there; its sound as this Mac's Bluetooth speaker
+  // isn't offered: macOS can't be one).
+  Hooks.serve('phones', { link: () => peer });
   // …and what plays on this Mac, for the phone's Media page and its media notification (shared/pcnow.js).
   svc.pcNow = new (require('../shared/pcnow.js').PcNow)({ server: peer, key: (code) => {
     svc.helper.send('inject', { ev: { t: P.T.K_KEY_DOWN, code } });

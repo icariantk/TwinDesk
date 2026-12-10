@@ -292,7 +292,7 @@
       IOS_DDI_NONE: 'ios.ddi.none', // {id}: no Xcode there, or it failed
       // The Android phones connected to the sender whose screen it serves to the mesh (shared/android-relay.js):
       PHONE_SCREENS: 'phone.screens', // {phones: [{id, name}]}
-      // What plays on the phone, for the Overview's media controls (shared/nowplaying.js, NowPlaying.kt):
+      // What plays on the phone, for the Overview's media controls (shared/plugins/phone-media/nowplaying.js, NowPlaying.kt):
       PHONE_MEDIA_WANT: 'phone.media.want', // computer->phone {on}: send phone.media (Audio › Media controls on Overview)
       PHONE_MEDIA: 'phone.media', // phone->computer {app, appName, title, artist, album, playing, duration, position, at, speed, next, prev, seek, art?} or {none, why?}; art (a data: URL) only when it changed
       PHONE_MEDIA_CTL: 'phone.media.ctl', // computer->phone {a: 'play'|'pause'|'toggle'|'next'|'prev'|'seek', pos?}

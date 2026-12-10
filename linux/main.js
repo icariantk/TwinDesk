@@ -148,8 +148,6 @@ let historyKeeper = null; // Clipboard and Notifications › History: kept encry
 let camShare = null; // Camera tab: the cameras of the two computers (shared/camshare.js)
 let phoneRemote = null; // the phone's Remote page: touchpad, keyboard and gamepad here (shared/phone-remote.js)
 let vcam = null; // Camera: the running camera's picture, to the tab and the virtual camera (shared/vcam.js, vcam.js)
-let nowPlaying = null; // what plays on the phone, for the Overview's media controls (shared/nowplaying.js)
-let btAudio = null; // the phone's sound here over Bluetooth (shared/btaudio.js)
 let helper = null;
 let kvm = null;
 let sound = null;
@@ -489,7 +487,7 @@ function start() {
     get fileRecv() { return fileRecv; },
     clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     devctl: () => devctl, chats: () => chats, qrPair: qrPairView, adbQr: adbQrDo, link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs, sshd, apps, pcApps, peerApps, updates, settings, save: saveSettings, push: pushState, buildState,
-    get phone() { return phone; }, get phoneViews() { return phoneViews; }, get camShare() { return camShare; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get nowPlaying() { return nowPlaying; }, get btAudio() { return btAudio; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadNowPlaying, loadBtAudio, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
+    get phone() { return phone; }, get phoneViews() { return phoneViews; }, get camShare() { return camShare; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
     get proximityLock() { return proximityLock; },
     get net() { return net; }, get wifi() { return wifi; }, applyNet, joinHotspot, openBluetoothSettings,
     checkFirewall, fixFirewall, fixInput, leaveInputGroup, removeInput, setStartup, onApp: () => { updateTray(buildState()); applyLocalApi(); }, onLanguage: changeLanguage, onLook: () => theme.setPref(settings.ui.theme) });
@@ -685,14 +683,17 @@ function startPhone(server, pairing) {
   phoneViews.vcam = vcam;
   phoneServer = pl;
   loadDeck(); // the phones' Deck (General › Modules: not while it's off)
-  loadNowPlaying(); // each only while it's on
+  // The phone, for the plugins (Phone media: what plays there, this computer as its Bluetooth speaker).
+  Hooks.serve('phones', {
+    link: () => pl,
+    a2dp: () => new (require('./a2dp').LinuxA2dp)(),
+  });
   // What plays on this computer, for the phone's Media page and its media notification (shared/pcnow.js).
   pcNowRef = new (require('../shared/pcnow.js').PcNow)({ server: pl, key: (code) => {
     if (!helper) return;
     helper.send('inject', { ev: { t: P.T.K_KEY_DOWN, code } });
     helper.send('inject', { ev: { t: P.T.K_KEY_UP, code } });
   } });
-  loadBtAudio();
   // Remote off: its page hears so; on, PhoneRemote answers instead.
   pl.on(`t:${P.T.REMOTE_HELLO}`, () => !phoneRemote && pl.current && P.isPhoneOs(pl.current.os)
     && pl.sendToClient({ t: P.T.REMOTE_STATE, allowed: false, off: true, why: 'Remote is off on this computer: turn it on in TwinDesk’s Remote page there', voice: false, voiceWhy: P.KEYBOARD_OFF }));
@@ -725,26 +726,6 @@ let phoneLink = null; // phone-link.js, the phone's session (startPhone)
 let phonePhoto = null; // Camera › Take a photo with the phone (shared/phonephoto.js), made in startPhone
 let callwin = null;
 // Features loaded only while their switch is on: made (and applied) when it's first turned on.
-// Audio › Media controls: what plays on the phone.
-function loadNowPlaying() {
-  if (nowPlaying || !phoneServer || settings.audio.phoneMedia === false) return nowPlaying;
-  const { NowPlaying } = require('../shared/nowplaying.js');
-  nowPlaying = new NowPlaying({ server: phoneServer, cfg: () => settings.audio });
-  nowPlaying.on('change', pushState);
-  nowPlaying.apply();
-  return nowPlaying;
-}
-
-// Audio › Play phone sound here (Bluetooth): this computer as the phone's Bluetooth speaker (a2dp.js).
-function loadBtAudio() {
-  if (btAudio || !phoneServer || !settings.audio.phoneBt) return btAudio;
-  const { BtAudio } = require('../shared/btaudio.js');
-  const { LinuxA2dp } = require('./a2dp');
-  btAudio = new BtAudio({ server: phoneServer, backend: new LinuxA2dp(), cfg: () => settings.audio, save: saveSettings });
-  btAudio.on('change', pushState);
-  btAudio.apply();
-  return btAudio;
-}
 
 // Camera: the cameras of the two computers (shared/camshare.js; a phone's is phoneview.js
 // openCamera), and the running one's picture to the tab and the virtual camera (shared/vcam.js).
@@ -1383,8 +1364,6 @@ function buildState() {
     web: web ? web.view() : { cfg: { ...settings.web }, devices: [] }, // TwinDesk Web
     vcam: vcam ? vcam.view() : { checked: true, supported: true, on: false },
     remote: phoneRemote ? phoneRemote.view : phoneServer ? REMOTE_OFF : null,
-    phoneMedia: nowPlaying ? nowPlaying.view : null,
-    btAudio: btAudio ? btAudio.view : null,
     ui: settings.ui,
     look: Look.view(settings.ui, null), // Linux has no system accent colour to read
     app: settings.app,

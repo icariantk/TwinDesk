@@ -3757,5 +3757,7 @@
   "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "שיחה אחת עם כל מכשירי TwinDesk שלך: טקסט, קישורים, תמונות וקבצים, לכולם או למכשיר אחד. הועבר מ'כללי › מודולים'.",
   "What's in use on one device, to go on with on the other: a browser tab, a document, a phone app, an app's window. Off until turned on.": "מה שבשימוש במכשיר אחד, כדי להמשיך במכשיר השני: לשונית דפדפן, מסמך, אפליקציה בטלפון, חלון של אפליקציה. כבוי עד שמפעילים אותו.",
   "Add items to TwinDesk’s menu in the tray": "להוסיף פריטים לתפריט של TwinDesk במגש",
-  "Read and change TwinDesk’s own settings for its feature": "לקרוא ולשנות את ההגדרות של TwinDesk עצמו עבור התכונה שלו"
+  "Read and change TwinDesk’s own settings for its feature": "לקרוא ולשנות את ההגדרות של TwinDesk עצמו עבור התכונה שלו",
+  "Phone media": "מדיה בטלפון",
+  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "מה שמתנגן בטלפון, עם הפקדים שלו בדף הטלפון, והמחשב הזה כרמקול ה-Bluetooth של הטלפון."
 });
