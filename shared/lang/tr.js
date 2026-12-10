@@ -2864,5 +2864,6 @@
   "Phone media": "Telefon medyası",
   "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "Telefonda çalanlar, denetimleri Telefon sayfasında, ve bu bilgisayar telefonun Bluetooth hoparlörü olarak.",
   "Controller sharing": "Oyun kumandası paylaşımı",
-  "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Bir bilgisayara takılı oyun kumandası başka bir bilgisayarda, orada Xbox 360 veya DualShock 4 kumandası olarak oynar."
+  "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Bir bilgisayara takılı oyun kumandası başka bir bilgisayarda, orada Xbox 360 veya DualShock 4 kumandası olarak oynar.",
+  "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "Bir bilgisayarın kamerası başka bir bilgisayarda, bir iPhone'unki de: Kamera sekmesinde, bir pencerede ve orada sanal kamera olarak."
 });

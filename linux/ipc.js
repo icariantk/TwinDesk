@@ -190,19 +190,12 @@ function setupIpc(ctx) {
   handle('soundSpeakers', (list) => { if (Array.isArray(list) && list.length <= 32 && sound.setSpeakers) sound.setSpeakers(list); }); // this computer's speakers, from the settings window (every device's mixer lists them)
   handle('soundOwn', (v) => { const o = ctx.ownSound && ctx.ownSound(); if (!o) return; if (Array.isArray(v) && v.length <= 8) o.set(v); else if (v && typeof v === 'object' && typeof v.mode === 'string') o.mode(v.mode); else if (v && typeof v === 'object' && typeof v.def === 'string') o.setDefault(v.def); ctx.push(); }); // This device: System default or Choose devices (shared/own-sound.js)
   handle('soundVolume', (level) => require('../shared/sound-local.js').volume(process.platform, kvm.helper, level).catch(() => ({ volume: null })));
-  // Camera tab: the other computer's camera here, this one's there (shared/camshare.js).
+  // Camera tab: its switch, Receive's pick (Multi-device) and the virtual camera; sharing is the Camera sharing plugin's.
   handle('camera', (m) => {
     if (m && m.do === 'on') return ctx.setCamera(m.on === true); // Camera's switch: loads it, or stops it
-    const c = ctx.camShare;
-    if (!c || !m || typeof m !== 'object') return;
-    if (m.do === 'view') c.view(m.show === true); // show: its window too
-    else if (m.do === 'close') c.closeView();
-    else if (m.do === 'share') c.setShare(m.on === true);
-    else if (m.do === 'device') c.setDevice(m.id);
-    else if (m.do === 'stop') c.stopSending();
-    else if (m.do === 'devices') c.listDevices();
-    // Camera › Virtual camera (shared/vcam.js).
-    else if (m.do === 'virtual' && ctx.vcam) ctx.vcam.setOn(m.on === true);
+    if (!m || typeof m !== 'object') return;
+    // Camera › Virtual camera (shared/vcam.js). Sharing's own actions are the Camera sharing plugin's (shared/plugins/cam-share).
+    if (m.do === 'virtual' && ctx.vcam) ctx.vcam.setOn(m.on === true);
     else if (m.do === 'vcamRemove' && ctx.vcam) ctx.vcam.remove();
     else if (m.do === 'rotate' && ctx.vcam) ctx.vcam.turn();
     else if (m.do === 'mirror' && ctx.vcam) ctx.vcam.setMirror(m.on === true);

@@ -40,8 +40,11 @@ phone card stays the app's (`shared/ui-phone-audio.js`): the plugin fills its ro
 sound route is there with the plugin off. Then Controller sharing (Camera & Controller › Controller): its
 pad.* messages stay as they are (`messages`, on `devices`), its settings went into its own file, and the
 main serves only `gamepad` (the platform's virtual controller driver; Multi-device, the UDP input lane).
-Camera itself waits: its tab and switch also drive the phone's camera and the virtual camera, which stay
-the app's.
+Then Camera sharing (a computer's camera on another, and an iPhone's: CamShare, CamMulti and their two
+hidden windows). Camera's switch, Receive's pick, the virtual camera and a phone's camera stay the app's:
+the plugin follows the switch (`appSettings`, the `settings` event), takes Receive's pick while it runs (the
+`cameraFrom` hook), and the main serves only `camera` (its link and the other device's name, or the mesh).
+The Camera page sends sharing's actions to the plugin and reads its state under the app's switch.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

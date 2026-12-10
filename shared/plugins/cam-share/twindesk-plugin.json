@@ -1,0 +1,12 @@
+{
+  "id": "cam-share",
+  "name": "Camera sharing",
+  "version": "1.0.0",
+  "description": "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "settings", "electron", "hooks"]
+}

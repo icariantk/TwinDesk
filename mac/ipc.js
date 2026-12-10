@@ -2,7 +2,7 @@
 // Actions from the control window (and the menu bar): validate, save settings, apply.
 'use strict';
 
-const { ipcMain, shell, app, screen, dialog, clipboard, Menu, systemPreferences } = require('electron');
+const { ipcMain, shell, app, screen, dialog, clipboard, Menu } = require('electron');
 const P = require('../shared/protocol.js');
 const CL = require('../shared/cursorlock.js');
 const emergencyShortcut = require('./emergency-shortcut');
@@ -569,24 +569,14 @@ function setupIpc(ctx) {
       // The Phone media plugin's switch: it loads or stops what it turns on or off.
       if (partial && 'phoneMedia' in partial) require('../shared/app-hooks.js').emit('settings', 'audio');
     },
-    // Camera tab: the other computer's camera here, this Mac's there (shared/camshare.js). macOS
-    // asks for the camera when sharing is first turned on.
+    // Camera tab: its switch, Receive's pick (Multi-device) and the virtual camera; sharing is the Camera sharing
+    // plugin's (which asks macOS for the camera when sharing is first turned on).
     camera(m) {
       if (m && m.do === 'on') return ctx.setCamera(m.on === true); // Camera's switch: loads it, or stops it
-      const { camShare: c, vcam } = ctx.cam();
-      if (!c || !m || typeof m !== 'object') return;
-      const allowed = async () => {
-        const st = systemPreferences.getMediaAccessStatus('camera');
-        return st === 'granted' || (st === 'not-determined' && systemPreferences.askForMediaAccess('camera'));
-      };
-      if (m.do === 'view') c.view(m.show === true); // show: its window too
-      else if (m.do === 'close') c.closeView();
-      else if (m.do === 'share') c.setShare(m.on === true, allowed);
-      else if (m.do === 'device') c.setDevice(m.id);
-      else if (m.do === 'stop') c.stopSending();
-      else if (m.do === 'devices') c.listDevices();
-      // Camera › Virtual camera (shared/vcam.js).
-      else if (m.do === 'virtual' && vcam) vcam.setOn(m.on === true);
+      const { vcam } = ctx.cam();
+      if (!m || typeof m !== 'object') return;
+      // Camera › Virtual camera (shared/vcam.js). Sharing's own actions are the Camera sharing plugin's (shared/plugins/cam-share).
+      if (m.do === 'virtual' && vcam) vcam.setOn(m.on === true);
       else if (m.do === 'vcamRemove' && vcam) vcam.remove();
       else if (m.do === 'vcamTarget' && vcam) vcam.setTarget(m.target);
       else if (m.do === 'rotate' && vcam) vcam.turn();

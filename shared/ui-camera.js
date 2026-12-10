@@ -18,6 +18,13 @@
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
   let cur = null; // the last state, for the switch at the top
+  // Camera sharing (a computer's camera, an iPhone's): the plugin's (shared/plugins/cam-share). Its state with
+  // the app's switch on top: what state.camera was; without the plugin, the switch only.
+  const camPlugin = () => (window.TdPlugin ? window.TdPlugin('cam-share') : null);
+  const camOf = (s) => { const p = camPlugin(); return { ...((p && p.state(s)) || {}), ...(s.camera || {}) }; };
+  const SHARE_OPS = ['view', 'close', 'share', 'device', 'shareTo', 'stop', 'devices'];
+  // The switch, Receive's picker and the virtual camera are the app's; sharing's own actions go to the plugin.
+  const camDo = (m) => { const p = camPlugin(); return SHARE_OPS.includes(m.do) ? (p ? p.call('do', m) : null) : UI.api.camera(m); };
   // Controller sharing: the plugin's (shared/plugins/pad-share), null while it's off.
   const padPlugin = () => (window.TdPlugin ? window.TdPlugin('pad-share') : null);
   const padsOf = (s) => { const p = padPlugin(); return p ? p.state(s) : null; };
@@ -30,7 +37,7 @@
   // Multi-device: the cameras that can show here, the sidebar's device first: computers and iPhones sharing
   // theirs (camshare.js), and Android phones (through wireless debugging).
   function sources(s) {
-    const c = s.camera || {};
+    const c = camOf(s);
     const peers = s.peers || [];
     const list = [
       ...(c.sources || []).map((d) => ({ id: d.id, name: d.name, kind: d.os === 'ios' ? 'ios' : 'computer' })),
@@ -40,10 +47,10 @@
     return sel ? [...list.filter((d) => d.id === sel.id), ...list.filter((d) => d.id !== sel.id)] : list;
   }
   // The camera picked at the top (Multi-device), else the first one there.
-  const picked = (s) => { const list = sources(s); const from = (s.camera || {}).from; return list.find((d) => d.id === from) || list[0] || null; };
+  const picked = (s) => { const list = sources(s); const from = camOf(s).from; return list.find((d) => d.id === from) || list[0] || null; };
   const adbPhone = (s) => (isMesh() ? !!(picked(s) && picked(s).kind === 'android') : UI.deviceKind(s) === 'android'); // shared/ui-kinds.js (s.client is the Mac's alone: the PC and Linux sent an iPhone's through ADB)
   const phoneCam = (s) => ((s.phone && s.phone.bridge && s.phone.bridge.windows) || []).find((w) => w.kind === 'camera') || null;
-  const running = (s) => (adbPhone(s) ? !!phoneCam(s) : !!(s.camera && s.camera.viewing));
+  const running = (s) => (adbPhone(s) ? !!phoneCam(s) : !!camOf(s).viewing);
   const sourceName = (s) => (isMesh() ? (picked(s) || {}).name || '' : '');
   // {name}: the camera picked at the top in Multi-device, else the device in session.
   const fillSrc = (text) => UI.fill(isMesh() ? String(text).replace(/\{name\}/g, sourceName(cur || {})) : text);
@@ -56,7 +63,7 @@
 
   // Why it can't start now ('' when it can).
   function blocked(s) {
-    const c = s.camera || {};
+    const c = camOf(s);
     if (adbPhone(s)) {
       const ph = s.phone || {};
       if (!ph.connected) return tr('Not connected');
@@ -81,7 +88,7 @@
     if (adbPhone(s)) {
       if (on && p && UI.api.phonePick) UI.api.phonePick(p.id); // the Mac: that phone's camera
       UI.api.phoneCamera(on, on ? { facing, show } : undefined);
-    } else UI.api.camera({ do: on ? 'view' : 'close', show, ...(on && p ? { id: p.id } : {}) });
+    } else camDo({ do: on ? 'view' : 'close', show, ...(on && p ? { id: p.id } : {}) });
   }
 
   UI.tab({
@@ -92,15 +99,15 @@
     icon: 'camera',
     color: 'linear-gradient(#bf5af2, #8944ab)',
     desc: tr('The other device’s camera here, and as a camera other apps can pick. A controller shared between computers.'),
-    badge: (s) => (s.camera && s.camera.sending ? 'warn' : running(s) ? 'on' : ''),
+    badge: (s) => (camOf(s).sending ? 'warn' : running(s) ? 'on' : ''),
     // The whole page: Camera and Controller both. Each has its own switch in its tab too.
     master: {
-      get: (s) => !!((s.camera && s.camera.on) || (padsOf(s) && padsOf(s).on)),
+      get: (s) => !!(camOf(s).on || (padsOf(s) && padsOf(s).on)),
       set: (v) => { UI.api.camera({ do: 'on', on: v }); setPads({ on: v }); },
     },
     build(body) {
       const { api, el } = UI;
-      const cam = (m) => api.camera(m);
+      const cam = camDo;
 
       // The picture: what the camera's window sends (a JPEG, about 12 a second). A click opens the window.
       const img = el('img', { alt: '' });
@@ -176,7 +183,7 @@
       const computers = (s) => (s.peers || []).filter((d) => d && d.id && !/^(android|ios)$/.test(d.os || ''));
       // Multi-device: turning it on asks who may see it, the device picked in the sidebar ticked.
       const askWho = (s) => {
-        const c = s.camera || {};
+        const c = camOf(s);
         const devs = computers(s).map((d) => ({ id: d.id, name: d.name, os: d.os, connected: !!d.connected }));
         const sel = Array.isArray(c.shareTo) ? c.shareTo : c.share ? 'all' : (computers(s).filter((d) => d.selected).map((d) => d.id));
         UI.pickDevices({ title: tr('Share this camera with'), devs, sel, onSave: (to) => { cam({ do: 'shareTo', to }); if (!c.share) cam({ do: 'share', on: true }); } });
@@ -208,7 +215,7 @@
       const pads = UI.padCard ? UI.padCard() : null; // Controller sharing (the plugin's, shared/plugins/pad-share/ui.js)
       // Two tabs, Camera and Controller, each with its own switch; the page's switch turns both on or off.
       const tabs = pads ? UI.tabbed('camera', [
-        { id: 'camera', title: tr('Camera'), cards: [photoCard, picCard, vCard, ourCard, note], toggle: { get: (s) => !!(s.camera && s.camera.on), set: (v) => cam({ do: 'on', on: v }) } },
+        { id: 'camera', title: tr('Camera'), cards: [photoCard, picCard, vCard, ourCard, note], toggle: { get: (s) => !!camOf(s).on, set: (v) => cam({ do: 'on', on: v }) } },
         { id: 'controller', title: tr('Controller'), cards: pads.cards, toggle: { get: (s) => !!(padsOf(s) && padsOf(s).on), set: (v) => setPads({ on: v }), disabled: (s) => !padsOf(s) } },
       ]) : null;
       if (tabs) body.append(tabs);
@@ -219,7 +226,7 @@
         cur = s;
         if (pads) pads.update(s);
         if (tabs) tabs.update(s);
-        const c = s.camera || {};
+        const c = camOf(s);
         const v = s.vcam || {};
         const phone = adbPhone(s);
         const on = running(s);

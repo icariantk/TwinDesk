@@ -10,9 +10,9 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LAZY = {
-  'windows/main.js': ['terminal', 'gamepad', 'camshare', 'vcam', 'phone-remote', 'activity', 'mic'],
-  'linux/main.js': ['a2dp', 'terminal', 'gamepad', 'camshare', 'vcam', 'phone-remote', 'activity', 'mic'],
-  'mac/main.js': ['camshare', 'vcam', 'phone-remote', 'activity', 'mic'],
+  'windows/main.js': ['terminal', 'gamepad', 'vcam', 'phone-remote', 'activity', 'mic'],
+  'linux/main.js': ['a2dp', 'terminal', 'gamepad', 'vcam', 'phone-remote', 'activity', 'mic'],
+  'mac/main.js': ['vcam', 'phone-remote', 'activity', 'mic'],
   'windows/mesh/main.js': ['mic'],
   'linux/mesh/main.js': ['mic'],
   'mac/mesh/main.js': ['mic'],
@@ -45,6 +45,14 @@ for (const [file, mods] of Object.entries(LAZY)) {
   const src = fs.readFileSync(path.join(ROOT, 'shared', 'plugins', 'phone-media', 'main.js'), 'utf8');
   for (const line of src.split('\n')) if (/^\s{0,2}(const|let|var)\b.*require\(['"]\.\/(nowplaying|btaudio)\.js['"]\)/.test(line)) assert.fail(`the Phone media plugin loads ${line.trim()} at start`);
   assert.ok(/const loadNp = [\s\S]*require\('\.\/nowplaying\.js'\)[\s\S]*const loadBt = [\s\S]*require\('\.\/btaudio\.js'\)/.test(src), 'the Phone media plugin loads them in loadNp and loadBt');
+}
+
+// Camera sharing (the Camera sharing plugin) loads its CamShare (or CamMulti) only once Camera is on.
+{
+  const src = fs.readFileSync(path.join(ROOT, 'shared', 'plugins', 'cam-share', 'main.js'), 'utf8');
+  for (const line of src.split('\n')) if (/^\s{0,2}(const|let|var)\b.*require\(['"]\.\/(camshare|cam-multi)\.js['"]\)/.test(line)) assert.fail(`the Camera sharing plugin loads ${line.trim()} at start`);
+  const inLoad = src.slice(src.indexOf('const load = () => {'), src.indexOf('const apply = () => {'));
+  assert.ok(/require\('\.\/camshare\.js'\)/.test(inLoad) && /require\('\.\/cam-multi\.js'\)/.test(inLoad), 'the Camera sharing plugin loads them in load');
 }
 
 // Turned off, Camera stays loaded (stopped): the tab's switch shows the setting, not that it's loaded

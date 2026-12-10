@@ -6,6 +6,7 @@
 //   airplayTarget() → this computer's AirPlay name, the receiver switched on first (the AirPlay plugin;
 //                     shared/nativescreen.js: an iPhone's Show screen mirrors there instead)
 //   fileReceived(batch) → true when a plugin took it (ReZume's document): the receivers don't offer it then
+//   cameraFrom(id) → true when Camera sharing took Receive's pick (Multi-device): the app keeps it otherwise
 // Services (ctx.app): what only an app's main has, which a plugin asks for by name; the main serves it
 // once, as it would have handed it to the feature.
 //   iphones   {link (the iPhone's session: on, send, current), near {list(), invite(id)} (Bluetooth),
@@ -14,6 +15,7 @@
 //   rezume    what ReZume needs of the app (shared/plugins/rezume/main.js says what)
 //   phones    the phone's session, the PhoneSet, the Bluetooth speaker backend (shared/plugins/phone-media)
 //   gamepad   the virtual controller driver, Multi-device's input lanes (shared/plugins/pad-share)
+//   camera    Camera's switch, the link or the mesh (shared/plugins/cam-share)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.
 //   settings(section)   the app's settings changed there by something else (a pair's sync, a pair switch,
 //                       its own page's switch that a plugin's feature hangs on)

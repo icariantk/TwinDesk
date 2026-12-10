@@ -2862,5 +2862,6 @@
   "Phone media": "Multimedia del teléfono",
   "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "Lo que suena en el teléfono, con sus controles en la página Teléfono, y este equipo como altavoz Bluetooth del teléfono.",
   "Controller sharing": "Compartir mando",
-  "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Un mando de juego conectado a un equipo se usa en otro, como un mando de Xbox 360 o DualShock 4 allí."
+  "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Un mando de juego conectado a un equipo se usa en otro, como un mando de Xbox 360 o DualShock 4 allí.",
+  "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "La cámara de un equipo en otro, y la de un iPhone: en la pestaña Cámara, en una ventana y como cámara virtual allí."
 });

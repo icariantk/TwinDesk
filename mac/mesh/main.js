@@ -300,7 +300,7 @@ function publishState() {
     state.deck = svc && svc.deck ? svc.deck.view() : null; // the Deck page: shown while a device has a Deck
     state.remote = svc && svc.remotes && svc.remotes.view ? svc.remotes.view // Remote tab: the active phone's
       : svc ? { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: false, live: false, busy: '', message: '', name: '' } } : null;
-    state.camera = svc && svc.camShare ? { ...svc.camShare.state, on: settings.camera.on !== false } : svc ? { on: false } : null; // Camera tab
+    state.camera = svc ? { on: settings.camera.on !== false, from: settings.camera.from || '' } : null; // the switch and Receive's pick; sharing's state is the Camera sharing plugin's
     state.vcam = svc && svc.vcam ? svc.vcam.view() : svc ? { checked: true, supported: true, on: false } : null;
     // ReZume tab; mesh: why it isn't here (only with one phone, shared/rezume-solo.js)
     state.web = web ? web.view() : { cfg: { ...settings.web }, devices: [] }; // TwinDesk Web
@@ -1246,7 +1246,7 @@ app.whenReady().then(() => {
     shelf: { dock: dockShelf(), badge: path.join(__dirname, '..', 'assets', 'sidebar-icon@4x.png') },
     solo: { blocked: () => svc.rzSolo.blocked(), view: () => svc.rzSolo.view(), choose: (id) => svc.rzSolo.choose(id) },
   });
-  // Camera tab: the selected computer's camera here and this Mac's there (shared/camshare.js, over
+  // Camera tab: the selected computer's camera here and this Mac's there (the Camera sharing plugin, shared/plugins/cam-share, over
   // peer: the selected device), a phone's through its own stack (phoneview.js openCamera), loaded
   // only while Camera is on. Camera › Virtual camera (shared/vcam.js, ../vcam.js): the running
   // camera's picture also goes to a camera apps can pick.
@@ -1266,28 +1266,15 @@ app.whenReady().then(() => {
     svc.vcam.check();
     return svc.vcam;
   };
-  svc.loadCamera = () => {
-    if (svc.camShare || settings.camera.on === false) return svc.camShare || null;
-    const { CamShare } = require('../../shared/camshare.js');
-    svc.loadVcam();
-    // One CamShare per connected device (shared/cam-multi.js): this Mac's camera goes to every computer it's
-    // shared with that opens it, while the camera picked at the top of Camera (Receive) shows here.
-    const { CamMulti } = require('../../shared/cam-multi.js');
-    svc.camShare = new CamMulti({
-      hub,
-      CamShare,
-      getLanguage: () => i18n.locale,
-      cfg: () => settings.camera,
-      save: () => store.saveSettings(settings),
-      popup: (kind, text, presentation) => hud && hud.show(kind, presentation || text),
-      onChange: pushState,
-    });
-    return svc.camShare;
-  };
-  svc.cam = () => ({ camShare: svc.camShare || null, vcam: svc.vcam || null });
+  // Camera's virtual camera, while Camera is on; sharing this Mac's camera (to every computer picked, and the one
+  // picked at the top here) is the Camera sharing plugin's (shared/plugins/cam-share), on the mesh served here.
+  svc.loadCamera = () => { if (settings.camera.on !== false) svc.loadVcam(); };
+  Hooks.serve('camera', { on: () => settings.camera.on !== false, hub });
+
+  svc.cam = () => ({ vcam: svc.vcam || null });
   // Receive: whose camera shows here (Camera's picker at the top), whatever the sidebar selects.
   svc.setCameraFrom = (id) => {
-    if (svc.camShare) return svc.camShare.setFrom(id);
+    if (Hooks.call('cameraFrom', id)) return undefined; // Camera sharing's, while it runs
     settings.camera.from = typeof id === 'string' ? id.slice(0, 80) : '';
     store.saveSettings(settings);
     pushState();
@@ -1296,13 +1283,9 @@ app.whenReady().then(() => {
   svc.setCamera = (on) => {
     settings.camera.on = !!on;
     store.saveSettings(settings);
+    Hooks.emit('settings', 'camera'); // the Camera sharing plugin loads, or stops what it runs
     if (on) svc.loadCamera();
     else {
-      if (svc.camShare) {
-        svc.camShare.closeView();
-        svc.camShare.stopSending();
-        svc.camShare.sendPolicy();
-      }
       for (const u of svc.phone.all || []) for (const v of u.views.list()) if (v.kind === 'camera') u.views.close(v.id);
     }
     tellPhones();

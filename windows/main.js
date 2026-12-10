@@ -167,7 +167,6 @@ let unlocker = null; // Biometric unlock from this PC (shared/unlock-client.js)
 let screen = null;
 let clip = null;
 let historyKeeper = null; // Clipboard and Notifications › History: kept encrypted when asked (shared/histkeeper.js)
-let camShare = null; // Camera tab: the cameras of the two computers (shared/camshare.js)
 let vcam = null; // Camera: the running camera's picture, to the tab and the virtual camera (shared/vcam.js, vcam.js)
 let helper = null;
 let terminal = null; // only while Terminal is on (loadTerminal)
@@ -327,6 +326,16 @@ function start() {
   const { Chats } = require('../shared/chats.js');
   chats = new Chats({ link, dir: app.getPath('userData'), want: () => settings.ui.chats === true, onChange: pushState });
   loadCamera(); // only while it's on
+  // The link, for the plugins (Camera sharing: a computer's camera; a phone's is phoneview.js).
+  Hooks.serve('camera', {
+    on: () => !!settings.camera.on,
+    peerName,
+    link: {
+      on: (t, fn) => link.on(t, fn), send: (m) => link.send(m), closed: (fn) => link.on('closed', fn),
+      connected: () => link.status.state === 'connected' && !(link.current && P.isPhoneOs(link.current.os)),
+      ble: () => !!(link.current && link.current.transport === 'ble'),
+    },
+  });
   screen = new Screen({
     link,
     clip,
@@ -519,7 +528,7 @@ function start() {
     get fileRecv() { return fileRecv; },
     clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     devctl: () => devctl, chats: () => chats, explorer: () => explorer, qrPair: qrPairView, adbQr: adbQrDo, link, discovery, screen, clip, kvm, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, updates, settings, save: saveSettings, push: pushState, buildState,
-    get phone() { return phone; }, get phoneViews() { return phoneViews; }, get camShare() { return camShare; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
+    get phone() { return phone; }, get phoneViews() { return phoneViews; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
     get proximityLock() { return proximityLock; },
     get net() { return net; }, applyNet, joinHotspot,
     checkFirewall, fixFirewall, setStartup, onApp: () => { updateTray(); applyLocalApi(); }, onLanguage: changeLanguage, onLook: () => Look.applyTheme(nativeTheme, settings.ui.theme) });
@@ -749,7 +758,7 @@ let phonePhoto = null; // Camera › Take a photo with the phone (shared/phoneph
 let callwin = null;
 // Features loaded only while their switch is on: made (and applied) when it's first turned on.
 
-// Camera: the cameras of the two computers (shared/camshare.js; a phone's is phoneview.js
+// Camera: the cameras of the two computers (the Camera sharing plugin, shared/plugins/cam-share; a phone’s is phoneview.js
 // openCamera), and the running one's picture to the tab and the virtual camera (shared/vcam.js).
 // Camera › Virtual camera (shared/vcam.js, vcam.js): the running camera's picture also goes to a
 // camera apps can pick. Also loaded by itself for a web device's camera (TwinDesk Web).
@@ -763,35 +772,19 @@ function loadVcam() {
   return vcam;
 }
 
+// Camera's virtual camera, while Camera is on; sharing a computer's camera is the Camera sharing plugin's
+// (shared/plugins/cam-share), on the link served below ('camera').
 function loadCamera() {
-  if (camShare || !settings.camera.on) return camShare;
-  const { CamShare } = require('../shared/camshare.js');
-  loadVcam();
-  const computer = () => link.status.state === 'connected' && !(link.current && P.isPhoneOs(link.current.os));
-  camShare = new CamShare({
-    getLanguage: () => i18n.locale,
-    link: { on: (t, fn) => link.on(t, fn), send: (m) => link.send(m), connected: computer, ble: () => !!(link.current && link.current.transport === 'ble'), closed: (fn) => link.on('closed', fn) },
-    cfg: () => settings.camera,
-    save: saveSettings,
-    popup: (kind, text, presentation) => hud && hud.show(kind, presentation || text),
-    peerName,
-    onChange: pushState,
-  });
-  camShare.sendPolicy(); // connected already: the other computer hears whether it's shared
-  return camShare;
+  if (settings.camera.on) loadVcam();
 }
 
 // Camera's switch: on loads it; off, whatever runs stops (the phone's camera too) and nothing is shared.
 function setCamera(on) {
   settings.camera.on = !!on;
   saveSettings();
+  Hooks.emit('settings', 'camera'); // the Camera sharing plugin loads, or stops what it runs
   if (on) loadCamera();
   else {
-    if (camShare) {
-      camShare.closeView();
-      camShare.stopSending();
-      camShare.sendPolicy();
-    }
     if (phoneViews) for (const v of phoneViews.list()) if (v.kind === 'camera') phoneViews.close(v.id);
   }
   if (phoneViews) phoneViews.bridge._tellPhone();
@@ -1368,7 +1361,7 @@ function buildState() {
     keys: settings.keys,
     monitor: settings.monitor,
     clipboard: { ...settings.clipboard, ...clip.view },
-    camera: camShare ? { ...camShare.state, on: !!settings.camera.on } : { on: false }, // on: the switch (off, it stays loaded but stopped)
+    camera: { on: !!settings.camera.on }, // the switch; sharing's state is the Camera sharing plugin's
     web: web ? web.view() : { cfg: { ...settings.web }, devices: [] }, // TwinDesk Web
     vcam: vcam ? vcam.view() : { checked: true, supported: true, on: false },
     remote: phoneRemote ? phoneRemote.view : phoneServer ? REMOTE_OFF : null,
