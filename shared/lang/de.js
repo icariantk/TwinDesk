@@ -2855,5 +2855,8 @@
   "Answer TwinDesk’s own features where they ask for it": "TwinDesks eigenen Funktionen antworten, wo sie danach fragen",
   "Install TwinDesk on an iPhone or iPad from this computer and keep it from expiring, signed with your own Apple ID. Moved from General › Modules.": "TwinDesk von diesem Computer aus auf einem iPhone oder iPad installieren und vor dem Ablauf bewahren, signiert mit deiner eigenen Apple-ID. Aus Allgemein › Module hierher verschoben.",
   "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)": "Nutzen, was TwinDesk selbst hat (die Verbindungen seiner Telefone, Bluetooth, Kabel)",
-  "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "Eine Unterhaltung mit all deinen TwinDesk-Geräten: Text, Links, Bilder und Dateien, an alle oder an ein Gerät. Aus Allgemein › Module hierher verschoben."
+  "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "Eine Unterhaltung mit all deinen TwinDesk-Geräten: Text, Links, Bilder und Dateien, an alle oder an ein Gerät. Aus Allgemein › Module hierher verschoben.",
+  "What's in use on one device, to go on with on the other: a browser tab, a document, a phone app, an app's window. Off until turned on.": "Was auf einem Gerät gerade benutzt wird, um auf dem anderen weiterzumachen: ein Browser-Tab, ein Dokument, eine Telefon-App, das Fenster einer App. Aus, bis es eingeschaltet wird.",
+  "Add items to TwinDesk’s menu in the tray": "Einträge zum Menü von TwinDesk in der Taskleiste hinzufügen",
+  "Read and change TwinDesk’s own settings for its feature": "TwinDesks eigene Einstellungen für seine Funktion lesen und ändern"
 });

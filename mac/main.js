@@ -81,6 +81,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 const P = require('../shared/protocol.js');
+const Hooks = require('../shared/app-hooks.js'); // what plugins and this app give each other
 const Pick = require('../shared/screen-pick.js');
 const CL = require('../shared/cursorlock.js');
 const trayMenu = require('../shared/traymenu.js');
@@ -152,6 +153,20 @@ const state = {
 // A phone app kept in the Dock (phoneview.js pin): open it once the phone's wireless debugging is
 // ready, connecting a paired phone nearby first if none is connected; tries for 2 minutes.
 let pendingPhoneApp = null; // {pkg, until}
+// ReZume's offer as a Dock icon of its app (dockstub.js), for the ReZume plugin's shelf.
+function dockShelf() {
+  const { DockStub } = require('./dockstub');
+  let stub = null;
+  return {
+    show(o, take, dismiss) {
+      if (stub) stub.stop();
+      stub = new DockStub({ id: 'rezume:' + (o.app || o.kind), name: (o.appName || 'ReZume') + ' (ReZume)', icon: o.icon }, (ev) => (ev === 'quit' ? dismiss() : take()));
+      stub.menu([o.title || o.name || o.appName || '']);
+    },
+    hide() { if (stub) { stub.stop(); stub = null; } },
+  };
+}
+
 function openPhoneApp(pkg) {
   if (!/^[\w.]{1,200}$/.test(pkg)) return;
   const phone = svc.phone;
@@ -263,7 +278,6 @@ function pushState() {
     // on: the switch (turned off, CamShare stays loaded but stopped).
     state.camera = svc && svc.camShare ? { ...svc.camShare.state, on: settings.camera.on !== false } : svc ? { on: false } : null;
     state.vcam = svc && svc.vcam ? svc.vcam.view() : svc ? { checked: true, supported: true, on: false } : null;
-    state.rezume = svc && svc.rz ? svc.rz.view : svc ? { ...settings.rezume, connected: false } : null; // ReZume tab (shared/rezume.js)
     state.remote = svc && svc.phoneRemote ? svc.phoneRemote.view
       : svc ? { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: false, live: false, busy: '', message: '', name: '' } } : null;
     state.phoneMedia = svc && svc.nowPlaying ? svc.nowPlaying.view : null;
@@ -597,32 +611,6 @@ function showUpdateWindow() {
   }
 }
 
-// The menu bar's ReZume items: Continue the other side's, Send ours there.
-function rezumeItems() {
-  const h = svc && svc.rz && settings.rezume.tray ? svc.rz.view : null;
-  if (!h || !h.connected) return [];
-  const name = (peer.current && peer.current.name) || t('the other device');
-  const cut = (t) => (t.length > 48 ? t.slice(0, 47) + '…' : t);
-  const items = [];
-  if (h.incoming) items.push({ label: t('Continue {title} from {name}', { title: cut(h.incoming.title || h.incoming.name || h.incoming.appName), name }), click: () => svc.rz.take() });
-  if (h.last && h.send) items.push({ label: t('Send {title} to {name}', { title: cut(h.last.title), name }), click: () => svc.rz.push() });
-  return items;
-}
-
-// The phone through wireless debugging, for ReZume: its app in front, and a tab opened there at once.
-function phoneAdb(b) {
-  if (!b || b.state !== 'ready' || !b.serial) return null;
-  return {
-    ready: true,
-    front: async () => {
-      const r = await b.adb.shell(b.serial, 'dumpsys activity activities | grep -m 1 -E "topResumedActivity|mResumedActivity"', { timeout: 4000 });
-      const m = /\s([\w.]+)\/[\w.$]+/.exec(r.out || '');
-      return m ? m[1] : '';
-    },
-    openUrl: (u) => b.adb.shell(b.serial, `am start -a android.intent.action.VIEW -d '${String(u).replace(/'/g, "'\\''")}'`, { timeout: 6000 }),
-  };
-}
-
 // File Shelf (shared/file-shelf.js): the last files received, opened from the menu bar or Files › Recent.
 // view 'recent' (the menu bar, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
 function showFileShelf(o = {}) {
@@ -660,7 +648,7 @@ function updateTray() {
   const g = (svc && link && link.view()) || { status: {}, hosts: [] };
   const again = !c && g.hosts.length && (g.status.state === 'stopped' || !!g.status.busy);
   const key = JSON.stringify([c && c.name, c && c.transport, phone, again, where, k.linked, k.ble, svc && svc.kvm.locked, settings.keys.lockKeys, k.driveOther, k.beDriven, settings.sharing.on, displayMode(),
-    !!(svc && svc.pcView.isOpen), phoneView, settings.clipboard.enabled, settings.audio.send, settings.app.hud, k.keyboard, settings.files.dragEdge, settings.files.shortcuts, settings.files.copyKeys, rezumeItems().map((i) => i.label),
+    !!(svc && svc.pcView.isOpen), phoneView, settings.clipboard.enabled, settings.audio.send, settings.app.hud, k.keyboard, settings.files.dragEdge, settings.files.shortcuts, settings.files.copyKeys, (plugins ? plugins.trayItems('rezume') : []).map((i) => i.label),
     found.map((d) => [d.id, d.name, d.os]), updates && updates.status.available && updates.status.latest]);
   if (key === trayKey) return;
   trayKey = key;
@@ -696,7 +684,7 @@ function updateTray() {
     again: again ? { label: t(g.status.busy ? 'Take Over {name}' : 'Connect to {name}', { name: g.hosts[0].name }), click: () => actions.connectAgain() } : null,
     disconnect: c ? { label: phone ? t('Disconnect Phone') : t('Disconnect {name}', { name }), click: () => actions.disconnect() } : null,
     update: updates && updates.status.available ? { label: t('TwinDesk {version} available…', { version: updates.status.latest }), click: showUpdateWindow } : null,
-    rezume: rezumeItems(),
+    rezume: plugins ? plugins.trayItems('rezume') : [], // ReZume's items (the ReZume plugin's ctx.tray)
     fileShelf: () => actions.showFileShelf(),
     open: showWindow,
     quit: () => app.quit(),
@@ -880,7 +868,7 @@ app.whenReady().then(() => {
   if (settings.drive.on || (settings.drive.folders || []).length) svc.loadDrive(); // Drive, or shared folders
   require('../shared/drive-wake.js').driveWake((t, fn) => peer.on(`t:${t}`, (m) => fn(m)), () => svc.drive, svc.loadDrive); // a computer's shared folder offered here
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
-  plugins = require('../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } }, legacy: () => settings, t, id: () => id.macId, name: () => id.macName, retry: () => link.poke() }, () => win); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
+  plugins = require('../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } }, legacy: () => settings, settingsChange: (section, partial) => { if (partial) settings[section] = { ...settings[section], ...partial }; store.saveSettings(settings); pushState(); return true; }, language: () => i18n.locale, t, id: () => id.macId, name: () => id.macName, retry: () => link.poke() }, () => win); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
   // Controller sharing (Camera & Controller › Controller, shared/pad-share.js): a controller here plays on the other
   // computer. A Mac has no virtual controller driver: it only sends.
   {
@@ -992,9 +980,6 @@ app.whenReady().then(() => {
     near: { list: () => (svc.ble ? svc.ble.list() : []), invite: (devId) => svc.ble && svc.ble.invite(devId) }, // iPhones linked over Bluetooth
     usbSerials: () => (svc.iosNet ? svc.iosNet.view.devices.filter((d) => d.app).map((d) => d.serial) : []),
   });
-  // ReZume off here (not loaded): still answer the other side's policy, so it shows ReZume as off
-  // here, not missing, and offers nothing.
-  peer.on(`t:${P.T.RZ_POLICY}`, () => { if (!svc.rz && peer.current) peer.sendToClient({ t: P.T.RZ_POLICY, on: false, web: false, docs: false, apps: false, push: false }); });
   // The other side runs an older TwinDesk (shared/appinfo.js): say so once.
   svc.devctl.on('outdated', (o) => {
     const { FEATURES } = require('../shared/appinfo.js');
@@ -1157,94 +1142,47 @@ app.whenReady().then(() => {
       readClipboard: () => cb.readText(), onChange: pushState,
     });
   }
-  // ReZume: what's in use here goes on on the other device, and theirs here (shared/rezume.js), its
-  // offers in the Dock (a Dock icon of their app, dockstub.js), the menu bar and a notification.
-  // Loaded the first time it's turned on: until then nothing is looked at; ipc reaches it through svc.rezume().
-  svc.loadRezume = () => {
-    if (svc.rz || !settings.rezume.on) return svc.rz || null;
-    const { shell } = require('electron');
-    const { ReZume } = require('../shared/rezume.js');
-    const { ReZumeShelf } = require('../shared/rezume-shelf.js');
-    const { DockStub } = require('./dockstub');
-    svc.rzAct = require('./activity').create({ cfg: () => settings.rezume });
-    const name = () => (peer.current && peer.current.name) || 'the other device';
-    svc.rz = new ReZume({
-      link: {
-        on: (t, fn) => peer.on(`t:${t}`, (m) => fn(m)),
-        send: (m) => peer.sendToClient(m),
-        peer: () => (peer.current ? { os: peer.current.os, name: name() } : null),
-        welcome: (fn) => peer.on('client', () => fn()),
-        closed: (fn) => peer.on('closed', () => fn()),
+  // ReZume and other plugins (shared/plugins/rezume): what only this Mac has, served once (shared/app-hooks.js).
+  // ReZume's offers show in the Dock too (a Dock icon of their app, dockstub.js).
+  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o) });
+  Hooks.serve('rezume', {
+    link: {
+      on: (t, fn) => peer.on(`t:${t}`, (m) => fn(m)),
+      send: (m) => peer.sendToClient(m),
+      peer: () => (peer.current ? { os: peer.current.os, name: peer.current.name || 'the other device' } : null),
+      welcome: (fn) => peer.on('client', () => fn()),
+      closed: (fn) => peer.on('closed', () => fn()),
+    },
+    activity: () => require('./activity').create({ cfg: () => settings.rezume }),
+    // Looks only when the app or window in front changed (the helper's frontWatch), not every 1.5 s.
+    watch: () => {
+      let fn = null;
+      svc.helper.on('event', (n) => n === 'front' && fn && fn());
+      svc.helper.on('ready', () => fn && svc.helper.request('frontWatch', { on: true }).catch(() => {})); // a restarted helper watches again
+      return {
+        start: (f) => { fn = f; return svc.helper.request('frontWatch', { on: true }).then((r) => !!r.ax); },
+        stop: () => { fn = null; svc.helper.send('frontWatch', { on: false }); },
+      };
+    },
+    openPhoneApp: (pkg) => openPhoneApp(pkg),
+    phone: () => svc.phone,
+    files: { send: (p, batch) => svc.fileSend.sendBatch([p], 'rezume', batch), expect: (batch, dir) => svc.drop.expectBatch(batch, dir || '', true) },
+    live: { tls: () => server && server.tls, mounter: require('./phonedrive').mounter, wifi: async (kind) => !svc.net || !!(await svc.net.need(kind)) },
+    // An app's window between two computers: ours window by window to a Mac (appsend.js), to a PC through
+    // the shared display (apps.js), exactly as its Apps tab opens them; theirs shown as the PC apps are.
+    window: {
+      canSend: () => true,
+      send: (a) => (peer.current && peer.current.os === P.OS.MAC ? svc.appSend.adopt(a) : svc.apps.adopt(a)),
+      accept: async (on) => {
+        if (on && svc.net && !(await svc.net.need('apps'))) return false;
+        svc.pcApps.acceptReZume(on);
+        return true;
       },
-      cfg: () => settings.rezume,
-      detect: () => svc.rzAct.detect(),
-      // Looks only when the app or window in front changed (the helper's frontWatch), not every 1.5 s.
-      watch: (() => {
-        let fn = null;
-        const onEvent = (n) => n === 'front' && fn && fn();
-        const arm = () => fn && svc.helper.request('frontWatch', { on: true }).catch(() => {});
-        svc.helper.on('event', onEvent);
-        svc.helper.on('ready', arm); // a restarted helper watches again
-        return {
-          start: (f) => { fn = f; return svc.helper.request('frontWatch', { on: true }).then((r) => !!r.ax); },
-          stop: () => { fn = null; svc.helper.send('frontWatch', { on: false }); },
-        };
-      })(),
-      appIcon: (a) => svc.rzAct.appIcon(a),
-      open: { url: (u) => shell.openExternal(u), file: (p) => shell.openPath(p), phoneApp: (pkg) => openPhoneApp(pkg) },
-      sendFile: (p, batch) => !!svc.fileSend.sendBatch([p], 'rezume', batch),
-      expectFile: (batch, dir) => svc.drop.expectBatch(batch, dir || '', true),
-      // Documents opened in place (shared/rzlive.js), the chooser (shared/rzpick.js), and where copies go.
-      cacheDir: path.join(app.getPath('temp'), 'TwinDesk ReZume'),
-      live: (() => {
-        const { LiveShare } = require('../shared/rzlive.js');
-        const ls = new LiveShare({ tls: () => server && server.tls, mounter: require('./phonedrive').mounter });
-        return {
-          share: (p) => ls.share(p),
-          mount: async (info) => {
-            if (svc.net && !(await svc.net.need('folder'))) throw new Error('The other computer could not be reached over Wi-Fi');
-            return ls.mount(info);
-          },
-          stop: () => ls.stop(),
-          shutdown: () => ls.shutdown(),
-        };
-      })(),
-      pick: (o, ways) => require('../shared/rzpick.js').pick(o, ways, { peer: name(), language: i18n.locale }),
-      adb: () => phoneAdb(svc.phone && svc.phone.bridge),
-      phoneApps: () => (svc.phone && svc.phone.apps) || [],
-      save: () => store.saveSettings(settings),
-      // An app's window between two computers: ours streamed window by window (appsend.js), theirs
-      // shown here as the PC apps are (pcapps.js).
-      window: {
-        canSend: () => true,
-        // The way this Mac's apps go there: to a Mac window by window (appsend.js), to a PC through
-        // the shared display (apps.js), exactly as its Apps tab opens them.
-        send: (app) => (peer.current && peer.current.os === P.OS.MAC ? svc.appSend.adopt(app) : svc.apps.adopt(app)),
-        accept: async (on) => {
-          if (on && svc.net && !(await svc.net.need('apps'))) return false;
-          svc.pcApps.acceptReZume(on);
-          return true;
-        },
-        stop: (app) => { svc.appSend.unadopt(app); svc.apps.unadopt(app); },
-      },
-    });
-    svc.rz.on('change', pushState);
-    svc.rz.on('opened', (o) => hud && hud.show('home', { key: o.how === 'sent' ? 'Sent to {name}: {title}' : 'From {name}: {title}', vars: { name: peer.current ? peer.current.name : { key: 'the other computer' }, title: o.title } }));
-    let stub = null;
-    const dock = {
-      show(o, take, dismiss) {
-        if (stub) stub.stop();
-        stub = new DockStub({ id: 'rezume:' + (o.app || o.kind), name: (o.appName || 'ReZume') + ' (ReZume)', icon: o.icon }, (ev) => (ev === 'quit' ? dismiss() : take()));
-        stub.menu([o.title || o.name || o.appName || '']);
-      },
-      hide() { if (stub) { stub.stop(); stub = null; } },
-    };
-    svc.rzShelf = new ReZumeShelf({ rezume: svc.rz, cfg: () => settings.rezume, peerName: name, dock, badge: path.join(__dirname, 'assets', 'sidebar-icon@4x.png') });
-    svc.rz.apply();
-    return svc.rz;
-  };
-  svc.rezume = () => svc.rz || null;
-  svc.loadRezume();
+      stop: (a) => { svc.appSend.unadopt(a); svc.apps.unadopt(a); },
+    },
+    peerName: () => (peer.current && peer.current.name) || 'the other device',
+    shelf: { dock: dockShelf(), badge: path.join(__dirname, 'assets', 'sidebar-icon@4x.png') },
+  });
   svc.kvm.on('where', () => svc.phoneRemote && svc.phoneRemote.refresh());
   const blockEdge = svc.kvm.blockEdge;
   svc.kvm.blockEdge = () => blockEdge() || svc.phoneViews.focused; // moving inside the phone window never crosses
@@ -1377,7 +1315,7 @@ app.whenReady().then(() => {
   svc.drop.on('batch', (b) => {
     liveDone('recv', b.files ? t(b.files === 1 ? 'Received {count} file' : 'Received {count} files', { count: b.files }) : t('Nothing arrived'), b.files ? t('From {name}', { name: peerLabel() }) : '');
     if (b.kind === 'send' && svc.phonePhoto && svc.phonePhoto.arrived(b.placed)) return; // photo: copied; scan: the PDF stays in received files
-    if (svc.rz && svc.rz.received(b)) return; // a document taken here: it opens
+    if (Hooks.call('fileReceived', b)) return; // a plugin took it (ReZume's document: it opens)
     if (b.kind === 'send') hud.show('driven', { key: b.files === 1 ? 'Received {count} file from {name}' : 'Received {count} files from {name}', vars: { count: b.files, name: peer.current ? peer.current.name : { key: 'the other computer' } } });
   });
   // Files on their way, live: the percentage beside the menu bar icon, ↓ coming in, ↑ going out
@@ -1791,9 +1729,7 @@ app.on('before-quit', () => {
   }
   if (svc && svc.mic) svc.mic.shutdown();
   if (svc && svc.batteryAlerts) svc.batteryAlerts.reset();
-  if (svc && svc.rzShelf) svc.rzShelf.shutdown();
   fileShelf?.shutdown();
-  if (svc && svc.rz) svc.rz.shutdown();
   proximityLock?.shutdown();
   quitting = true;
   if (svc && svc.phoneViews) svc.phoneViews.shutdown();

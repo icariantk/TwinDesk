@@ -44,6 +44,8 @@
     electron: { label: 'Open windows of its own', risk: 'high', enforced: true, firstParty: true },
     hooks: { label: 'Answer TwinDesk’s own features where they ask for it', risk: 'medium', enforced: true, firstParty: true },
     app: { label: 'Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)', risk: 'high', enforced: true, firstParty: true },
+    tray: { label: 'Add items to TwinDesk’s menu in the tray', risk: 'low', enforced: true },
+    settings: { label: 'Read and change TwinDesk’s own settings for its feature', risk: 'high', enforced: true, firstParty: true },
   };
   const DESKTOP = Object.keys(CAPS);
 

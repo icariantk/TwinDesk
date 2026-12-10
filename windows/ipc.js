@@ -225,18 +225,6 @@ function setupIpc(ctx) {
     else if (m.do === 'rotate' && ctx.vcam) ctx.vcam.turn();
     else if (m.do === 'mirror' && ctx.vcam) ctx.vcam.setMirror(m.on === true);
   });
-  // ReZume tab (shared/rezume.js): loaded when it's first turned on.
-  handle('setReZume', (m) => change('rezume', m && typeof m === 'object' ? m : {}, () => (ctx.rezume ? ctx.rezume.apply() : ctx.loadReZume())));
-  handle('rezumeDo', (m) => {
-    const h = ctx.rezume;
-    if (!h || !m) return;
-    if (m.a === 'take') h.take();
-    else if (m.a === 'dismiss') h.dismiss();
-    else if (m.a === 'push') h.push();
-    // ReZume › Allowed apps: one app let through or not, or forgotten (no app: the whole list).
-    else if (m.a === 'allow' && typeof m.app === 'string') h.allow(m.list, m.app, m.on === true);
-    else if (m.a === 'forget') h.forget(m.list, typeof m.app === 'string' ? m.app : '');
-  });
   // Remote tab: the phone's Remote page here (shared/phone-remote.js).
   handle('setRemote', (m) => {
     if (!m || typeof m !== 'object') return;
@@ -431,7 +419,7 @@ function setupIpc(ctx) {
     kvm: () => kvm.applyConfig(),
     pcApps: () => { pcApps.apply(); pcApps.input.release(); },
     pcScreen: () => pcScreen.apply(), // Resolution (pair.sync 'res', with a phone): a new session at that size
-    rezume: () => (ctx.rezume ? ctx.rezume.apply() : ctx.loadReZume()),
+    rezume: () => require('../shared/app-hooks.js').emit('settings', 'rezume'), // the ReZume plugin applies it
     remote: () => (ctx.phoneRemote ? ctx.phoneRemote.setAllow(settings.remote.allow) : ctx.loadRemote()),
     terminal: () => { if (ctx.terminal) ctx.terminal.apply(); else ctx.loadTerminal(); sshd.apply(); },
     files: () => { smb.applyMount(); kvm.applyConfig(); fileClip.apply(); },

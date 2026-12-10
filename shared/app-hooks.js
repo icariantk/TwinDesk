@@ -5,15 +5,21 @@
 // undefined while no plugin provides it. One provider per name.
 //   airplayTarget() → this computer's AirPlay name, the receiver switched on first (the AirPlay plugin;
 //                     shared/nativescreen.js: an iPhone's Show screen mirrors there instead)
+//   fileReceived(batch) → true when a plugin took it (ReZume's document): the receivers don't offer it then
 // Services (ctx.app): what only an app's main has, which a plugin asks for by name; the main serves it
 // once, as it would have handed it to the feature.
 //   iphones   {link (the iPhone's session: on, send, current), near {list(), invite(id)} (Bluetooth),
 //             usbSerials() (on a cable)}: TwinDesk iPhone (shared/plugins/iossign)
+//   hud       {show(kind, {key, vars})}: the popup when switching (hud.js), for any plugin
+//   rezume    what ReZume needs of the app (shared/plugins/rezume/main.js says what)
+// Events (any number of listeners): emit(name, ...args), on(name, fn) → off.
+//   settings(section)   the app's settings changed there by something else (a pair's sync, a pair switch)
 'use strict';
 
 const hooks = new Map(); // name -> {owner, fn}
 const services = new Map(); // name -> what the app serves
 const waiting = new Map(); // name -> [resolve]: plugins start before the main has served everything
+const events = new Map(); // name -> Set of fn
 
 module.exports = {
   // → a function that takes it back
@@ -36,5 +42,11 @@ module.exports = {
   service: (name) => services.get(name) || null,
   // → a Promise of it, once the main has served it.
   ready: (name) => (services.has(name) ? Promise.resolve(services.get(name)) : new Promise((r) => { if (!waiting.has(name)) waiting.set(name, []); waiting.get(name).push(r); })),
-  _reset: () => { hooks.clear(); services.clear(); waiting.clear(); },
+  emit(name, ...args) { for (const fn of [...(events.get(name) || [])]) { try { fn(...args); } catch (_) { /* one listener's bug */ } } },
+  on(name, fn) {
+    if (!events.has(name)) events.set(name, new Set());
+    events.get(name).add(fn);
+    return () => events.get(name).delete(fn);
+  },
+  _reset: () => { hooks.clear(); services.clear(); waiting.clear(); events.clear(); },
 };

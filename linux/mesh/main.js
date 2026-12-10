@@ -20,6 +20,7 @@ const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
 const P = require('../../shared/protocol.js');
+const Hooks = require('../../shared/app-hooks.js'); // what plugins and this app give each other
 const { createPhoneBatteryWatch, showDesktopNotification } = require('../../shared/battery-alerts.js');
 const { receivedDir } = require('../../shared/received.js'); // General › Received files
 const CL = require('../../shared/cursorlock.js');
@@ -147,8 +148,6 @@ let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its
 let layoutSync = null; // layout-sync.js: where every paired device sits; the kvm's edges come from it
 let sound = null;
 let mic = null; // Audio › Microphone (shared/mic.js), loaded only while one of its switches is on
-let rezume = null; // ReZume (shared/rezume.js), only once it's turned on, and only with one phone (shared/rezume-solo.js)
-let rezumeShelf = null; // … its notification and taskbar button (shared/rezume-shelf.js)
 let rzSolo = null; // shared/rezume-solo.js: the device ReZume is with (picked on its page; a phone alone without a pick)
 let camShare = null; // Camera tab: a camera picked at the top here, this one's to every computer picked (shared/cam-multi.js)
 let vcam = null; // Camera: the running camera's picture, to the tab and the virtual camera (shared/vcam.js, ../vcam.js)
@@ -249,8 +248,6 @@ function start() {
     get: () => settings.rezume.with,
     set: (v) => { settings.rezume.with = v; saveSettings(); pushState(); },
   } });
-  // ReZume off here (not loaded): still answer the phone's policy, so it shows ReZume as off
-  hub.bus.on(P.T.RZ_POLICY, (m, from) => { if (!rezume && from && from === rzSolo.id()) hub.bus.send(from, { t: P.T.RZ_POLICY, on: false, web: false, docs: false, apps: false, push: false }); });
   link = hub.facade;
   // Overview's controls of the selected device (a computer or a phone), and this computer's for it.
   const { DevCtl } = require('../../shared/devctl.js');
@@ -575,7 +572,7 @@ function start() {
     if (filesRelay.done(b)) return; // a phone's batch for another device: passed on
     live.done('recv', b.files ? t(b.files === 1 ? 'Received {count} file' : 'Received {count} files', { count: b.files }) : t('Nothing arrived'), t('From {name}', { name: fromName(b) }));
     if (b.kind === 'send' && phonePhoto && phonePhoto.arrived(b.placed)) return; // photo: copied; scan: the PDF stays in received files
-    if (rezume && rezume.received(b)) return; // a document taken here with ReZume: it opens
+    if (Hooks.call('fileReceived', b)) return; // a plugin took it (ReZume's document: it opens)
     if (b.kind === 'paste') fileClip.pasted(b);
     else if (b.files) hud.show('driven', { key: b.files === 1 ? 'Received {count} file from {name}' : 'Received {count} files from {name}', vars: { count: b.files, name: fromName(b) } });
   };
@@ -680,7 +677,25 @@ function start() {
     kvm: () => kvm, devctl: () => devctl });
   historyKeeper = new (require('../../shared/histkeeper.js').HistoryKeeper)({ dir: app.getPath('userData'), clip, notifs, changed: pushState });
   loadCamera(); // only while it's on
-  loadReZume(); // only while it's on
+  // ReZume and other plugins (shared/plugins/rezume): what only this app has, served once (shared/app-hooks.js).
+  // ReZume is with one device of the mesh (rzSolo); a document goes through Files, which is the selected
+  // device's, so that device is selected for it (as crossing to it with the pointer does).
+  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o) });
+  const rzUnit = () => (phone && rzSolo.id() ? phone.unit(rzSolo.id()) : null);
+  const toPartner = () => { const to = rzSolo.id(); return !!to && (hub.selectedId === to || !!hub.select(to)); };
+  Hooks.serve('rezume', {
+    link: rzSolo.link,
+    activity: () => { const act = require('../activity').create({ helper }); return { detect: () => act.detect(), appIcon: (a) => act.appIcon(a), stop: () => act.stop && act.stop() }; },
+    openPhoneApp: (pkg, n) => { const u = rzUnit(); if (u) u.views.openApp(pkg, n || (u.phone.apps.find((a) => a.id === pkg) || {}).name); },
+    phone: () => { const u = rzUnit(); return u ? { bridge: u.bridge, apps: u.phone.apps } : null; },
+    files: {
+      send: (p, batch) => toPartner() && fileDrop.sendBatch([p], 'rezume', batch),
+      expect: (batch, dir) => { if (toPartner()) fileRecv.expectBatch(batch, dir || receivedDir(settings, app.getPath('downloads')), 0, false); },
+    },
+    peerName: () => { const pr = rzSolo.link.peer(); return pr ? pr.name : 'the phone'; },
+    shelf: { appIcon: path.join(__dirname, '..', 'assets', 'icon.png') },
+    solo: { blocked: () => rzSolo.blocked(), view: () => rzSolo.view(), choose: (id) => rzSolo.choose(id) },
+  });
   if (settings.drive.on || (settings.drive.folders || []).length) loadDrive(); // Drive, or shared folders
   require('../../shared/drive-wake.js').driveWake((t, fn) => hub.bus.on(t, fn), () => drive, loadDrive); // a computer's shared folder offered here
   // Shared folders (shared/folders-host.js): the File Sharing card, and the sheet the file manager's Share folder opens.
@@ -700,7 +715,7 @@ function start() {
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     scanDocument: () => !!phonePhoto && phonePhoto.scan(), getDrive: () => drive, folders: () => folders, history: (r) => historyKeeper && historyKeeper.act(r), get fileRecv() { return fileRecv; }, clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, padShare: () => padShare, ownSound: () => ownSound, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, hub, link, discovery, screen, clip, kvm, layoutSync, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs, terminal, sshd, apps, pcApps, peerApps, updates, settings, save: saveSettings, push: pushState, buildState,
-    get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, get camShare() { return camShare; }, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get rezume() { return rezume; }, loadReZume, rezumeWith: (id) => rzSolo && rzSolo.choose(id), get vcam() { return vcam; }, setCamera, setCameraFrom, get phoneDrive() { return phoneDrive; }, get nowPlaying() { return nowPlaying; }, get btAudio() { return btAudio; }, loadNowPlaying: () => nowPlaying, loadBtAudio, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
+    get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, get camShare() { return camShare; }, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get vcam() { return vcam; }, setCamera, setCameraFrom, get phoneDrive() { return phoneDrive; }, get nowPlaying() { return nowPlaying; }, get btAudio() { return btAudio; }, loadNowPlaying: () => nowPlaying, loadBtAudio, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
     applyMesh: () => autoJoin && autoJoin.schedule(),
     get proximityLock() { return proximityLock; },
     get net() { return net; }, get wifi() { return wifi; }, applyNet, joinHotspot, openBluetoothSettings,
@@ -740,7 +755,7 @@ function start() {
     connected: (pid) => { const x = hub.sessions.get(pid); return !!x && x.connected; },
   });
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
-  plugins = require('../../shared/plugin-host.js').start({ system: 'linux', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, t, id: () => device.id, name: () => device.name, address: () => ownAddresses()[0], hub }, () => mainWin); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
+  plugins = require('../../shared/plugin-host.js').start({ system: 'linux', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, settingsChange: (section, partial) => { if (partial && !applySettings(settings, section, partial)) return false; saveSettings(); pushState(); return true; }, language: () => i18n.locale, t, id: () => device.id, name: () => device.name, address: () => ownAddresses()[0], hub }, () => mainWin); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
   // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
   meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: device.id, name: () => device.name, os: P.OS.LINUX, devLocal: devctl.local, onChange: pushState });
   // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.
@@ -1670,7 +1685,6 @@ function buildState() {
     modules: require('../../shared/modules.js').view(settings.modules, modulesAtStart), // General › Modules
     deck: deck ? deck.view() : null, // the Deck page: shown while a device has a Deck
     remote: (phoneRemote && phoneRemote.view) || REMOTE_OFF, // Remote tab: the active phone's
-    rezume: { ...(rezume ? rezume.view : { ...settings.rezume, connected: false }), mesh: rzSolo ? rzSolo.blocked() : '', meshWith: rzSolo ? rzSolo.view() : null }, // ReZume tab; mesh: why not (pick a device), and the picker
     camera: camShare ? { ...camShare.state, on: !!settings.camera.on } : { on: false }, // on: the switch (off, it stays loaded but stopped)
     vcam: vcam ? vcam.view() : { checked: true, supported: true, on: false },
     chats: chats ? chats.view() : null, // Messages' WhatsApp, Instagram… conversations
@@ -1997,44 +2011,6 @@ function setCamera(on) {
   }
   tellPhones();
   pushState();
-}
-
-// ReZume (shared/rezume.js) between this computer and a phone, while that phone is the only device
-// connected (shared/rezume-solo.js): between two computers it needs Multi-device off.
-function loadReZume() {
-  if (rezume || !settings.rezume.on) return rezume;
-  try { return loadReZumeNow(); } catch (e) { console.error('[rezume] couldn’t start: ' + (e && e.stack || e)); rezume = null; return null; }
-}
-function loadReZumeNow() {
-  const { shell } = require('electron');
-  const { ReZume } = require('../../shared/rezume.js');
-  const { ReZumeShelf } = require('../../shared/rezume-shelf.js');
-  const { phoneAdb } = require('../../shared/rezume-solo.js');
-  const act = require('../activity').create({ helper });
-  const solo = () => (phone && rzSolo.id() ? phone.unit(rzSolo.id()) : null);
-  const name = () => { const pr = rzSolo.link.peer(); return pr ? pr.name : 'the phone'; };
-  // A document goes through Files, which is the selected device's: the device ReZume is with is
-  // selected for it (as crossing to it with the pointer does).
-  const toPartner = () => { const to = rzSolo.id(); return !!to && (hub.selectedId === to || !!hub.select(to)); };
-  rezume = new ReZume({
-    link: rzSolo.link,
-    cfg: () => settings.rezume,
-    detect: () => act.detect(),
-    appIcon: (a) => act.appIcon(a),
-    open: { url: (u) => shell.openExternal(u), file: (f) => shell.openPath(f), phoneApp: (pkg, n) => { const u = solo(); if (u) u.views.openApp(pkg, n || (u.phone.apps.find((a) => a.id === pkg) || {}).name); } },
-    cacheDir: path.join(app.getPath('temp'), 'TwinDesk ReZume'),
-    pick: (o, ways) => require('../../shared/rzpick.js').pick(o, ways, { peer: name(), language: i18n.locale }),
-    adb: () => { const u = solo(); return phoneAdb(u && u.bridge); },
-    phoneApps: () => { const u = solo(); return (u && u.phone.apps) || []; },
-    sendFile: (p, batch) => toPartner() && !!fileDrop.sendBatch([p], 'rezume', batch),
-    expectFile: (batch, dir) => { if (toPartner()) fileRecv.expectBatch(batch, dir || receivedDir(settings, app.getPath('downloads')), 0, false); },
-    save: saveSettings,
-  });
-  rezume.on('change', pushState);
-  rezume.on('opened', (o) => hud && hud.show('home', { key: o.how === 'sent' ? 'Sent to {name}: {title}' : 'From {name}: {title}', vars: { name: name(), title: o.title } }));
-  rezumeShelf = new ReZumeShelf({ rezume, cfg: () => settings.rezume, peerName: name, appIcon: path.join(__dirname, '..', 'assets', 'icon.png') });
-  rezume.apply();
-  return rezume;
 }
 
 // Remote: made for every phone once it's turned on (or Keyboard's voice typing is).

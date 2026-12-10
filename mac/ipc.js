@@ -602,24 +602,13 @@ function setupIpc(ctx) {
       else if (m.do === 'rotate' && vcam) vcam.turn();
       else if (m.do === 'mirror' && vcam) vcam.setMirror(m.on === true);
     },
-    // ReZume tab (shared/rezume.js): loaded when it's first turned on.
+    // ReZume's switches from a pair (Multi-device's pair switches, a pair's sync): the app's settings
+    // (shared/rezume-settings.js); the ReZume plugin hears of it (shared/app-hooks.js 'settings').
     setRezume(m) {
       if (!m || typeof m !== 'object') return;
-      settings.rezume = require('../shared/rezume.js').normalize({ ...settings.rezume, ...m });
+      settings.rezume = require('../shared/rezume-settings.js').normalize({ ...settings.rezume, ...m });
       save();
-      const r = ctx.rezume();
-      if (r) r.apply();
-      else ctx.loadRezume();
-    },
-    rezumeDo(m) {
-      const r = ctx.rezume();
-      if (!r || !m) return;
-      if (m.a === 'take') r.take();
-      else if (m.a === 'dismiss') r.dismiss();
-      else if (m.a === 'push') r.push();
-      // ReZume › Allowed apps: one app let through or not, or forgotten (no app: the whole list).
-      else if (m.a === 'allow' && typeof m.app === 'string') r.allow(m.list, m.app, m.on === true);
-      else if (m.a === 'forget') r.forget(m.list, typeof m.app === 'string' ? m.app : '');
+      require('../shared/app-hooks.js').emit('settings', 'rezume');
     },
     // Remote tab: the phone's Remote page here (shared/phone-remote.js).
     setRemote(m) {

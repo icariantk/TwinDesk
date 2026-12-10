@@ -2858,5 +2858,8 @@
   "Answer TwinDesk’s own features where they ask for it": "在 TwinDesk 自身功能需要时作出响应",
   "Install TwinDesk on an iPhone or iPad from this computer and keep it from expiring, signed with your own Apple ID. Moved from General › Modules.": "从这台电脑在 iPhone 或 iPad 上安装 TwinDesk 并防止其过期，使用你自己的 Apple ID 签名。已从“通用 › 模块”移到这里。",
   "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)": "使用 TwinDesk 自身拥有的内容（其手机的连接、蓝牙、数据线）",
-  "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "与你所有 TwinDesk 设备的同一个对话：文字、链接、图片和文件，发给所有设备或某一台设备。已从“通用 › 模块”移到这里。"
+  "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "与你所有 TwinDesk 设备的同一个对话：文字、链接、图片和文件，发给所有设备或某一台设备。已从“通用 › 模块”移到这里。",
+  "What's in use on one device, to go on with on the other: a browser tab, a document, a phone app, an app's window. Off until turned on.": "在一台设备上正在使用的内容，到另一台设备上继续：浏览器标签页、文档、手机应用、应用的窗口。在打开之前保持关闭。",
+  "Add items to TwinDesk’s menu in the tray": "向 TwinDesk 托盘菜单添加项目",
+  "Read and change TwinDesk’s own settings for its feature": "读取并更改 TwinDesk 自身为其功能保存的设置"
 });

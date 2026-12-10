@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// ReZume tab (Mac, PC and Linux; with a computer or a phone, shared/rezume.js): go on here with
+// ReZume tab (Mac, PC and Linux; with a computer or a phone): the ReZume plugin's page (manifest ui,
+// ./engine.js); its state and actions through TdPlugin('rezume'). Go on here with
 // the tab, document or phone app in use on the other device, and the other way round. Its switch at
 // the top turns it on (off until then: nothing is looked at, no permission asked). What goes
 // (pages, documents, phone apps, opened here in a window with Mirror apps), which ways, and where
@@ -10,6 +11,11 @@
 'use strict';
 
 (function () {
+  if (!window.TdPlugin) return;
+  const P = window.TdPlugin('rezume');
+  const R = (s) => P.state(s); // ReZume's view (./main.js ctx.state), as state.rezume was
+  const setReZume = (m) => P.call('set', m);
+  const rezumeDo = (m) => P.call('do', m);
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars)
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
@@ -45,9 +51,9 @@
   // build); Cancel leaves ReZume off. True when it took over turning ReZume on.
   let asking = false;
   let drawAsk = () => {};
-  const goWith = (id) => { asking = false; UI.api.rezumeDo({ a: 'with', id }); UI.api.setReZume({ on: true }); drawAsk(); };
+  const goWith = (id) => { asking = false; rezumeDo({ a: 'with', id }); setReZume({ on: true }); drawAsk(); };
   function askWith(on) {
-    const mw = on && UI.state && UI.state.rezume && UI.state.rezume.meshWith;
+    const mw = on && UI.state && R(UI.state) && R(UI.state).meshWith;
     if (!mw || mw.with) return false;
     const devs = mw.devices || [];
     if (!devs.length) return false;
@@ -72,7 +78,7 @@
     return {
       el: wrap,
       update(s, always) {
-        const h = s.rezume;
+        const h = R(s);
         const i = h && h.on && h.receive && h.incoming;
         wrap.hidden = !i || (!always && !h.tab);
         if (!i) return;
@@ -97,11 +103,11 @@
     icon: 'rezume',
     color: 'linear-gradient(#64d2ff, #0a84ff)',
     desc: tr('Pick up where you left off on your other device.'),
-    badge: (s) => (s.rezume && s.rezume.on ? 'on' : ''),
+    badge: (s) => (R(s) && R(s).on ? 'on' : ''),
     master: {
-      get: (s) => !!(s.rezume && s.rezume.on),
-      set: (v) => askWith(v) || UI.api.setReZume({ on: v }),
-      disabled: (s) => !s.rezume,
+      get: (s) => !!(R(s) && R(s).on),
+      set: (v) => askWith(v) || setReZume({ on: v }),
+      disabled: (s) => !R(s),
     },
     build(body) {
       const { api } = UI;
@@ -124,7 +130,7 @@
       withCard.hidden = true;
       // Turned on with no device picked (askWith): the choice, at the top of the tab.
       const askList = UI.el('div');
-      const askCancel = UI.button(tr('Cancel'), () => { asking = false; UI.api.setReZume({ on: false }); drawAsk(); }, 'small');
+      const askCancel = UI.button(tr('Cancel'), () => { asking = false; setReZume({ on: false }); drawAsk(); }, 'small');
       const askCard = UI.card(tr('ReZume with which device?'), [
         UI.row(tr('One device at a time'), tr('ReZume goes on with one device at a time. A computer you choose chooses this one too.'), [askCancel]),
         askList,
@@ -132,7 +138,7 @@
       askCard.hidden = true;
       let askKey = '';
       drawAsk = () => {
-        const mw = UI.state && UI.state.rezume && UI.state.rezume.meshWith;
+        const mw = UI.state && R(UI.state) && R(UI.state).meshWith;
         if (asking && (!mw || mw.with)) asking = false; // picked meanwhile (the picker below, or the other computer)
         const devs = asking ? mw.devices || [] : [];
         const k = asking ? JSON.stringify(devs) : '';
@@ -206,7 +212,7 @@
       body.append(askCard, withCard, note, offer.el, now, info, what, ways, winList.el, fileList.el, where);
 
       return (s) => {
-        const h = s.rezume || {};
+        const h = R(s) || {};
         const mw = h.meshWith;
         const p = mw ? partnerPeer(s, mw) : UI.peer(s);
         const fill = (t) => String(t).replace(/\{(\w+)\}/g, (m, k) => (k in p ? p[k] : m));

@@ -10,9 +10,9 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LAZY = {
-  'windows/main.js': ['nowplaying', 'btaudio', 'terminal', 'gamepad', 'camshare', 'vcam', 'phone-remote', 'rezume', 'rezume-shelf', 'activity', 'mic'],
-  'linux/main.js': ['nowplaying', 'btaudio', 'a2dp', 'terminal', 'gamepad', 'camshare', 'vcam', 'phone-remote', 'rezume', 'rezume-shelf', 'activity', 'mic'],
-  'mac/main.js': ['nowplaying', 'camshare', 'vcam', 'phone-remote', 'rezume', 'rezume-shelf', 'activity', 'mic'],
+  'windows/main.js': ['nowplaying', 'btaudio', 'terminal', 'gamepad', 'camshare', 'vcam', 'phone-remote', 'activity', 'mic'],
+  'linux/main.js': ['nowplaying', 'btaudio', 'a2dp', 'terminal', 'gamepad', 'camshare', 'vcam', 'phone-remote', 'activity', 'mic'],
+  'mac/main.js': ['nowplaying', 'camshare', 'vcam', 'phone-remote', 'activity', 'mic'],
   'windows/mesh/main.js': ['mic'],
   'linux/mesh/main.js': ['mic'],
   'mac/mesh/main.js': ['mic'],
@@ -29,6 +29,14 @@ for (const [file, mods] of Object.entries(LAZY)) {
     for (const m of mods) assert.ok(!new RegExp(`require\\(['"][./]*(shared/)?${m}(\\.js)?['"]\\)`).test(line), `${file} loads ${m} at start: ${line.trim()}`);
   }
   for (const m of mods) assert.ok(new RegExp(`require\\(['"][./]*(shared/)?${m}(\\.js)?['"]\\)`).test(src), `${file}: ${m} is never loaded`);
+}
+
+// ReZume (the ReZume plugin) loads its engine and shelf only once it's turned on, not when the plugin starts.
+{
+  const src = fs.readFileSync(path.join(ROOT, 'shared', 'plugins', 'rezume', 'main.js'), 'utf8');
+  for (const line of src.split('\n')) if (/^(const|let|var)\b.*require\(['"]\.\/(engine|shelf)\.js['"]\)/.test(line)) assert.fail(`the ReZume plugin loads ${line.trim()} at start`);
+  const inLoad = src.slice(src.indexOf('function loadNow()'));
+  assert.ok(/require\('\.\/engine\.js'\)/.test(inLoad) && /require\('\.\/shelf\.js'\)/.test(inLoad), 'the ReZume plugin loads its engine and shelf in loadNow');
 }
 
 // Turned off, Camera stays loaded (stopped): the tab's switch shows the setting, not that it's loaded

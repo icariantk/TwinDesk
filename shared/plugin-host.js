@@ -396,7 +396,7 @@ class PluginHost {
     const file = path.resolve(p.dir, p.m.main);
     if (!inside(p.dir, file)) { p.error = 'main is outside the plugin'; return false; }
     p.error = '';
-    p.live = { stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], onDevices: [], onUp: [], onDown: [], wire: new Map(), page: null, actions: null, state: null };
+    p.live = { stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], onDevices: [], onUp: [], onDown: [], wire: new Map(), page: null, actions: null, state: null, tray: null };
     try {
       if (p.source === 'user') delete require.cache[file]; // switched off and on: its new code
       const mod = require(file);
@@ -472,6 +472,7 @@ class PluginHost {
         os: this.system, mesh: this.mesh, version: this.version, api: M.API,
         name: () => { try { return (this.services.name && this.services.name()) || ''; } catch (_) { return ''; } },
         id: () => { try { return (this.services.id && this.services.id()) || ''; } catch (_) { return ''; } }, // this device's id
+        language: () => { try { return (this.services.language && this.services.language()) || 'en'; } catch (_) { return 'en'; } }, // the app's
       },
       dir: p.dir,
       can,
@@ -563,6 +564,20 @@ class PluginHost {
       // A named place in TwinDesk's own code (shared/app-hooks.js) answered by this plugin.
       ctx.hooks = { provide: (name, fn) => { if (typeof fn === 'function') live.stops.push(Hooks.provide(String(name), p.m.name, (...a) => this._safe(p, fn, ...a))); } };
     }
+    // Items of TwinDesk's own tray (the menu bar's on the Mac): fn() → [{label, click}], read again each time
+    // the menu is made.
+    if (can('tray')) ctx.tray = { items: (fn) => { if (typeof fn === 'function') live.tray = fn; } };
+    // A section of the app's own settings (settings.json), kept where it is (pairs sync it): get() the live
+    // section; set(partial) through the app's own checks, saved and pushed (→ whether it changed);
+    // onChange(fn) when something else changed it (a pair's sync, a pair switch).
+    if (can('settings')) {
+      ctx.appSettings = (section) => ({
+        get: () => { const s = this.services.legacy && this.services.legacy(); return (s && s[section]) || {}; },
+        set: (partial) => !!(this.services.settingsChange && this.services.settingsChange(section, partial)),
+        save: () => { if (this.services.settingsChange) this.services.settingsChange(section, null); }, // changed in place: saved as it is
+        onChange: (fn) => { if (typeof fn === 'function') live.stops.push(Hooks.on('settings', (sec) => sec === section && this._safe(p, fn))); },
+      });
+    }
     // What only the app's main has (shared/app-hooks.js services: iphones …), asked for by name.
     if (can('app')) ctx.app = { service: (name) => Hooks.service(String(name)), ready: (name) => Hooks.ready(String(name)) };
     if (can('helper') && this.services.helper) {
@@ -617,6 +632,17 @@ class PluginHost {
       let acts = {};
       try { acts = M.actions(p.live.actions()); } catch (e) { this.log(`[plugins] ${p.m.id} actions: ${errText(e)}`); }
       for (const [dev, list] of Object.entries(acts)) (out[dev] ||= []).push(...list.map((a) => ({ plugin: p.m.id, bundled: p.m.bundled, ...a })));
+    }
+    return out;
+  }
+
+  // The tray's items from the plugins (ctx.tray), in the order the plugins are listed; one plugin's with its id.
+  trayItems(id) {
+    const out = [];
+    for (const p of this.plugins.values()) {
+      if (!p.live || !p.live.tray || (id && p.m.id !== id)) continue;
+      const items = this._safe(p, p.live.tray);
+      if (Array.isArray(items)) for (const it of items.slice(0, 10)) if (it && typeof it.label === 'string' && typeof it.click === 'function') out.push({ label: it.label.slice(0, 120), click: () => this._safe(p, it.click) });
     }
     return out;
   }
@@ -1075,6 +1101,8 @@ function electronServices(getWin, o = {}) {
     ...(o.legacy ? { legacy: o.legacy } : {}), // the app's settings, for a moved feature's migrate()
     ...(o.name ? { name: o.name } : {}), // this computer's name
     ...(o.id ? { id: o.id } : {}), // this computer's device id
+    ...(o.language ? { language: o.language } : {}), // the app's language
+    ...(o.settingsChange ? { settingsChange: o.settingsChange } : {}), // (section, partial | null) → the app's own apply (null: as it is), save, push
     ...(o.t ? { t: o.t } : {}), // the app's translations (ctx.t, bundled plugins)
     ...(o.retry ? { retry: o.retry } : {}), // reach paired devices again now (ctx.devices.retry)
     electron: require('electron'), // ctx.electron, for a bundled plugin's own windows
