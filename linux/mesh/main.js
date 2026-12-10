@@ -149,7 +149,6 @@ let layoutSync = null; // layout-sync.js: where every paired device sits; the kv
 let sound = null;
 let mic = null; // Audio › Microphone (shared/mic.js), loaded only while one of its switches is on
 let rzSolo = null; // shared/rezume-solo.js: the device ReZume is with (picked on its page; a phone alone without a pick)
-let camShare = null; // Camera tab: a camera picked at the top here, this one's to every computer picked (shared/cam-multi.js)
 let vcam = null; // Camera: the running camera's picture, to the tab and the virtual camera (shared/vcam.js, ../vcam.js)
 let fileDrop = null;
 let fileRecv = null;
@@ -674,6 +673,7 @@ function start() {
     kvm: () => kvm, devctl: () => devctl });
   historyKeeper = new (require('../../shared/histkeeper.js').HistoryKeeper)({ dir: app.getPath('userData'), clip, notifs, changed: pushState });
   loadCamera(); // only while it's on
+  Hooks.serve('camera', { on: () => !!settings.camera.on, hub }); // for the plugins (Camera sharing)
   // ReZume and other plugins (shared/plugins/rezume): what only this app has, served once (shared/app-hooks.js).
   // ReZume is with one device of the mesh (rzSolo); a document goes through Files, which is the selected
   // device's, so that device is selected for it (as crossing to it with the pointer does).
@@ -712,7 +712,7 @@ function start() {
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     scanDocument: () => !!phonePhoto && phonePhoto.scan(), getDrive: () => drive, folders: () => folders, history: (r) => historyKeeper && historyKeeper.act(r), get fileRecv() { return fileRecv; }, clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, ownSound: () => ownSound, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, hub, link, discovery, screen, clip, kvm, layoutSync, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs, terminal, sshd, apps, pcApps, peerApps, updates, settings, save: saveSettings, push: pushState, buildState,
-    get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, get camShare() { return camShare; }, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get vcam() { return vcam; }, setCamera, setCameraFrom, get phoneDrive() { return phoneDrive; }, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
+    get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get vcam() { return vcam; }, setCamera, setCameraFrom, get phoneDrive() { return phoneDrive; }, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
     applyMesh: () => autoJoin && autoJoin.schedule(),
     get proximityLock() { return proximityLock; },
     get net() { return net; }, get wifi() { return wifi; }, applyNet, joinHotspot, openBluetoothSettings,
@@ -1661,7 +1661,7 @@ function buildState() {
     modules: require('../../shared/modules.js').view(settings.modules, modulesAtStart), // General › Modules
     deck: deck ? deck.view() : null, // the Deck page: shown while a device has a Deck
     remote: (phoneRemote && phoneRemote.view) || REMOTE_OFF, // Remote tab: the active phone's
-    camera: camShare ? { ...camShare.state, on: !!settings.camera.on } : { on: false }, // on: the switch (off, it stays loaded but stopped)
+    camera: { on: !!settings.camera.on, from: settings.camera.from || '' }, // the switch and Receive's pick; sharing's state is the Camera sharing plugin's
     vcam: vcam ? vcam.view() : { checked: true, supported: true, on: false },
     chats: chats ? chats.view() : null, // Messages' WhatsApp, Instagram… conversations
     startup: autostart.get(),
@@ -1932,7 +1932,7 @@ function updateTray(s) {
 }
 
 // Audio › Microphone: loaded the first time one of its switches is on (each change applies it).
-// Camera: the selected computer's camera here and this one's there (shared/camshare.js, over the
+// Camera: the selected computer's camera here and this one's there (the Camera sharing plugin, shared/plugins/cam-share, over the
 // hub's facade: the selected device), a phone's through its own stack (phoneview.js openCamera),
 // and the running one's picture to the tab and the virtual camera (shared/vcam.js, ../vcam.js).
 const tellPhones = () => { if (phone) for (const u of phone.all || []) u.bridge._tellPhone(); }; // each phone's Camera page says so
@@ -1945,28 +1945,15 @@ function loadVcam() {
   return vcam;
 }
 
+// Camera's virtual camera, while Camera is on; sharing a computer's camera (to every computer picked, and the one
+// picked at the top here) is the Camera sharing plugin's (shared/plugins/cam-share), on the mesh served below.
 function loadCamera() {
-  if (camShare || !settings.camera.on) return camShare;
-  const { CamShare } = require('../../shared/camshare.js');
-  loadVcam();
-  // One CamShare per connected device (shared/cam-multi.js): this computer's camera goes to every computer it's
-  // shared with that opens it, while the camera picked at the top of Camera (Receive) shows here.
-  const { CamMulti } = require('../../shared/cam-multi.js');
-  camShare = new CamMulti({
-    hub,
-    CamShare,
-    getLanguage: () => i18n.locale,
-    cfg: () => settings.camera,
-    save: saveSettings,
-    popup: (kind, text, presentation) => hud && hud.show(kind, presentation || text),
-    onChange: pushState,
-  });
-  return camShare;
+  if (settings.camera.on) loadVcam();
 }
 
 // Receive: whose camera shows here (Camera's picker at the top), whatever the sidebar selects.
 function setCameraFrom(id) {
-  if (camShare) return camShare.setFrom(id);
+  if (Hooks.call('cameraFrom', id)) return undefined; // Camera sharing's, while it runs
   settings.camera.from = typeof id === 'string' ? id.slice(0, 80) : '';
   saveSettings();
   pushState();
@@ -1976,13 +1963,9 @@ function setCameraFrom(id) {
 function setCamera(on) {
   settings.camera.on = !!on;
   saveSettings();
+  Hooks.emit('settings', 'camera'); // the Camera sharing plugin loads, or stops what it runs
   if (on) loadCamera();
   else {
-    if (camShare) {
-      camShare.closeView();
-      camShare.stopSending();
-      camShare.sendPolicy();
-    }
     if (phone) for (const u of phone.all || []) for (const v of u.views.list()) if (v.kind === 'camera') u.views.close(v.id);
   }
   tellPhones();

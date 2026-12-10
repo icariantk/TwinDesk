@@ -371,21 +371,13 @@ function setupIpc(ctx) {
     ctx.save();
     ctx.push();
   });
-  // Camera tab: the selected computer's camera here, this one's there (shared/camshare.js).
+  // Camera tab: its switch, Receive's pick (Multi-device) and the virtual camera; sharing is the Camera sharing plugin's.
   handle('camera', (m) => {
     if (m && m.do === 'on') return ctx.setCamera(m.on === true); // Camera's switch: loads it, or stops it
     if (m && m.do === 'from') return ctx.setCameraFrom && ctx.setCameraFrom(m.id); // Camera from: whose camera shows here
-    const c = ctx.camShare;
-    if (!c || !m || typeof m !== 'object') return;
-    if (m.do === 'view') { if (typeof m.id === 'string' && c.setFrom) c.setFrom(m.id); c.view(m.show === true); } // id: the camera picked at the top; show: its window too
-    else if (m.do === 'close') c.closeView();
-    else if (m.do === 'share') c.setShare(m.on === true);
-    else if (m.do === 'device') c.setDevice(m.id);
-    else if (m.do === 'shareTo') c.setShareTo(m.to); // who may see it: 'all' or [ids]
-    else if (m.do === 'stop') c.stopSending(typeof m.id === 'string' ? m.id : undefined); // one computer viewing it, or all
-    else if (m.do === 'devices') c.listDevices();
-    // Camera › Virtual camera (shared/vcam.js).
-    else if (m.do === 'virtual' && ctx.vcam) ctx.vcam.setOn(m.on === true);
+    if (!m || typeof m !== 'object') return;
+    // Camera › Virtual camera (shared/vcam.js). Sharing's own actions are the Camera sharing plugin's (shared/plugins/cam-share).
+    if (m.do === 'virtual' && ctx.vcam) ctx.vcam.setOn(m.on === true);
     else if (m.do === 'vcamRemove' && ctx.vcam) ctx.vcam.remove();
     else if (m.do === 'rotate' && ctx.vcam) ctx.vcam.turn();
     else if (m.do === 'mirror' && ctx.vcam) ctx.vcam.setMirror(m.on === true);

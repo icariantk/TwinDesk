@@ -3761,5 +3761,6 @@
   "Phone media": "מדיה בטלפון",
   "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "מה שמתנגן בטלפון, עם הפקדים שלו בדף הטלפון, והמחשב הזה כרמקול ה-Bluetooth של הטלפון.",
   "Controller sharing": "שיתוף בקר",
-  "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "בקר משחק שמחובר למחשב אחד משחק במחשב אחר, כבקר Xbox 360 או DualShock 4 שם."
+  "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "בקר משחק שמחובר למחשב אחד משחק במחשב אחר, כבקר Xbox 360 או DualShock 4 שם.",
+  "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "המצלמה של מחשב אחד במחשב אחר, וגם של iPhone: בכרטיסיית המצלמה, בחלון וכמצלמה וירטואלית שם."
 });

@@ -689,27 +689,15 @@ function setupIpc(ctx) {
       save();
       ctx.pushState();
     },
-    // Camera tab: the selected computer's camera here, this Mac's there (shared/camshare.js). macOS
-    // asks for the camera when sharing is first turned on.
+    // Camera tab: its switch, Receive's pick (Multi-device) and the virtual camera; sharing is the Camera sharing
+    // plugin's (which asks macOS for the camera when sharing is first turned on).
     camera(m) {
       if (m && m.do === 'on') return ctx.setCamera(m.on === true); // Camera's switch: loads it, or stops it
       if (m && m.do === 'from') return ctx.setCameraFrom && ctx.setCameraFrom(m.id); // Camera from: whose camera shows here
-      const { camShare: c, vcam } = ctx.cam();
-      if (!c || !m || typeof m !== 'object') return;
-      const allowed = async () => {
-        const { systemPreferences } = require('electron');
-        const st = systemPreferences.getMediaAccessStatus('camera');
-        return st === 'granted' || (st === 'not-determined' && systemPreferences.askForMediaAccess('camera'));
-      };
-      if (m.do === 'view') { if (typeof m.id === 'string' && c.setFrom) c.setFrom(m.id); c.view(m.show === true); } // id: the camera picked at the top; show: its window too
-      else if (m.do === 'close') c.closeView();
-      else if (m.do === 'share') c.setShare(m.on === true, allowed);
-      else if (m.do === 'device') c.setDevice(m.id);
-      else if (m.do === 'shareTo') c.setShareTo(m.to); // who may see it: 'all' or [ids]
-      else if (m.do === 'stop') c.stopSending(typeof m.id === 'string' ? m.id : undefined); // one computer viewing it, or all
-      else if (m.do === 'devices') c.listDevices();
-      // Camera › Virtual camera (shared/vcam.js).
-      else if (m.do === 'virtual' && vcam) vcam.setOn(m.on === true);
+      const { vcam } = ctx.cam();
+      if (!m || typeof m !== 'object') return;
+      // Camera › Virtual camera (shared/vcam.js). Sharing's own actions are the Camera sharing plugin's (shared/plugins/cam-share).
+      if (m.do === 'virtual' && vcam) vcam.setOn(m.on === true);
       else if (m.do === 'vcamRemove' && vcam) vcam.remove();
       else if (m.do === 'vcamTarget' && vcam) vcam.setTarget(m.target);
       else if (m.do === 'rotate' && vcam) vcam.turn();

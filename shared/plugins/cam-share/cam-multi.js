@@ -13,7 +13,7 @@
 //   const cm = new CamMulti({ hub, CamShare, cfg, save, popup, onChange, getLanguage, log? })
 'use strict';
 
-const P = require('./protocol.js');
+const P = require('../../protocol.js');
 
 const T = P.T;
 const TYPES = [T.CAM_POLICY, T.CAM_OPEN, T.CAM_CLOSE, T.CAM_ANSWER, T.CAM_OFFER, T.CAM_ICE, T.CAM_STATE];

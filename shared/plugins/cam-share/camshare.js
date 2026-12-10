@@ -15,8 +15,8 @@
 'use strict';
 
 const path = require('path');
-const P = require('./protocol.js');
-const I18n = require('./i18n.js');
+const P = require('../../protocol.js');
+const I18n = require('../../i18n.js');
 
 const T = P.T;
 

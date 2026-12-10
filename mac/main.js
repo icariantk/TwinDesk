@@ -274,8 +274,7 @@ function pushState() {
     state.kvm = settings.kvm;
     state.keys = settings.keys;
     state.clipboard = clip ? { ...settings.clipboard, ...clip.view } : null;
-    // on: the switch (turned off, CamShare stays loaded but stopped).
-    state.camera = svc && svc.camShare ? { ...svc.camShare.state, on: settings.camera.on !== false } : svc ? { on: false } : null;
+    state.camera = svc ? { on: settings.camera.on !== false } : null; // the switch; sharing's state is the Camera sharing plugin's
     state.vcam = svc && svc.vcam ? svc.vcam.view() : svc ? { checked: true, supported: true, on: false } : null;
     state.remote = svc && svc.phoneRemote ? svc.phoneRemote.view
       : svc ? { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: false, live: false, busy: '', message: '', name: '' } } : null;
@@ -1028,7 +1027,7 @@ app.whenReady().then(() => {
     return svc.mic;
   };
   svc.loadMic();
-  // Camera tab: the cameras of the two computers (shared/camshare.js; a phone's is phoneViews.openCamera),
+  // Camera tab: the cameras of the two computers (the Camera sharing plugin, shared/plugins/cam-share; a phone’s is phoneViews.openCamera),
   // loaded only while Camera is on. ipc reaches them through svc.cam() (its ctx is a copy of svc).
   // Camera › Virtual camera (shared/vcam.js, vcam.js): the running camera's picture also goes to a
   // camera apps can pick. Also loaded by itself for a web device's camera (TwinDesk Web).
@@ -1047,42 +1046,29 @@ app.whenReady().then(() => {
     svc.vcam.check();
     return svc.vcam;
   };
-  svc.loadCamera = () => {
-    if (svc.camShare || settings.camera.on === false) return svc.camShare || null;
-    const { CamShare } = require('../shared/camshare.js');
-    // A computer, or an iPhone (its app shares its camera the same way); an Android phone's goes through adb.
-    const computer = () => !!peer.current && peer.current.os !== P.OS.ANDROID;
-    svc.loadVcam();
-    svc.camShare = new CamShare({
-      getLanguage: () => i18n.locale,
-      link: {
-        on: (t, fn) => (t === 'welcome' ? peer.on('client', (ctx) => ctx.os !== P.OS.ANDROID && fn()) : peer.on(`t:${t}`, (m) => fn(m))),
-        send: (m) => peer.sendToClient(m),
-        connected: computer,
-        ble: () => !!(peer.current && peer.current.transport === 'ble'),
-        closed: (fn) => peer.on('closed', fn),
-      },
-      cfg: () => settings.camera,
-      save: () => store.saveSettings(settings),
-      popup: (kind, text, presentation) => hud && hud.show(kind, presentation || text),
-      peerName: () => (peer.current && peer.current.name) || 'the other computer',
-      onChange: pushState,
-    });
-    svc.camShare.sendPolicy(); // connected already: the other computer hears whether it's shared
-    return svc.camShare;
-  };
-  svc.cam = () => ({ camShare: svc.camShare || null, vcam: svc.vcam || null });
+  // Camera's virtual camera, while Camera is on; sharing a computer's camera (or an iPhone's) is the Camera
+  // sharing plugin's (shared/plugins/cam-share), on the session served here. An Android phone's goes through adb.
+  svc.loadCamera = () => { if (settings.camera.on !== false) svc.loadVcam(); };
+  Hooks.serve('camera', {
+    on: () => settings.camera.on !== false,
+    peerName: () => (peer.current && peer.current.name) || 'the other computer',
+    link: {
+      on: (t, fn) => (t === 'welcome' ? peer.on('client', (c) => c.os !== P.OS.ANDROID && fn()) : peer.on(`t:${t}`, (m) => fn(m))),
+      send: (m) => peer.sendToClient(m),
+      connected: () => !!peer.current && peer.current.os !== P.OS.ANDROID,
+      ble: () => !!(peer.current && peer.current.transport === 'ble'),
+      closed: (fn) => peer.on('closed', fn),
+    },
+  });
+
+  svc.cam = () => ({ vcam: svc.vcam || null });
   // Camera's switch: on loads it; off, whatever runs stops (the phone's camera too) and nothing is shared.
   svc.setCamera = (on) => {
     settings.camera.on = !!on;
     store.saveSettings(settings);
+    Hooks.emit('settings', 'camera'); // the Camera sharing plugin loads, or stops what it runs
     if (on) svc.loadCamera();
     else {
-      if (svc.camShare) {
-        svc.camShare.closeView();
-        svc.camShare.stopSending();
-        svc.camShare.sendPolicy();
-      }
       for (const v of svc.phoneViews.list()) if (v.kind === 'camera') svc.phoneViews.close(v.id);
     }
     svc.phone.bridge._tellPhone();

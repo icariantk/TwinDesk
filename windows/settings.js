@@ -149,11 +149,11 @@ function normalize(s) {
     })(),
     // ReZume tab (shared/rezume-settings.js; the ReZume plugin): off until turned on; what goes, which ways, where it shows
     rezume: require('../shared/rezume-settings.js').normalize(s.rezume),
-    // Camera tab (shared/camshare.js): this computer's camera to the other one, off until turned
+    // Camera tab (the Camera sharing plugin, shared/plugins/cam-share): this computer's camera to the other one, off until turned
     // on; device: which camera (a deviceId), '' = the default one; virtual: the running camera's
     // picture also goes to the virtual camera (shared/vcam.js), off until turned on; rotate: its
     // picture turned clockwise (0, 90, 180, 270)
-    // on: the Camera tab's switch (camshare.js and vcam.js loaded only while it's on)
+    // on: the Camera tab's switch (Camera sharing and vcam.js run only while it’s on)
     camera: {
       // Off until turned on, even for settings from before it had a switch; rev 9: off once unless shared
       on: (s.rev || 0) < 9 && !bool((s.camera || {}).share, false) ? false : bool((s.camera || {}).on, false),
