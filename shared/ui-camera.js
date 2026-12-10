@@ -18,6 +18,10 @@
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
   let cur = null; // the last state, for the switch at the top
+  // Controller sharing: the plugin's (shared/plugins/pad-share), null while it's off.
+  const padPlugin = () => (window.TdPlugin ? window.TdPlugin('pad-share') : null);
+  const padsOf = (s) => { const p = padPlugin(); return p ? p.state(s) : null; };
+  const setPads = (o) => { const p = padPlugin(); if (p && padsOf(cur)) p.call('set', o); };
   let facing = 'back'; // a phone's camera to start with
 
   // An Android phone's camera comes through wireless debugging; an iPhone shares its own as a
@@ -91,8 +95,8 @@
     badge: (s) => (s.camera && s.camera.sending ? 'warn' : running(s) ? 'on' : ''),
     // The whole page: Camera and Controller both. Each has its own switch in its tab too.
     master: {
-      get: (s) => !!((s.camera && s.camera.on) || (s.pads && s.pads.on)),
-      set: (v) => { UI.api.camera({ do: 'on', on: v }); if (UI.api.setPads) UI.api.setPads({ on: v }); },
+      get: (s) => !!((s.camera && s.camera.on) || (padsOf(s) && padsOf(s).on)),
+      set: (v) => { UI.api.camera({ do: 'on', on: v }); setPads({ on: v }); },
     },
     build(body) {
       const { api, el } = UI;
@@ -201,11 +205,11 @@
       const scanBtn = UI.button(tr('Scan document'), () => api.scanDocument && api.scanDocument());
       const scanRow = UI.row(tr('Scan a document with the phone'), tr('The phone’s camera scans pages into a PDF. It arrives with received files'), [scanBtn]);
       const photoCard = UI.card('', [photoRow, scanRow]);
-      const pads = UI.padCard ? UI.padCard() : null; // Controller sharing (shared/ui-pads.js)
+      const pads = UI.padCard ? UI.padCard() : null; // Controller sharing (the plugin's, shared/plugins/pad-share/ui.js)
       // Two tabs, Camera and Controller, each with its own switch; the page's switch turns both on or off.
       const tabs = pads ? UI.tabbed('camera', [
         { id: 'camera', title: tr('Camera'), cards: [photoCard, picCard, vCard, ourCard, note], toggle: { get: (s) => !!(s.camera && s.camera.on), set: (v) => cam({ do: 'on', on: v }) } },
-        { id: 'controller', title: tr('Controller'), cards: pads.cards, toggle: { get: (s) => !!(s.pads && s.pads.on), set: (v) => api.setPads({ on: v }), disabled: (s) => !s.pads } },
+        { id: 'controller', title: tr('Controller'), cards: pads.cards, toggle: { get: (s) => !!(padsOf(s) && padsOf(s).on), set: (v) => setPads({ on: v }), disabled: (s) => !padsOf(s) } },
       ]) : null;
       if (tabs) body.append(tabs);
       else body.append(photoCard, picCard, vCard, ourCard, note);

@@ -2863,5 +2863,7 @@
   "Add items to TwinDesk’s menu in the tray": "向 TwinDesk 托盘菜单添加项目",
   "Read and change TwinDesk’s own settings for its feature": "读取并更改 TwinDesk 自身为其功能保存的设置",
   "Phone media": "手机媒体",
-  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "手机上正在播放的内容及其在“手机”页面上的控制，以及将这台电脑用作手机的蓝牙音箱。"
+  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "手机上正在播放的内容及其在“手机”页面上的控制，以及将这台电脑用作手机的蓝牙音箱。",
+  "Controller sharing": "共享手柄",
+  "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "插在一台电脑上的游戏手柄可在另一台电脑上使用，在那里作为 Xbox 360 或 DualShock 4 手柄。"
 });

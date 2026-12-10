@@ -2862,5 +2862,7 @@
   "Add items to TwinDesk’s menu in the tray": "Добавлять пункты в меню TwinDesk в трее",
   "Read and change TwinDesk’s own settings for its feature": "Читать и изменять собственные настройки TwinDesk для своей функции",
   "Phone media": "Медиа телефона",
-  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "Что играет на телефоне, с управлением на странице «Телефон», и этот компьютер как Bluetooth-колонка телефона."
+  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "Что играет на телефоне, с управлением на странице «Телефон», и этот компьютер как Bluetooth-колонка телефона.",
+  "Controller sharing": "Общий геймпад",
+  "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Геймпад, подключённый к одному компьютеру, играет на другом — там как контроллер Xbox 360 или DualShock 4."
 });

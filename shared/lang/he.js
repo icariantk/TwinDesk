@@ -3759,5 +3759,7 @@
   "Add items to TwinDesk’s menu in the tray": "להוסיף פריטים לתפריט של TwinDesk במגש",
   "Read and change TwinDesk’s own settings for its feature": "לקרוא ולשנות את ההגדרות של TwinDesk עצמו עבור התכונה שלו",
   "Phone media": "מדיה בטלפון",
-  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "מה שמתנגן בטלפון, עם הפקדים שלו בדף הטלפון, והמחשב הזה כרמקול ה-Bluetooth של הטלפון."
+  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "מה שמתנגן בטלפון, עם הפקדים שלו בדף הטלפון, והמחשב הזה כרמקול ה-Bluetooth של הטלפון.",
+  "Controller sharing": "שיתוף בקר",
+  "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "בקר משחק שמחובר למחשב אחד משחק במחשב אחר, כבקר Xbox 360 או DualShock 4 שם."
 });
