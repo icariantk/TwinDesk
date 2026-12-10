@@ -117,7 +117,6 @@ function applyLocalApi() {
   localApi.apply(!!settings.app.localApi).catch((e) => console.error('[api] ' + e.message)).then(() => pushState());
 }
 let folders = null; // File Sharing › Shared folders and the Share folder sheet (shared/folders-host.js)
-let drop = null; // Drop: one conversation with every device (shared/drop-host.js)
 let plugins = null; // Plugins (shared/plugin-host.js, docs/plugins.md)
 let phoneHub = null; // Calls, Messages and Photos (loadHub); svc.hub is not used: the mesh's hub is `hub`
 let consent = null; // each device's own two-way switches (shared/consent.js)
@@ -336,7 +335,6 @@ function publishState() {
     if (svc && svc.phoneDrive) state.mount = { ...svc.phoneDrive.view, on: !!settings.mount.on };
     if (svc) state.drive = svc.drive ? svc.drive.view() : { on: false, folder: settings.drive.folder || require('path').join(require('os').homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder };
     state.folders = folders ? folders.view() : null; // File Sharing › Shared folders, and the Share folder sheet
-    state.drop = drop ? drop.state() : null; // Drop (shared/drop-host.js): the page asks for the room when rev changes
     state.plugins = plugins ? plugins.view() : null; // Plugins (shared/plugin-host.js)
     if (updates) state.updates = updates.view;
     if (pairSync) pairSync.check();
@@ -1423,10 +1421,8 @@ app.whenReady().then(() => {
       os: (pid) => (pid === id.macId ? P.OS.MAC : known(pid).os || ''),
       connected: (pid) => { const x = hub.sessions.get(pid); return !!x && x.connected; },
     });
-    // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
-    if (!modulesAtStart.includes('drop')) drop = require('../../shared/drop-host.js').start({ selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, hub }, () => win);
-    // Plugins (docs/plugins.md): the features people add, each one with only what it asked for; through the same links as Drop.
-    plugins = require('../../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, t, name: () => id.macName, retry: () => links.poke(), hub }, () => win); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
+    // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
+    plugins = require('../../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, t, id: () => id.macId, name: () => id.macName, retry: () => links.poke(), hub }, () => win); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
     // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
     meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: id.macId, name: () => id.macName, os: P.OS.MAC, devLocal: devctl.local, onChange: pushState });
     // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.

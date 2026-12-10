@@ -130,7 +130,6 @@ const batteryAlerts = createPhoneBatteryWatch({
 let device = null;
 let drive = null; // File Sharing › TwinDesk Drive (shared/drive-host.js createMesh), only once it's on
 let folders = null; // File Sharing › Shared folders and the Share folder sheet (shared/folders-host.js)
-let drop = null; // Drop: one conversation with every device (shared/drop-host.js)
 let plugins = null; // Plugins (shared/plugin-host.js, docs/plugins.md)
 let web = null; // TwinDesk Web (../web.js), beside the mesh as in the one-to-one app
 let screen = null;
@@ -740,10 +739,8 @@ function start() {
     os: (pid) => (pid === device.id ? P.OS.LINUX : ((hub.peers({ indirect: true }).find((x) => x.id === pid) || {}).os || '')),
     connected: (pid) => { const x = hub.sessions.get(pid); return !!x && x.connected; },
   });
-  // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
-  if (!modulesAtStart.includes('drop')) drop = require('../../shared/drop-host.js').start({ selfId: device.id, name: () => device.name, os: P.OS.LINUX, settings: () => settings, save: saveSettings, push: pushState, hub }, () => mainWin);
-  // Plugins (docs/plugins.md): the features people add, each one with only what it asked for; through the same links as Drop.
-  plugins = require('../../shared/plugin-host.js').start({ system: 'linux', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, t, name: () => device.name, address: () => ownAddresses()[0], hub }, () => mainWin); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
+  // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
+  plugins = require('../../shared/plugin-host.js').start({ system: 'linux', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, t, id: () => device.id, name: () => device.name, address: () => ownAddresses()[0], hub }, () => mainWin); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
   // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
   meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: device.id, name: () => device.name, os: P.OS.LINUX, devLocal: devctl.local, onChange: pushState });
   // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.
@@ -1684,7 +1681,6 @@ function buildState() {
     mount: { ...(phoneDrive ? phoneDrive.view : {}), on: settings.mount.on },
     drive: drive ? drive.view() : { on: false, folder: settings.drive.folder || path.join(os.homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder }, // File Sharing › TwinDesk Drive
     folders: folders ? folders.view() : null, // File Sharing › Shared folders, and the Share folder sheet
-    drop: drop ? drop.state() : null, // Drop (shared/drop-host.js): the page asks for the room when rev changes
     plugins: plugins ? plugins.view() : null, // Plugins (shared/plugin-host.js)
     // Calls, Messages and Photos: the settings alone until the hub is loaded (setupHub).
     hub: phoneHub ? phoneHub.view : { ...settings.hub, connected: false },

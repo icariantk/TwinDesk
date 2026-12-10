@@ -61,7 +61,6 @@ contextBridge.exposeInMainWorld('macshare', {
   setTab: call('setTab'),
   setMulti: call('setMulti'),
   setModules: call('setModules'), // General › Modules
-  drop: call('drop'), // Drop (shared/drop-host.js)
   plugin: call('plugin'), // Plugins (shared/plugin-host.js)
   unlocker: call('unlocker'), // Unlock other computers (shared/unlock-client.js)
   soundRoute: call('soundRoute'), soundSpeakers: call('soundSpeakers'), soundOwn: call('soundOwn'), soundVolume: call('soundVolume'), // Audio › the mixer

@@ -2856,5 +2856,6 @@
   "Open windows of its own": "Kendi pencerelerini aç",
   "Answer TwinDesk’s own features where they ask for it": "TwinDesk'in kendi özelliklerine istedikleri yerde yanıt ver",
   "Install TwinDesk on an iPhone or iPad from this computer and keep it from expiring, signed with your own Apple ID. Moved from General › Modules.": "TwinDesk'i bu bilgisayardan bir iPhone veya iPad'e kur ve süresinin dolmasını önle; kendi Apple Kimliğinle imzalanır. Genel › Modüller'den taşındı.",
-  "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)": "TwinDesk'in kendisinde olanı kullan (telefonlarının bağlantıları, Bluetooth, kablolar)"
+  "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)": "TwinDesk'in kendisinde olanı kullan (telefonlarının bağlantıları, Bluetooth, kablolar)",
+  "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "Tüm TwinDesk cihazlarınla tek bir konuşma: metin, bağlantılar, resimler ve dosyalar, herkese veya tek bir cihaza. Genel › Modüller'den taşındı."
 });

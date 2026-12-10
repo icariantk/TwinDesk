@@ -3753,5 +3753,6 @@
   "Open windows of its own": "לפתוח חלונות משלו",
   "Answer TwinDesk’s own features where they ask for it": "לענות לתכונות של TwinDesk עצמו כשהן מבקשות",
   "Install TwinDesk on an iPhone or iPad from this computer and keep it from expiring, signed with your own Apple ID. Moved from General › Modules.": "להתקין את TwinDesk ב-iPhone או ב-iPad מהמחשב הזה ולמנוע את פקיעת התוקף, חתום עם ה-Apple ID שלך. הועבר מ'כללי › מודולים'.",
-  "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)": "להשתמש במה שיש ל-TwinDesk עצמו (חיבורי הטלפונים שלו, Bluetooth, כבלים)"
+  "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)": "להשתמש במה שיש ל-TwinDesk עצמו (חיבורי הטלפונים שלו, Bluetooth, כבלים)",
+  "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "שיחה אחת עם כל מכשירי TwinDesk שלך: טקסט, קישורים, תמונות וקבצים, לכולם או למכשיר אחד. הועבר מ'כללי › מודולים'."
 });

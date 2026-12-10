@@ -1,10 +1,13 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Drop on a computer (shared/drop.js): the room joined to this app's links, and the page's actions.
-// The same on all six apps: Multi-device (the mesh hub: every connected computer and phone is a direct
-// link) and one-to-one (the one session, a computer or a phone).
+// Drop on a computer (./room.js): the room joined to the devices, and the page's actions. The Drop
+// plugin's (./main.js); the same on all six apps: Multi-device (every connected computer and phone is a
+// direct link) and one-to-one (the one session, a computer or a phone).
 //
 //   const drop = dropHost({ selfId, name(), os, dir, settings(), save(), push(),
-//     hub | link,                    hub: */mesh/hub.js; link: {on('welcome' | 'closed' | type, fn), send(m), current}
+//     net | hub | link,              net: {neighbors() → [ids], send(id, m) → bool, isLeaf(id), members() →
+//                                    [{id, name, os, online}], on(type, fn(m, from)), onUp(fn(id))} (the
+//                                    plugin's, from ctx.wire and ctx.devices); hub: */mesh/hub.js;
+//                                    link: {on('welcome' | 'closed' | type, fn), send(m), current}
 //     notify(title, body),           a new message while the window isn't in front (optional)
 //     pick() → Promise<[paths]>,     Attach…: the system's file picker
 //     open(path), reveal(path), downloads() → folder })
@@ -15,7 +18,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { DropRoom, T } = require('./drop.js');
+const { DropRoom, T } = require('./room.js');
 
 const TYPES = [T.HI, T.MSGS, T.MSG, T.DEL, T.WHO];
 // What runs when opened (Windows, the Mac, Linux): a click on one from another device shows it in its
@@ -23,13 +26,19 @@ const TYPES = [T.HI, T.MSGS, T.MSG, T.DEL, T.WHO];
 const RUNS = /\.(exe|com|scr|pif|bat|cmd|ps1|psm1|psd1|vbs|vbe|js|jse|mjs|wsf|wsh|hta|msi|msp|msix|appx|appinstaller|lnk|url|reg|cpl|jar|application|appref-ms|scf|inf|msc|chm|dll|gadget|settingcontent-ms|library-ms|search-ms|iso|img|vhd|vhdx|app|command|tool|terminal|workflow|scpt|applescript|pkg|mpkg|dmg|sh|bash|zsh|csh|ksh|fish|desktop|run|appimage|py|pyw|pl|rb|php|deb|rpm|flatpakref|snap)$/i;
 
 function dropHost(o) {
-  const P = require('./protocol.js');
+  const P = require('../../protocol.js');
   let neighbors;
   let send;
   let isLeaf;
   let members;
   const wire = [];
-  if (o.hub) {
+  if (o.net) {
+    ({ neighbors, send, isLeaf, members } = o.net);
+    wire.push((room) => {
+      for (const t of TYPES) o.net.on(t, (m, from) => room.heard(t, m, from));
+      o.net.onUp((id) => room.up(id));
+    });
+  } else if (o.hub) {
     const hub = o.hub;
     const sess = (id) => (hub.sessions && hub.sessions.get(id)) || null;
     neighbors = () => (hub.bus.connectedIds ? hub.bus.connectedIds() : []);
