@@ -130,7 +130,6 @@ let about = null; // shared/about.js, read once for the About page
 let quitting = false;
 let discovery = null;
 let link = null;
-let padShare = null; // controller sharing with the other computer (shared/pad-share.js)
 let iosNet = null; // shared/iosnet.js: iPhones on a USB cable
 let settings = null;
 const batteryAlerts = createPhoneBatteryWatch({
@@ -260,13 +259,8 @@ function start() {
   require('../shared/drive-wake.js').driveWake((t, fn) => link.on(t, fn), () => drive, loadDrive); // a computer's shared folder offered here
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
   plugins = require('../shared/plugin-host.js').start({ system: 'linux', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, settingsChange: (section, partial) => { if (partial && !applySettings(settings, section, partial)) return false; saveSettings(); pushState(); return true; }, language: () => i18n.locale, t, id: () => device.id, name: () => device.name, address: () => ownAddresses()[0], link }, () => mainWin); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
-  // Controller sharing (Camera & Controller › Controller, shared/pad-share.js): a controller here plays on the other
-  // computer, or its controller here. Nothing runs until it's shared or one is offered.
-  padShare = new (require('../shared/pad-share.js').PadShare)({
-    ...require('../shared/pad-share.js').PadShare.link(link),
-    getSettings: () => settings, save: saveSettings, loadPad: () => require('./gamepad'), onChange: pushState,
-  });
-  link.on('welcome', () => { const c = link.current; if (c && c.deviceId) padShare.hello(c.deviceId); });
+  // The virtual controller driver, for the plugins (Controller sharing: a controller shared to this computer plays here).
+  Hooks.serve('gamepad', { loadPad: () => require('./gamepad') });
   // Shared folders (shared/folders-host.js): the File Sharing card, and the sheet the file manager's Share folder opens.
   folders = require('../shared/folders-host.js').foldersHost({
     settings: () => settings, save: saveSettings, push: pushState, getDrive: () => drive, folders: () => folders, loadDrive,
@@ -474,7 +468,6 @@ function start() {
   web = require('./web').setupWeb({ deck: (bus) => (loadDeck() ? deck.web(bus) : null), settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip, vdd, pcScreen,
     kvm: () => kvm, devctl: () => devctl, loadVcam });
   const ipc = setupIpc({
-    padShare: () => padShare, // Controller sharing
     ownSound: () => ownSound, // This device's extra speakers
     showFileShelf, // File Shelf (shared/file-shelf.js)
     batteryAlerts,
@@ -1393,7 +1386,6 @@ function buildState() {
     mount: { ...(phoneDrive ? phoneDrive.view : {}), on: settings.mount.on },
     drive: drive ? drive.view() : { on: false, folder: settings.drive.folder || path.join(os.homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder },
     folders: folders ? folders.view() : null, // File Sharing › Shared folders, and the Share folder sheet
-    pads: padShare ? padShare.view() : null, // Camera & Controller › Controller (shared/pad-share.js)
     plugins: plugins ? plugins.view() : null, // Plugins (shared/plugin-host.js)
     // Calls, Messages and Photos: the settings alone until the hub is loaded (setupHub).
     hub: hub ? hub.view : { ...settings.hub, connected: false },

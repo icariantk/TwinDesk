@@ -143,7 +143,6 @@ contextBridge.exposeInMainWorld('macshare', {
   setConsent: call('setConsent'), // the matrix: one of this computer's own cells
   unlocker: call('unlocker'), // Unlock other computers (shared/unlock-client.js)
   setMgr: call('setMgr'), // Mesh managers (shared/mesh-mgr.js)
-  setPads: call('setPads'), padState: (st) => ipcRenderer.send('padState', st), // Controllers (shared/pad-share.js)
   debugAsk: call('debugAsk'), // Debug: ask a device of the mesh (or 'self') — shared/debug-start.js
   setDebug: call('setDebug'), // Debug › This computer: who may debug it, Allow any command
   permAct: call('permAct'), // Debug › Requests and Permissions (shared/perm-asks.js)

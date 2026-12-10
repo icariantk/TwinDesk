@@ -37,7 +37,11 @@ setting), the `fileReceived` hook and `system.language()`. Then Phone media: wha
 `appSettings` (Audio's switches) and the `phones` service (the phone's session, Multi-device's phone set,
 the platform's speaker backend), with a `phoneUnit` event for each new phone of the set. The Audio tab's
 phone card stays the app's (`shared/ui-phone-audio.js`): the plugin fills its rows, so the phone's own
-sound route is there with the plugin off.
+sound route is there with the plugin off. Then Controller sharing (Camera & Controller › Controller): its
+pad.* messages stay as they are (`messages`, on `devices`), its settings went into its own file, and the
+main serves only `gamepad` (the platform's virtual controller driver; Multi-device, the UDP input lane).
+Camera itself waits: its tab and switch also drive the phone's camera and the virtual camera, which stay
+the app's.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

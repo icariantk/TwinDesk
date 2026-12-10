@@ -2862,5 +2862,7 @@
   "Add items to TwinDesk’s menu in the tray": "TwinDesk'in sistem tepsisindeki menüsüne öğe ekle",
   "Read and change TwinDesk’s own settings for its feature": "TwinDesk'in kendi ayarlarını özelliği için oku ve değiştir",
   "Phone media": "Telefon medyası",
-  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "Telefonda çalanlar, denetimleri Telefon sayfasında, ve bu bilgisayar telefonun Bluetooth hoparlörü olarak."
+  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "Telefonda çalanlar, denetimleri Telefon sayfasında, ve bu bilgisayar telefonun Bluetooth hoparlörü olarak.",
+  "Controller sharing": "Oyun kumandası paylaşımı",
+  "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Bir bilgisayara takılı oyun kumandası başka bir bilgisayarda, orada Xbox 360 veya DualShock 4 kumandası olarak oynar."
 });

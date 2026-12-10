@@ -13,6 +13,7 @@
 //   hud       {show(kind, {key, vars})}: the popup when switching (hud.js), for any plugin
 //   rezume    what ReZume needs of the app (shared/plugins/rezume/main.js says what)
 //   phones    the phone's session, the PhoneSet, the Bluetooth speaker backend (shared/plugins/phone-media)
+//   gamepad   the virtual controller driver, Multi-device's input lanes (shared/plugins/pad-share)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.
 //   settings(section)   the app's settings changed there by something else (a pair's sync, a pair switch,
 //                       its own page's switch that a plugin's feature hangs on)

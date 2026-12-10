@@ -41,8 +41,6 @@ api.setCell = (from, to, feature, on) => ipcRenderer.send('setCell', { from, to,
 api.termMesh = (o) => ipcRenderer.invoke('termMesh', o); // Terminal: a nickname, or Allow / Decline a computer asking for a shell here
 api.setConsent = (id, feature, dir, on) => ipcRenderer.send('setConsent', { id, feature, dir, on }); // the matrix: one of this Mac's own cells
 api.setMgr = (o) => ipcRenderer.invoke('setMgr', o); // Mesh managers (shared/mesh-mgr.js)
-api.setPads = (o) => ipcRenderer.invoke('setPads', o); // Controllers (shared/pad-share.js)
-api.padState = (st) => ipcRenderer.send('padState', st);
 api.onSendPick = (fn) => ipcRenderer.on('sendPick', (_e, paths) => fn(paths)); // Finder › Send with TwinDesk: which devices
 api.unlocker = (op, arg) => ipcRenderer.send('unlocker', { op, arg }); // Unlock other computers (shared/unlock-client.js)
 api.deckApps = () => ipcRenderer.invoke('deckApps'); // the Deck page's app picker

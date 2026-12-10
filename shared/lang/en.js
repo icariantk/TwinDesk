@@ -2862,5 +2862,7 @@
   "Add items to TwinDesk’s menu in the tray": "Add items to TwinDesk’s menu in the tray",
   "Read and change TwinDesk’s own settings for its feature": "Read and change TwinDesk’s own settings for its feature",
   "Phone media": "Phone media",
-  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker."
+  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.",
+  "Controller sharing": "Controller sharing",
+  "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there."
 });

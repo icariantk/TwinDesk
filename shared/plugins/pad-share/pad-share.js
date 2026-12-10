@@ -5,7 +5,7 @@
 // only sends.
 //   Sending: pick which controller (the window lists the ones it sees) and which computers it plays on; in
 //   Multi-device several at once. Each gets pad.offer {name} (what it is, so it can be picked there), then the
-//   states. The controller is read in this computer's TwinDesk window (the Gamepad API, shared/ui-pads.js)
+//   states. The controller is read in this computer's TwinDesk window (the Gamepad API, ./ui.js)
 //   while it's shared; nothing polls otherwise.
 //   Receiving: the page lists the controllers offered to this computer; the one picked (settings.pads.from)
 //   plays here, only that one. Its states come on the session and, when it is up, on the input lane too
@@ -24,7 +24,7 @@
 //   p.fromWindow(state); p.set({on?, pad?, padName?, to?, receive?, from?, kind?, install?}); p.view(); p.stop()
 'use strict';
 
-const { padBytes } = require('./phone-remote.js');
+const { padBytes } = require('../../phone-remote.js');
 
 const T = { STATE: 'pad.state', OFF: 'pad.off', OFFER: 'pad.offer' };
 const IDLE_MS = 30000; // no state this long from the one playing here: unplugged

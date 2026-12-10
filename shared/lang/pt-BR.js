@@ -3449,5 +3449,7 @@
   "Add items to TwinDesk’s menu in the tray": "Adicionar itens ao menu do TwinDesk na bandeja",
   "Read and change TwinDesk’s own settings for its feature": "Ler e alterar as configurações do próprio TwinDesk para o seu recurso",
   "Phone media": "Mídia do telefone",
-  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "O que toca no telefone, com seus controles na página Telefone, e este computador como alto-falante Bluetooth do telefone."
+  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "O que toca no telefone, com seus controles na página Telefone, e este computador como alto-falante Bluetooth do telefone.",
+  "Controller sharing": "Compartilhar controle",
+  "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Um controle de jogo conectado a um computador joga em outro, como um controle de Xbox 360 ou DualShock 4 lá."
 });

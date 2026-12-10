@@ -1,5 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Camera & Controller › Controller (shared/pad-share.js), one-to-one and Multi-device.
+// Camera & Controller › Controller (./pad-share.js), one-to-one and Multi-device: the Controller sharing
+// plugin's window part (manifest ui), its state and actions through TdPlugin('pad-share'). Without the plugin
+// the Camera page has no Controller tab (it checks UI.padCard).
 //   Receive (first): the controllers other computers share with this one; the one picked plays here as an Xbox 360
 //   or DualShock 4 controller (Windows: the ViGEmBus driver, Install puts it in; Linux: uinput). A Mac can't
 //   receive one: it says so.
@@ -12,6 +14,9 @@
 
 (function () {
   const t = (k, v) => I18n.t(k, v);
+  const plugin = window.TdPlugin('pad-share');
+  const padsOf = (s) => plugin.state(s); // what state.pads was
+  const setPads = (o) => plugin.call('set', o);
   const plat = /^Mac/.test(navigator.platform) ? 'mac' : /^Win/.test(navigator.platform) ? 'win' : 'linux';
   // Standard Gamepad buttons → remote.pad bits 0..13: A B X Y LB RB Back Start L3 R3 Up Down Left Right.
   const BTN = [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15];
@@ -30,7 +35,7 @@
       let b = 0;
       BTN.forEach((k, i) => { if (g.buttons[k] && g.buttons[k].pressed) b |= 1 << i; });
       const val = (i) => (g.buttons[i] ? g.buttons[i].value : 0);
-      UI.api.padState({ b, lx: g.axes[0] || 0, ly: g.axes[1] || 0, rx: g.axes[2] || 0, ry: g.axes[3] || 0, lt: val(6), rt: val(7) });
+      plugin.call('state', { b, lx: g.axes[0] || 0, ly: g.axes[1] || 0, rx: g.axes[2] || 0, ry: g.axes[3] || 0, lt: val(6), rt: val(7) });
     }
     raf = requestAnimationFrame(poll);
   }
@@ -49,19 +54,19 @@
 
     // ---- receive: which controller plays here ----
     const macNote = UI.note('info', t('A Mac can’t receive a controller: macOS has no virtual controller driver. It can share its own with Windows and Linux.'));
-    const recvSw = UI.switch((v) => UI.api.setPads({ receive: v }), { label: t('Let a shared controller play here') });
+    const recvSw = UI.switch((v) => setPads({ receive: v }), { label: t('Let a shared controller play here') });
     const recvRow = UI.row(t('Let a shared controller play here'), t('Games here see an Xbox 360 or DualShock 4 controller'), [recvSw.el || recvSw]);
-    const fromSel = UI.select([], (v) => UI.api.setPads({ from: v }));
+    const fromSel = UI.select([], (v) => setPads({ from: v }));
     fromSel.el.setAttribute('aria-label', t('Controller to receive'));
     const fromRow = UI.row(t('Controller to receive'), t('Only one controller plays here at a time'), [fromSel.el]);
-    const kindSel = UI.select([{ value: 'xbox', label: 'Xbox 360' }, { value: 'ds4', label: 'DualShock 4' }], (v) => UI.api.setPads({ kind: v }));
+    const kindSel = UI.select([{ value: 'xbox', label: 'Xbox 360' }, { value: 'ds4', label: 'DualShock 4' }], (v) => setPads({ kind: v }));
     const kindRow = UI.row(t('Shows up as'), '', [kindSel.el]);
-    const installBtn = UI.button(plat === 'win' ? t('Install driver') : t('Set up'), () => UI.api.setPads({ install: true }));
+    const installBtn = UI.button(plat === 'win' ? t('Install driver') : t('Set up'), () => setPads({ install: true }));
     const driverRow = UI.row(t('Virtual controller'), '', [installBtn]);
     const recvCard = UI.card(t('Receive a controller'), [macNote, recvRow, fromRow, kindRow, driverRow], { cls: 'keep-on' });
 
     // ---- send: this computer's controller to the computers picked ----
-    const padSel = UI.select([], (v) => { want = v; UI.api.setPads({ pad: v, padName: short(v) }); });
+    const padSel = UI.select([], (v) => { want = v; setPads({ pad: v, padName: short(v) }); });
     padSel.el.setAttribute('aria-label', t('Controller to share'));
     const padRow = UI.row(t('Controller to share'), '', [padSel.el]);
     // The computers it plays on, picked in a list (several at once in Multi-device).
@@ -71,12 +76,12 @@
       UI.pickDevices({ title: t('Share my controller with'), devs, sel: (p.to || []).length ? p.to : devs.filter((d) => d.connected).map((d) => d.id), onSave: (to) => then(to === 'all' ? devs.map((d) => d.id) : to) });
     };
     const shareSw = UI.switch((v) => {
-      const p = last && last.pads;
+      const p = last && padsOf(last);
       if (!p) return;
-      if (v && !(p.to || []).length) { shareSw.set(false); return pickWho(p, (to) => UI.api.setPads({ to, share: to.length > 0 })); } // on once they're picked
-      UI.api.setPads({ share: v });
+      if (v && !(p.to || []).length) { shareSw.set(false); return pickWho(p, (to) => setPads({ to, share: to.length > 0 })); } // on once they're picked
+      setPads({ share: v });
     }, { label: t('Share my controller with other computers') });
-    const whoBtn = UI.button(t('Change'), () => last && last.pads && pickWho(last.pads, (to) => UI.api.setPads({ to, share: to.length > 0 })), 'small');
+    const whoBtn = UI.button(t('Change'), () => last && padsOf(last) && pickWho(padsOf(last), (to) => setPads({ to, share: to.length > 0 })), 'small');
     const shareRow = UI.row(t('Share my controller with other computers'), '', [whoBtn, shareSw.el || shareSw]);
     const sendCard = UI.card(t('Share a controller'), [shareRow, padRow], { cls: 'keep-on' });
 
@@ -85,7 +90,7 @@
     window.addEventListener('gamepaddisconnected', redraw);
 
     function paint(s) {
-      const p = s.pads;
+      const p = padsOf(s);
       want = p.pad || '';
       // Controllers here: the picker only when there's more than one.
       const all = pads();
@@ -95,7 +100,7 @@
       padRow.setHint(t('{count} found. Press a button on another to list it too', { count: all.length }));
       const g = chosen();
       const name = g ? short(g.id) : '';
-      if (name && name !== namedAs) { namedAs = name; UI.api.setPads({ padName: name }); } // what the others see it as
+      if (name && name !== namedAs) { namedAs = name; setPads({ padName: name }); } // what the others see it as
       // Where it plays.
       const devs = p.devices || [];
       const to = devs.filter((d) => (p.to || []).includes(d.id));
@@ -142,9 +147,9 @@
         // Computers only: with a phone, an iPhone or iPad (or a TV) in session or picked in the sidebar, the
         // Controller tab is gone.
         const phone = phoneShown(s);
-        sendCard.hidden = recvCard.hidden = !s.pads || phone;
-        if (s.pads && !phone) paint(s);
-        else if (!s.pads) setSending(false); // a controller already shared to computers keeps playing while a phone is shown
+        sendCard.hidden = recvCard.hidden = !padsOf(s) || phone;
+        if (padsOf(s) && !phone) paint(s);
+        else if (!padsOf(s)) setSending(false); // a controller already shared to computers keeps playing while a phone is shown
       },
     };
   };
