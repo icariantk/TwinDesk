@@ -46,7 +46,7 @@ the plugin follows the switch (`appSettings`, the `settings` event), takes Recei
 `cameraFrom` hook), and the main serves only `camera` (its link and the other device's name, or the mesh).
 The Camera page sends sharing's actions to the plugin and reads its state under the app's switch.
 
-Then Terminal, Windows and Linux first (the Mac's is built in its services and moves next): both sides
+Then Terminal, Windows and Linux first, then the Mac (its client and its Remote Login keys, out of its services): both sides
 (`terminal.js`, `sshd.js`) and its page, on a new first-party capability, `pairs` (Multi-device's per-pair
 switches, read and heard), and `shared/plugin-gate.js` (the app's link and mesh, gated, for engines that never let
 go of a listener). Its switches, the nicknames and the requests stay the app's, which pairs sync and the Mac

@@ -375,13 +375,8 @@ function setupIpc(ctx) {
       if (partial && 'keyboard' in partial) (ctx.remote() ? ctx.remote().refresh() : ctx.loadRemote()); // voice typing follows Keyboard
     },
     setTerminal(partial) {
-      const prev = settings.terminal.connectPc;
       setGroup('terminal', partial);
-      ctx.terminal.applySettings();
-      if (settings.terminal.connectPc !== prev) ctx.sshClient.applySettings();
-    },
-    openPcShell() {
-      ctx.sshClient.openShell();
+      require('../shared/app-hooks.js').emit('settings', 'terminal'); // the Terminal plugin applies them
     },
     openSharingSettings() {
       shell.openExternal('x-apple.systempreferences:com.apple.Sharing-Settings.extension');
@@ -729,7 +724,7 @@ function setupIpc(ctx) {
       ctx.proximityLock?.forget(String(deviceId));
       if (ctx.link.hosts.some((h) => h.id === String(deviceId))) return ctx.link.forget(String(deviceId));
       ctx.pairing.forget(String(deviceId));
-      ctx.terminal.forget(String(deviceId));
+      require('../shared/app-hooks.js').emit('forgotten', String(deviceId)); // the Terminal plugin: it may not log in any more
     },
     openSettings(kind) {
       if (SETTINGS_URLS[kind]) shell.openExternal(SETTINGS_URLS[kind]);

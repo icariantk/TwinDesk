@@ -14,12 +14,10 @@ const { SpaceSwitch, SpaceLook, DesktopRefresh } = require('../space-switch');
 const Spaces = require('../../shared/mac-spaces.js');
 const { Clip } = require('./clipboard');
 const { Kvm } = require('./kvm');
-const { Terminal } = require('../terminal');
 const { Drop } = require('../drop');
 const { Smb } = require('../smb');
 const { SmbSet } = require('./smbset');
 const { Apps } = require('../apps');
-const { SshClient } = require('../ssh-client');
 const { AudioHub } = require('../audiohub');
 const { Audio } = require('../audio');
 const { FileSend } = require('../filesend');
@@ -113,7 +111,6 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   });
   kvm = new Kvm({ hub: meshHub, layoutSync, helper, getSettings: s, clipboard, input, drop, fileSend });
   require('../../shared/applog.js').linkStats(() => kvm.linkSample()); // the link's line in the log every 30 s
-  const terminal = new Terminal(server, s, { bus: meshHub.bus, consent }); // every device's key, by its own pair
   const smb = new SmbSet({ Smb, hub: meshHub, helper, getSettings: s, saveSettings: () => store.saveSettings(s()) }); // a folder per device, this Mac's to all (smbset.js)
 
   // This Mac's apps on another computer: their own route (as the camera’s was before shared/plugins/cam-share/cam-multi.js). While apps
@@ -148,34 +145,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
     allows: consent ? () => consent.get(appsServeRoute.targetId, 'apps', 'out') : null }); // the pair of the computer it serves
   appsRef = apps;
   apps.on('change', () => setImmediate(() => { if (!appsBusy()) appsServeRoute.refresh(); })); // free again: the selection (never inside a move)
-  // Terminal, this Mac to another computer: one per computer (shared/papps-mesh.js), each with its own
-  // alias, `ssh twindesk-<name>`, and its own pair's switch; `ssh twindesk` is the selected device's (#313).
-  const SshConfig = require('../../shared/sshconfig.js');
-  const sshClient = require('../../shared/papps-mesh.js').appsSet({
-    selectedId: () => meshHub.selectedId, viewAs: 'getter', empty: { ready: false, why: null, user: null, alias: SshConfig.ALIAS },
-    all: ['applySettings'], selected: ['openShell'],
-  });
-  let sshAlias = (pid, name) => SshConfig.aliasFor(name, pid); // main.js: the mesh's nicknames (shared/term-names.js)
-  const sshUnit = (pid) => {
-    const x = meshHub.sessions.get(pid);
-    if (!x || P.isPhoneOs(x.peerOs)) return;
-    sshClient.ensure(pid, () => {
-      const p = new (require('./phones').ScopedPhonePeer)(meshHub, meshHub.server, null);
-      const u = new SshClient(p, s, {
-        alias: sshAlias(pid, x.displayName()), isDefault: () => meshHub.selectedId === pid,
-        enabled: () => (consent ? consent.get(pid, 'terminal', 'in') : !!s().terminal.connectPc),
-      });
-      p.bind(pid); // after it listens: its 'client' now
-      return u;
-    });
-  };
-  meshHub.bus.onPeer('welcome', sshUnit);
-  for (const x of meshHub.sessions.list()) if (x.connected) sshUnit(x.id);
-  meshHub.on('selected', (pid) => { // `ssh twindesk`: the selected device's, or none
-    const u = sshClient.byId.get(pid);
-    if (u) u.takeDefault();
-    else try { SshConfig.setHost(null); } catch { /* config not writable */ }
-  });
+;
   const audioPeer = new Peer(meshHub.audioRoute(), meshHub.server);
   // Sound: an Audio per device, both ways at once (audioset.js); the audio route stays the microphone's.
   const audio = new AudioSet({ Audio, Peer, hub: meshHub, audioHub: hub, stream, getSettings: s, saveSettings: () => store.saveSettings(s()) });
@@ -276,7 +246,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   for (const x of meshHub.sessions.list()) if (x.connected) sendUnit(x.id);
   kvm.blockEdge = () => pcView.focused || pcApps.focused; // moving inside the PC window never crosses to the PC
 
-  for (const x of [stream, clipboard, kvm, terminal, drop, fileSend, smb, apps, sshClient, audio, pcView, pcApps, notifs, fileClip, appSend]) x.on('change', pushState);
+  for (const x of [stream, clipboard, kvm, drop, fileSend, smb, apps, audio, pcView, pcApps, notifs, fileClip, appSend]) x.on('change', pushState);
   displays.on('change', () => {
     input.releaseAll(); // the shared display moved or changed size mid-press
     pushState();
@@ -304,8 +274,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
 
   return {
     ownSound,
-    setSshAlias: (fn) => { sshAlias = fn; },
-    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, filesRelay, smb, apps, sshClient, audio, audioPeer, pcView, pcApps, hub, fileSend, notifs, history, fileClip, appSend,
+    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, drop, filesRelay, smb, apps, audio, audioPeer, pcView, pcApps, hub, fileSend, notifs, history, fileClip, appSend,
     shutdown() {
       pcView.shutdown();
       pcApps.shutdown();

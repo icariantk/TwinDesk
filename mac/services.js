@@ -13,11 +13,9 @@ const P = require('../shared/protocol.js');
 const Spaces = require('../shared/mac-spaces.js');
 const { Clipboard } = require('./clipboard');
 const { Kvm } = require('./kvm');
-const { Terminal } = require('./terminal');
 const { Drop } = require('./drop');
 const { Smb } = require('./smb');
 const { Apps } = require('./apps');
-const { SshClient } = require('./ssh-client');
 const { AudioHub } = require('./audiohub');
 const { Audio } = require('./audio');
 const { FileSend } = require('./filesend');
@@ -67,11 +65,9 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
   const fileSend = new FileSend(server, s, { outboxFile: require('path').join(require('electron').app.getPath('userData'), 'outbox.json') });
   kvm = new Kvm({ server, helper, getSettings: s, clipboard, input, drop, fileSend });
   require('../shared/applog.js').linkStats(() => kvm.linkSample()); // the link's line in the log every 30 s
-  const terminal = new Terminal(server, s);
   const smb = new Smb({ server, helper, getSettings: s, saveSettings: () => store.saveSettings(s()) });
 
   const apps = new Apps({ server, helper, displays, stream, getSettings: s });
-  const sshClient = new SshClient(server, s);
   const audio = new Audio({ server, hub, stream, getSettings: s, saveSettings: () => store.saveSettings(s()) }); // save: the mixer's routes
   // This Mac's sound on more of its own speakers (Audio › This device › Choose devices), from the helper's capture,
   // which leaves TwinDesk out: nothing played here is heard again.
@@ -88,7 +84,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
   const appSend = new AppSend({ server, helper, displays, getSettings: s }); // This Mac's apps on another computer
   kvm.blockEdge = () => pcView.focused || pcApps.focused; // moving inside the PC window never crosses to the PC
 
-  for (const x of [stream, clipboard, kvm, terminal, drop, fileSend, smb, apps, sshClient, audio, pcView, pcApps, notifs, fileClip, appSend]) x.on('change', pushState);
+  for (const x of [stream, clipboard, kvm, drop, fileSend, smb, apps, audio, pcView, pcApps, notifs, fileClip, appSend]) x.on('change', pushState);
   displays.on('change', () => {
     input.releaseAll(); // the shared display moved or changed size mid-press
     pushState();
@@ -116,7 +112,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
 
   return {
     ownSound,
-    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, smb, apps, sshClient, audio, pcView, pcApps, hub, fileSend, notifs, history, fileClip, appSend,
+    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, drop, smb, apps, audio, pcView, pcApps, hub, fileSend, notifs, history, fileClip, appSend,
     shutdown() {
       pcView.shutdown();
       pcApps.shutdown();

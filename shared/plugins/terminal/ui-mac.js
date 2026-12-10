@@ -1,6 +1,16 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Terminal tab: shells both ways, no passwords — keys travel over the paired link.
+// Terminal tab, the Mac's: shells both ways, no passwords — keys travel over the paired link. The Terminal
+// plugin's window part (./ui.js is Windows' and Linux's): there while it runs. Its switches are the app's settings
+// (setTerminal: pairs sync them); what stands now (./mac/server.js view, ./mac/client.js toPc) and Open are the
+// plugin's (TdPlugin('terminal')). Multi-device's part: shared/ui-term-mesh.js.
 'use strict';
+
+(function () {
+if (!/^Mac/.test(navigator.platform)) return;
+const P = window.TdPlugin('terminal');
+P.places(['terminal']);
+// What state.terminal was: the switches (the app's) with what stands now (the plugin's).
+const T = (s) => { const x = P.state(s); return x && s.terminal ? { ...s.terminal, ...(x.view || {}), toPc: x.toPc || {} } : null; };
 
 UI.tab({
   id: 'terminal',
@@ -11,13 +21,12 @@ UI.tab({
   title: I18n.t('Terminal'),
   desc: I18n.t('Open a shell on the other computer. No passwords needed.'),
   color: 'linear-gradient(#3a3a3c, #1c1c1e)',
+  hidden: (s) => !P.running(s), // the plugin off (Plugins): gone
   badge: (s) => (s.terminal && (s.terminal.allowPc || s.terminal.connectPc) ? 'on' : ''),
-  // General › Modules: switched off with the module (shared/ui-modules.js), back on with it.
-  moduleSwitch: { get: (s) => !!(s.terminal && (s.terminal.allowPc || s.terminal.connectPc)), set: (v) => UI.api.setTerminal({ allowPc: v, connectPc: v }) },
   build(body) {
     const { el, api } = UI;
     const outSw = UI.switch((v) => api.setTerminal({ connectPc: v }), { label: I18n.t('Open shells there') });
-    const shellBtn = UI.button(I18n.t('Open'), () => api.openPcShell(), 'small');
+    const shellBtn = UI.button(I18n.t('Open'), () => P.call('open'), 'small');
     const outRow = UI.row(I18n.t('Open shells on {name} from {me}'), '', [outSw], { literalHint: true });
     const cmdRow = UI.row(I18n.t('In Terminal'), '', [el('code', { class: 'mono', text: 'ssh twindesk' }), shellBtn]);
     const inSw = UI.switch((v) => api.setTerminal({ allowPc: v }), { label: I18n.t('Allow shells here') });
@@ -40,7 +49,7 @@ UI.tab({
     return (s) => {
       if (gridCard) { gridCard.hidden = !s.mesh; if (s.mesh) grid.render(s.matrix); }
       if (tm) tm.render(s.termMesh);
-      const t = s.terminal;
+      const t = T(s);
       if (!t) return;
       const pc = UI.peer(s).name;
       const o = t.toPc || {};
@@ -56,3 +65,4 @@ UI.tab({
     };
   },
 });
+})();

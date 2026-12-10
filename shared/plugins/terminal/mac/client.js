@@ -12,8 +12,8 @@ const os = require('os');
 const path = require('path');
 const { execFile, execFileSync } = require('child_process');
 const { EventEmitter } = require('events');
-const P = require('../shared/protocol.js');
-const SshConfig = require('../shared/sshconfig.js');
+const P = require('../../../protocol.js');
+const SshConfig = require('../../../sshconfig.js');
 
 const SSH_DIR = path.join(os.homedir(), '.ssh');
 const KEY = path.join(SSH_DIR, 'macshare_ed25519');
