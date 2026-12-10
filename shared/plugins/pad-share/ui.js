@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Camera & Controller › Controller (./pad-share.js), one-to-one and Multi-device: the Controller sharing
-// plugin's window part (manifest ui), its state and actions through TdPlugin('pad-share'). Without the plugin
-// the Camera page has no Controller tab (it checks UI.padCard).
+// Controller (./pad-share.js), one-to-one and Multi-device: the Controller sharing plugin's window part
+// (manifest ui), its own page in the sidebar while the plugin runs (and for computers: a phone has none),
+// its state and actions through TdPlugin('pad-share').
 //   Receive (first): the controllers other computers share with this one; the one picked plays here as an Xbox 360
 //   or DualShock 4 controller (Windows: the ViGEmBus driver, Install puts it in; Linux: uinput). A Mac can't
 //   receive one: it says so.
@@ -153,4 +153,24 @@
       },
     };
   };
+
+  // Its own page, after Camera; gone while the plugin is off (turned on, it's there at once).
+  plugin.places(['controller']);
+  UI.tab({
+    id: 'controller',
+    group: 'More',
+    order: 76,
+    title: t('Controller'),
+    icon: 'gamepad',
+    color: 'linear-gradient(#30d158, #248a3d)',
+    desc: t('A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.'),
+    hidden: (s) => !padsOf(s) || phoneShown(s),
+    badge: (s) => { const p = padsOf(s); return p && p.on && (p.playing || (p.share && (p.to || []).length)) ? 'on' : ''; },
+    master: { get: (s) => !!(padsOf(s) && padsOf(s).on), set: (v) => setPads({ on: v }), disabled: (s) => !padsOf(s) },
+    build(body) {
+      const card = UI.padCard();
+      body.append(...card.cards);
+      return (s) => card.update(s);
+    },
+  });
 })();

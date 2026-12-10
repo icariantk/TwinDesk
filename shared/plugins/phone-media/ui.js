@@ -13,6 +13,8 @@
 const TD_PHONE_MEDIA = window.TdPlugin ? window.TdPlugin('phone-media') : null;
 const tdPhoneMediaOf = (s) => (TD_PHONE_MEDIA && TD_PHONE_MEDIA.state(s)) || {}; // {phoneMedia, btAudio}, as state.phoneMedia and state.btAudio were
 const tdPhoneMediaControl = (m) => TD_PHONE_MEDIA && TD_PHONE_MEDIA.call('control', m);
+const tdPhoneMediaOn = (s) => !!(TD_PHONE_MEDIA && TD_PHONE_MEDIA.running(s)); // off (Plugins): its parts are gone
+if (TD_PHONE_MEDIA) TD_PHONE_MEDIA.places(['phone', 'audio', 'general']);
 
 // General › Media controls on the Phone page: the same setting as the Audio tab's, there with or without a
 // phone connected. UI.mediaControlsRow() → {el, update(state)}.
@@ -30,6 +32,8 @@ UI.mediaControlsRow = () => {
   return {
     el: wrap,
     update(s) {
+      wrap.hidden = !tdPhoneMediaOn(s);
+      if (wrap.hidden) return;
       const on = (s.audio || {}).phoneMedia !== false;
       sw.set(on);
       tintSw.set(UI.npTint());
@@ -55,7 +59,10 @@ UI.phoneMediaRows = () => {
   const mediaRow = UI.row(t('Media controls on the Phone page'), '', [media]);
   return {
     rows: [btRow, pickRow, mediaRow],
+    shown: (s) => tdPhoneMediaOn(s),
     update(s) {
+      btRow.hidden = mediaRow.hidden = !tdPhoneMediaOn(s);
+      if (btRow.hidden) { pickRow.hidden = true; return; }
       const a = s.audio || {};
       const b = tdPhoneMediaOf(s).btAudio;
       bt.set(!!(b ? b.on : false));

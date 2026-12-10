@@ -14,6 +14,7 @@
   if (!window.TdPlugin) return;
   const P = window.TdPlugin('iossign');
   const V = (s) => P.state(s); // the plugin's state (./main.js ctx.state: IosSign's view)
+  P.places(['iossign']);
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars)
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
   const mac = /Mac/.test(navigator.platform);

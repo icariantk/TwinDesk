@@ -58,7 +58,8 @@ async function hostTest() {
   h.start();
   let q = JSON.parse(h.pageQuery());
   assert.deepStrictEqual(q.find((x) => x.id === 'withui'), { id: 'withui', page: false, ui: ['ui.js'] });
-  assert.strictEqual(q.find((x) => x.id === 'paged').ui, undefined, 'not enabled: no window code');
+  // On or off, its window code loads (what it adds shows only while it runs: TdPlugin(id).running).
+  assert.deepStrictEqual(q.find((x) => x.id === 'paged').ui, ['p.js'], 'not enabled: its window code all the same');
   await h.act({ do: 'enable', id: 'paged', on: true });
   q = JSON.parse(h.pageQuery());
   assert.deepStrictEqual(q.find((x) => x.id === 'paged').ui, ['p.js']);
@@ -181,7 +182,7 @@ function windowTest() {
   };
   const ctx = {
     UI, I18n: { t: (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? v[k] : m)) },
-    TdPlugin: (id) => ({ state: (s) => (s && s.plugins && s.plugins.state && s.plugins.state[id]) || null, call: (op, args) => calls.push(JSON.parse(JSON.stringify([op, args === undefined ? null : args]))) }),
+    TdPlugin: (id) => ({ state: (s) => (s && s.plugins && s.plugins.state && s.plugins.state[id]) || null, running: (s) => !!(s && s.plugins && s.plugins.state && s.plugins.state[id]), places() {}, call: (op, args) => calls.push(JSON.parse(JSON.stringify([op, args === undefined ? null : args]))) }),
     document: { createElementNS: () => ({ setAttribute() {} }) },
     localStorage: { getItem: () => null, setItem() {} },
     setInterval: () => 0,

@@ -9,6 +9,7 @@
   if (!window.TdPlugin) return;
   const P = window.TdPlugin('drop');
   const D = (s) => P.state(s);
+  P.places(['drop']);
   const tr = (k, v) => I18n.t(k, v);
   const api = () => UI.api; // the app's own helpers (pathsOf, copyText)
   const call = (a) => Promise.resolve(P.call('act', a)).catch(() => null);
@@ -44,6 +45,7 @@
     icon: 'message',
     color: 'linear-gradient(#ffcc00, #ff9500)',
     desc: tr('One conversation with all your devices: messages, links, pictures and files.'),
+    hidden: (s) => !D(s), // the plugin off (Plugins): gone
     master: { get: (s) => !!(D(s) && D(s).on), set: (v) => call({ do: 'set', on: v }) },
     badge: (s) => (D(s) && D(s).on ? (D(s).unread ? String(D(s).unread) : 'on') : ''),
     build(body) {

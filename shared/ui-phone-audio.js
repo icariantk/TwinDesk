@@ -18,7 +18,7 @@ UI.phoneAudioCard = () => {
     update(s) {
       const br = (s.phone && s.phone.bridge) || {};
       viaRow.hidden = !br.soundMode; // a computer from before the choice
-      card.hidden = !UI.isPhone(s) || (viaRow.hidden && !media);
+      card.hidden = !UI.isPhone(s) || (viaRow.hidden && !(media && media.shown(s)));
       if (card.hidden) return;
       const phone = (s.phone && s.phone.connected && s.phone.connected.name) || t('the phone');
       if (!viaRow.hidden) {
