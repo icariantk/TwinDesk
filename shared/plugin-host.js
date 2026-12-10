@@ -145,6 +145,9 @@ class PluginHost {
     });
     for (const type of this.wired) this._listen(type);
     for (const id of this.net.ids()) this._sayHi(id);
+    // Devices already connected (a main that starts its links before the plugins, as the Mac's Multi-device
+    // one does): the plugins hear of them now, not at the next one that comes or goes.
+    if (this.net.ids().length) this._devicesChanged();
   }
 
   // The plugins on with 'peer' or remote tools, as the other devices are told.
