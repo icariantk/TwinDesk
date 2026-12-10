@@ -287,11 +287,11 @@ function publishState() {
       state.input.lockError = lockKey.error;
     }
     if (kvm && svc) svc.fileClip.syncConnected(kvm.hub.bus.connectedIds().length > 0); // the file shortcuts too
-    if (svc) state.terminal = { ...settings.terminal, ...svc.terminal.view, toPc: svc.sshClient.view };
+    if (svc) state.terminal = { ...settings.terminal }; // its switches; what stands now is the Terminal plugin's
     if (svc && hub) state.termMesh = require('../../shared/term-mesh.js').termMeshView({ // the Terminal page's computers (shared/ui-term-mesh.js)
       selfId: state.macId, selfName: state.macName, consent, pairSync, names: termNames,
       devices: () => hub.peers({ indirect: true }).map((d) => ({ id: d.id, name: d.name, os: d.os, connected: !!d.connected })),
-      unit: (pid) => { const u = svc.sshClient.byId.get(pid); return u ? { ready: !!u.status.ready, why: u.status.why || '' } : null; },
+      unit: (pid) => Hooks.call('terminalUnit', pid) || null, // the Terminal plugin's (none while it's off)
     });
     if (svc) state.files = { ...settings.files, ...svc.drop.view, ...svc.fileSend.view, clip: svc.fileClip.view };
     if (svc) state.notifs = { ...settings.notifs, ...svc.notifs.view };
@@ -925,8 +925,6 @@ app.whenReady().then(() => {
   consent.on('change', () => { // a device's pair: its policies (and its Terminal key) again
     svc.clipboard.applySettings();
     svc.notifs.applySettings();
-    svc.terminal.applySettings();
-    svc.sshClient.applySettings();
     svc.pcApps.applySettings();
     pushState();
   });
@@ -1316,7 +1314,7 @@ app.whenReady().then(() => {
     apps: (dir, on) => (dir === 'out' ? actions.setApps({ offer: on }) : actions.setPcApps({ on })),
     audio: (dir, on) => actions.setAudio({ [dir === 'out' ? 'send' : 'receive']: on }),
     cursor: (dir, on) => actions.setKvm({ [dir === 'out' ? 'driveOther' : 'beDriven']: on }),
-    terminal: (dir, on) => { actions.setTerminal({ [dir === 'out' ? 'allowPc' : 'connectPc']: on }); if (dir === 'in') svc.sshClient.applySettings(); }, // already set: setTerminal sees no change
+    terminal: (dir, on) => { actions.setTerminal({ [dir === 'out' ? 'allowPc' : 'connectPc']: on }); Hooks.emit('settings', 'terminal'); }, // already set: setTerminal sees no change, the Terminal plugin applies it
     files: (dir, on) => actions.setFiles({ acceptDrops: on }),
   };
   // Per pair (shared/pairsync-mesh.js): every device's pair on its own session; the settings hold the pair of
@@ -1338,17 +1336,10 @@ app.whenReady().then(() => {
       bus: hub.bus, mesh, selfId: id.macId, settings: () => settings, save: () => store.saveSettings(settings),
       isPhone: (pid) => { const x = hub.sessions.get(pid); return !!x && P.isPhoneOs(x.peerOs); },
       names: () => Object.fromEntries([[id.macId, id.macName], ...hub.peers({ indirect: true }).filter((d) => !P.isPhoneOs(d.os)).map((d) => [d.id, d.name || ''])]),
-      onChange: (ids) => {
-        for (const pid of ids) {
-          const u = svc.sshClient.byId.get(pid);
-          const x = hub.sessions.get(pid);
-          if (u && x) u.rename(termNames.alias(pid, x.displayName()));
-        }
-        pushState();
-      },
+      onChange: (ids) => { Hooks.emit('termNames', ids); pushState(); }, // the Terminal plugin: each one's alias again
     });
-    svc.setSshAlias((pid, name) => termNames.alias(pid, name));
-    for (const [pid, u] of svc.sshClient.byId) { const x = hub.sessions.get(pid); if (x) u.rename(termNames.alias(pid, x.displayName())); }
+    // The mesh and the nicknames, for the plugins (Terminal: a shell on each computer from here, and here from each).
+    Hooks.serve('terminal', { server: peer, hub, names: termNames, scopedPeer: () => new (require('./phones').ScopedPhonePeer)(hub, hub.server, null) });
   }
   // The whole mesh's two-way switches, every device telling the others (shared/mesh-edges.js): the
   // Multi-device tab's matrix. The features whose pair each device's features read (shared/consent.js).
@@ -1371,7 +1362,7 @@ app.whenReady().then(() => {
       connected: (pid) => { const x = hub.sessions.get(pid); return !!x && x.connected; },
     });
     // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
-    plugins = require('../../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, settingsChange: (section, partial) => { if (partial) settings[section] = { ...settings[section], ...partial }; store.saveSettings(settings); pushState(); return true; }, language: () => i18n.locale, t, id: () => id.macId, name: () => id.macName, retry: () => links.poke(), hub }, () => win); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
+    plugins = require('../../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, settingsChange: (section, partial) => { if (partial) settings[section] = { ...settings[section], ...partial }; store.saveSettings(settings); pushState(); return true; }, language: () => i18n.locale, t, id: () => id.macId, name: () => id.macName, retry: () => links.poke(), hub, pairs: { get: (pid, f, dir) => consent.get(pid, f, dir), on: (fn) => { consent.on('change', fn); return () => consent.off('change', fn); } } }, () => win); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
     // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
     meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: id.macId, name: () => id.macName, os: P.OS.MAC, devLocal: devctl.local, onChange: pushState });
     // Each computer's UDP input lane, for the plugins (Controller sharing); a Mac has no virtual controller driver.

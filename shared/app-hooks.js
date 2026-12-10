@@ -17,7 +17,8 @@
 //   phones    the phone's session, the PhoneSet, the Bluetooth speaker backend (shared/plugins/phone-media)
 //   gamepad   the virtual controller driver, Multi-device's input lanes (shared/plugins/pad-share)
 //   camera    Camera's switch, the link or the mesh (shared/plugins/cam-share)
-//   terminal  the link, Multi-device's mesh and nicknames, Windows' PowerShell runner (shared/plugins/terminal)
+//   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
+//             Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.
 //   settings(section)   the app's settings changed there by something else (a pair's sync, a pair switch,
 //                       its own page's switch that a plugin's feature hangs on)

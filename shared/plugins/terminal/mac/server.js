@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Terminal, PC -> Mac: the PC's public key arrives over
+// Terminal, another computer -> this Mac (the Terminal plugin's, shared/plugins/terminal): the PC's public key arrives over
 // the paired link and goes into ~/.ssh/authorized_keys with a `macshare:<pcId>` marker; the Mac
 // answers with its user, port and host keys so the PC never has to trust-on-first-use.
 //
@@ -11,7 +11,7 @@ const os = require('os');
 const net = require('net');
 const path = require('path');
 const { EventEmitter } = require('events');
-const P = require('../shared/protocol.js');
+const P = require('../../../protocol.js');
 
 const SSH_DIR = path.join(os.homedir(), '.ssh');
 const AUTH_KEYS = path.join(SSH_DIR, 'authorized_keys');
@@ -83,7 +83,12 @@ class Terminal extends EventEmitter {
       server.on(`t:${P.T.SSH_FORGET}`, (_m, ctx) => forget(ctx.deviceId));
     }
     this.refresh();
-    setInterval(() => this.refresh(), 15000);
+    this.timer = setInterval(() => this.refresh(), 15000);
+  }
+
+  // The Terminal plugin turned off: no more looking at Remote Login.
+  stop() {
+    clearInterval(this.timer);
   }
 
   get allow() {
@@ -160,6 +165,15 @@ class Terminal extends EventEmitter {
     }
     this._answerCurrent();
     this.emit('change');
+  }
+
+  // Every key it let in out (the Terminal plugin turned off: nobody opens a shell here while it's off).
+  revokeAll() {
+    for (const l of readKeys()) {
+      const m = / macshare:([A-Za-z0-9._-]+)$/.exec(l);
+      if (m) this._remove(m[1]);
+    }
+    this.keys.clear();
   }
 
   // A PC was forgotten: it may not log in any more.

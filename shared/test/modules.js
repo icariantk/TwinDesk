@@ -19,7 +19,7 @@ assert.ok(M.pageOff(['web'], 'wd-overview'));
 assert.ok(!M.pageOff(['web'], 'general'));
 
 // Scripts: a module's own is skipped, a shared one stays while any of its modules is on.
-assert.ok(!M.scriptOn(['terminal'], 'ui-terminal.js'));
+assert.ok(M.MOVED.includes('terminal') && !M.IDS.includes('terminal'), 'Terminal is a plugin everywhere');
 for (const src of ['../shared/cursor-portals.js', 'ui-cursor-portals.js']) {
   assert.ok(!M.scriptOn(['cursor'], src), `${src} follows the cursor module`);
   assert.ok(M.scriptOn([], src), `${src} loads when the cursor module is enabled`);

@@ -1,12 +1,13 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Terminal as a plugin (shared/plugins/terminal, Windows and Linux) with stand-in engines, and what it stands on:
+// Terminal as a plugin (shared/plugins/terminal: Windows, Linux and the Mac) with stand-in engines, and what it stands on:
 // ctx.pairs (Multi-device's per-pair switches, the host's 'pairs' capability) and shared/plugin-gate.js.
 // One-to-one: the server side made at start, this computer → the other only once its switch is on (the app's
 // 'settings' event), each applied again when the switches change; Set up and Open Terminal; a forgotten device's
 // keys taken out; turned off: its keys taken out (not on quit), and the session's messages no longer reach it.
 // Multi-device: one Terminal per computer, each with its nickname's alias and its own pair's switch; the selected
 // one takes `ssh twindesk`; renamed with the nicknames; the server side reads each pair; a pair changed: both
-// again; the page's unit hook. A module that was off stays off. Run with: node shared/test/plugin-terminal.js
+// again; the page's unit hook. The Mac the same, with its own engines (Remote Login: no Set up), one-to-one
+// and Multi-device (a client per computer on its own peer). A module that was off stays off. Run with: node shared/test/plugin-terminal.js
 'use strict';
 
 const assert = require('assert');
@@ -235,14 +236,110 @@ async function multiDevice() {
   assert.strictEqual(Hooks.call('terminalUnit', 'a'), undefined);
 }
 
+// The Mac: ./mac/server.js (keys into authorized_keys for Remote Login) and ./mac/client.js.
+function macEngines() {
+  const made = { server: [], client: [] };
+  class MacServer extends EventEmitter {
+    constructor(peer, getSettings, mesh) { super(); Object.assign(this, { peer, getSettings, mesh, calls: [] }); made.server.push(this); }
+    applySettings() { this.calls.push('apply'); }
+    forget(id) { this.calls.push(['forget', id]); }
+    revokeAll() { this.calls.push('revokeAll'); }
+    stop() { this.calls.push('stop'); }
+    get view() { return { remoteLogin: true, installed: 1 }; }
+  }
+  class MacClient extends EventEmitter {
+    constructor(peer, getSettings, mesh) { super(); Object.assign(this, { peer, getSettings, mesh, calls: [], status: { ready: true, why: null } }); made.client.push(this); }
+    applySettings() { this.calls.push('apply'); }
+    openShell() { this.calls.push('open'); }
+    rename(a) { this.calls.push(['rename', a]); }
+    takeDefault() { this.calls.push('default'); }
+    get view() { return { ready: true, user: 'me' }; }
+  }
+  return { made, MacServer, MacClient };
+}
+
+async function mac() {
+  Hooks._reset();
+  const settings = { terminal: { allowPc: true, connectPc: true } };
+  const { made, MacServer, MacClient } = macEngines();
+  const peer = fakeLink();
+  Hooks.serve('terminal', { server: peer });
+  const c = context(settings, null);
+  c.ctx.system.os = 'mac';
+  await main.activate(c.ctx, { MacServer, MacClient });
+  const [server] = made.server;
+  const [client] = made.client;
+  assert.strictEqual(server.getSettings().terminal, settings.terminal, 'the live switches');
+  assert.strictEqual(server.mesh, undefined, 'one-to-one');
+  assert.deepStrictEqual(c.page(), { view: { remoteLogin: true, installed: 1 }, toPc: { ready: true, user: 'me' } });
+  // Through the plugin: the peer's messages; Open; the switches (its page, a pair's switch); a forgotten device.
+  let keys = 0;
+  server.peer.on('t:ssh.key', () => { keys += 1; });
+  peer.emit('t:ssh.key', {});
+  c.handlers.open();
+  assert.deepStrictEqual(client.calls, ['open']);
+  Hooks.emit('settings', 'terminal');
+  assert.deepStrictEqual([server.calls.at(-1), client.calls.at(-1)], ['apply', 'apply']);
+  Hooks.emit('forgotten', 'pc-1');
+  assert.deepStrictEqual(server.calls.at(-1), ['forget', 'pc-1']);
+  // Turned off: no more looking at Remote Login, its keys out; the peer no longer reaches it.
+  server.calls.length = 0;
+  c.stop();
+  assert.deepStrictEqual(server.calls, ['stop', 'revokeAll']);
+  peer.emit('t:ssh.key', {});
+  assert.strictEqual(keys, 1);
+}
+
+async function macMulti() {
+  Hooks._reset();
+  const settings = { terminal: { allowPc: true, connectPc: true } };
+  const { made, MacServer, MacClient } = macEngines();
+  const hub = new EventEmitter();
+  hub.selectedId = 'w';
+  const sessions = new Map([['w', { connected: true, peerOs: 'win', displayName: () => 'Ryzen9' }], ['p', { connected: true, peerOs: 'ios', displayName: () => 'iPhone' }]]);
+  sessions.list = () => [...sessions.entries()].map(([id, x]) => ({ id, ...x }));
+  hub.sessions = sessions;
+  const welcome = [];
+  hub.bus = { on() {}, onPeer: (e, fn) => e === 'welcome' && welcome.push(fn), send: () => true, connectedIds: () => ['w'] };
+  const bound = [];
+  const pairsBus = new EventEmitter();
+  const pairs = { get: (id, f, dir) => f === 'terminal' && (dir === 'in' ? id === 'w' : id === 'l'), onChange: (fn) => pairsBus.on('change', fn) };
+  Hooks.serve('terminal', { server: fakeLink(), hub, names: { alias: (id, name) => 'twindesk-' + name.toLowerCase() }, scopedPeer: () => { const p = fakeLink(); p.bind = (id) => bound.push(id); return p; } });
+  const c = context(settings, pairs);
+  c.ctx.system.os = 'mac';
+  await main.activate(c.ctx, { MacServer, MacClient });
+  const [server] = made.server;
+  assert.strictEqual(server.mesh.consent.get('l', 'terminal', 'out'), true, 'each device’s own pair');
+  assert.strictEqual(server.mesh.consent.get('l', 'clipboard', 'out'), false, 'its own feature only');
+  // A client per computer there (not the iPhone), bound to it after it listens.
+  assert.deepStrictEqual(made.client.map((u) => u.mesh.alias), ['twindesk-ryzen9']);
+  assert.deepStrictEqual(bound, ['w']);
+  assert.strictEqual(made.client[0].mesh.enabled(), true);
+  // Another computer connects.
+  sessions.set('l', { connected: true, peerOs: 'linux', displayName: () => 'nitro' });
+  welcome[0]('l');
+  assert.deepStrictEqual(made.client.map((u) => u.mesh.alias), ['twindesk-ryzen9', 'twindesk-nitro']);
+  assert.strictEqual(made.client[1].mesh.enabled(), false);
+  hub.emit('selected', 'l');
+  assert.strictEqual(made.client[1].calls.at(-1), 'default');
+  Hooks.emit('termNames', ['l']);
+  assert.deepStrictEqual(made.client[1].calls.at(-1), ['rename', 'twindesk-nitro']);
+  pairsBus.emit('change', 'l');
+  assert.strictEqual(server.calls.at(-1), 'apply');
+  assert.deepStrictEqual(Hooks.call('terminalUnit', 'w'), { ready: true, why: '' });
+  c.stop();
+  welcome[0]('x');
+  assert.strictEqual(made.client.length, 2, 'stopped: the mesh no longer reaches it');
+}
+
 function manifest() {
   assert.deepStrictEqual(main.migrate({ modules: { off: ['terminal'] } }), { $enabled: false });
   assert.deepStrictEqual(main.migrate({ modules: { off: [] } }), {});
   const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'plugins', 'terminal', 'twindesk-plugin.json'), 'utf8'));
   const r = M.manifest(raw, { bundled: true });
   assert.ok(r.ok, r.why);
-  for (const sys of ['win', 'linux']) assert.ok(M.fit(r.m, sys, '3.3.4').ok, sys);
-  assert.strictEqual(M.fit(r.m, 'mac', '3.3.4').ok, false, 'the Mac’s is still the app’s');
+  for (const sys of ['mac', 'win', 'linux']) assert.ok(M.fit(r.m, sys, '3.3.4').ok, sys);
+  assert.deepStrictEqual(r.m.ui, ['ui.js', 'ui-mac.js']);
   assert.strictEqual(M.fit(M.manifest(raw).m, 'linux', '3.3.4').ok, false, 'pairs and settings are first-party');
 }
 
@@ -252,6 +349,8 @@ function manifest() {
   await oneToOne();
   await quitting();
   await multiDevice();
+  await mac();
+  await macMulti();
   manifest();
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('plugin-terminal: ok');

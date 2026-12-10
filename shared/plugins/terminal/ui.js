@@ -7,6 +7,7 @@
 'use strict';
 
 (function () {
+if (/^Mac/.test(navigator.platform)) return; // the Mac's: ./ui-mac.js
 const P = window.TdPlugin('terminal');
 P.places(['terminal']);
 const WIN = /^Win/.test(navigator.platform);
