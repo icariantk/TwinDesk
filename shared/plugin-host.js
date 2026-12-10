@@ -992,9 +992,10 @@ class PluginHost {
   // window is open: they're there after a restart).
   pageQuery() {
     const pages = [...this.plugins.values()].filter((p) => p.m.page && p.fit.ok)
-      .map((p) => ({ id: p.m.id, title: p.m.page.title, icon: p.m.page.icon, desc: p.m.page.desc, bundled: p.m.bundled, ...(p.m.ui.length && this.enabled(p) ? { ui: p.m.ui } : {}) }));
-    // A bundled plugin's window scripts and styles (manifest ui), loaded by shared/plugin-ui.js while it's enabled.
-    for (const p of this.plugins.values()) if (!p.m.page && p.m.ui.length && p.fit.ok && this.enabled(p)) pages.push({ id: p.m.id, page: false, ui: p.m.ui });
+      .map((p) => ({ id: p.m.id, title: p.m.page.title, icon: p.m.page.icon, desc: p.m.page.desc, bundled: p.m.bundled, ...(p.m.ui.length ? { ui: p.m.ui } : {}) }));
+    // A bundled plugin's window scripts and styles (manifest ui), loaded by shared/plugin-ui.js on or off: what
+    // they add shows only while the plugin runs (TdPlugin(id).running), so turning it on or off shows at once.
+    for (const p of this.plugins.values()) if (!p.m.page && p.m.ui.length && p.fit.ok) pages.push({ id: p.m.id, page: false, ui: p.m.ui });
     return pages.length ? JSON.stringify(pages) : '';
   }
 

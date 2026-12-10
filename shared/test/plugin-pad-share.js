@@ -11,6 +11,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const vm = require('vm');
 const Hooks = require('../app-hooks.js');
 const M = require('../plugin-model.js');
 const main = require('../plugins/pad-share/main.js');
@@ -95,6 +96,37 @@ async function pluginTest() {
   for (const n of [mac, pc]) for (const fn of n.stops) fn();
 }
 
+// Its window part: Controller, its own page in the sidebar, there only while the plugin runs and for computers.
+function windowTest() {
+  const tabs = [];
+  const placed = {};
+  const ctx = {
+    UI: { tab: (d) => tabs.push(d), deviceKind: (s) => (s.phone ? 'android' : 'computer') },
+    I18n: { t: (k) => k },
+    navigator: { platform: 'Linux x86_64', getGamepads: () => [] },
+    TdPlugin: (id) => ({
+      state: (s) => (s && s.plugins && s.plugins.state && s.plugins.state[id]) || null,
+      running: (s) => !!(s && s.plugins && s.plugins.state && s.plugins.state[id]),
+      places: (ids) => { placed[id] = ids; },
+      call: () => null,
+    }),
+  };
+  ctx.window = ctx;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'plugins', 'pad-share', 'ui.js'), 'utf8'), ctx);
+  const tab = tabs.find((d) => d.id === 'controller');
+  assert.ok(tab && typeof ctx.UI.padCard === 'function');
+  assert.strictEqual(tab.title, 'Controller');
+  assert.strictEqual(tab.icon, 'gamepad');
+  assert.strictEqual(JSON.stringify(placed['pad-share']), '["controller"]', 'it lights up there when turned on or off');
+  const st = (pads, more = {}) => ({ peers: [], plugins: { state: pads ? { 'pad-share': pads } : {} }, ...more });
+  assert.strictEqual(tab.hidden(st(null)), true, 'the plugin off: no page');
+  assert.strictEqual(tab.hidden(st({ on: false })), false);
+  assert.strictEqual(tab.hidden(st({ on: true }, { phone: {} })), true, 'a phone in session: none');
+  assert.strictEqual(tab.master.get(st({ on: true })), true);
+  assert.strictEqual(tab.badge(st({ on: true, share: true, to: ['b'] })), 'on');
+  assert.strictEqual(tab.badge(st({ on: true, share: false, to: [] })), '');
+}
+
 function manifest() {
   const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'plugins', 'pad-share', 'twindesk-plugin.json'), 'utf8'));
   const r = M.manifest(raw, { bundled: true });
@@ -105,6 +137,7 @@ function manifest() {
 
 (async () => {
   await pluginTest();
+  windowTest();
   manifest();
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('plugin-pad-share: ok');

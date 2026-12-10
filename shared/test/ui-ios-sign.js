@@ -31,7 +31,7 @@ const sent = [];
 const tabs = [];
 // The TwinDesk iPhone plugin's page (shared/plugins/iossign/ui.js): its state and actions through TdPlugin
 // (shared/plugin-ui.js); the states below are given as they were, under iosSign.
-global.window = { TdPlugin: (id) => ({ state: (s) => (id === 'iossign' && s && s.iosSign) || null, call: (op, o) => sent.push(op === 'pickIpa' ? { a: 'pick' } : o) }) };
+global.window = { TdPlugin: (id) => ({ state: (s) => (id === 'iossign' && s && s.iosSign) || null, running: (s) => !!(id === 'iossign' && s && s.iosSign), places() {}, call: (op, o) => sent.push(op === 'pickIpa' ? { a: 'pick' } : o) }) };
 global.document = { createElementNS: (ns, tag) => new El(tag) };
 Object.defineProperty(global, 'navigator', { value: { platform: 'MacIntel' }, configurable: true });
 const went = [];

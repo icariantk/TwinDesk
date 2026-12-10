@@ -208,7 +208,7 @@ function windowTest() {
     };
     const ctx = {
       UI,
-      TdPlugin: (id) => ({ state: (st) => (st && st.plugins && st.plugins.state && st.plugins.state[id]) || null, call: (op, args) => calls.push([op, args]) }),
+      TdPlugin: (id) => ({ state: (st) => (st && st.plugins && st.plugins.state && st.plugins.state[id]) || null, running: (st) => !!(st && st.plugins && st.plugins.state && st.plugins.state[id]), places() {}, call: (op, args) => calls.push([op, args]) }),
       localStorage: { getItem: () => null, setItem() {} },
     };
     ctx.window = ctx;
@@ -251,6 +251,18 @@ function windowTest() {
   assert.strictEqual(JSON.stringify(on.UI.picker.opts.map((o) => o.value)), '["","AA"]'); // made in the window's realm
   on.UI.picker.fn('AA'); // picking the phone goes to the plugin
   assert.strictEqual(JSON.stringify(on.calls.at(-1)), '["btPick",{"id":"AA"}]');
+  // Loaded but not running (turned off on the Plugins page): its rows and General's row go, the sound route stays.
+  const offState = { phone, audio: { phoneMedia: true }, plugins: { state: {} } };
+  card.update(offState);
+  assert.strictEqual(card.el.hidden, false, 'the phone’s sound route is still there');
+  assert.ok(btRow.hidden && pickRow.hidden && mediaRow.hidden, 'its rows gone');
+  card.update({ phone: { connected: {}, bridge: {} }, audio: {}, plugins: { state: {} } });
+  assert.strictEqual(card.el.hidden, true, 'nothing left to show');
+  const general = on.UI.mediaControlsRow();
+  general.update(offState);
+  assert.strictEqual(general.el.hidden, true, 'General’s row gone');
+  general.update(st({ phoneMedia: null, btAudio: null }));
+  assert.strictEqual(general.el.hidden, false, 'back once it runs');
 }
 
 (async () => {

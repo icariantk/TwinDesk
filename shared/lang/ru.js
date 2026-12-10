@@ -2865,5 +2865,7 @@
   "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "Что играет на телефоне, с управлением на странице «Телефон», и этот компьютер как Bluetooth-колонка телефона.",
   "Controller sharing": "Общий геймпад",
   "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Геймпад, подключённый к одному компьютеру, играет на другом — там как контроллер Xbox 360 или DualShock 4.",
-  "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "Камера одного компьютера на другом, а также камера iPhone: во вкладке «Камера», в окне и как виртуальная камера там."
+  "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "Камера одного компьютера на другом, а также камера iPhone: во вкладке «Камера», в окне и как виртуальная камера там.",
+  "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Контроллер, подключённый к одному компьютеру, играет на другом — там как контроллер Xbox 360 или DualShock 4.",
+  "Camera sharing is off: turn it on in Plugins": "Общая камера выключена: включите её в Plugins"
 });

@@ -14,6 +14,7 @@
   if (!window.TdPlugin) return;
   const P = window.TdPlugin('rezume');
   const R = (s) => P.state(s); // ReZume's view (./main.js ctx.state), as state.rezume was
+  P.places(['rezume']);
   const setReZume = (m) => P.call('set', m);
   const rezumeDo = (m) => P.call('do', m);
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars)
@@ -103,6 +104,7 @@
     icon: 'rezume',
     color: 'linear-gradient(#64d2ff, #0a84ff)',
     desc: tr('Pick up where you left off on your other device.'),
+    hidden: (s) => !R(s), // the plugin off (Plugins): gone
     badge: (s) => (R(s) && R(s).on ? 'on' : ''),
     master: {
       get: (s) => !!(R(s) && R(s).on),

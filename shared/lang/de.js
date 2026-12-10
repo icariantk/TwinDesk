@@ -2863,5 +2863,7 @@
   "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "Was auf dem Telefon läuft, mit seinen Steuerelementen auf der Seite Telefon, und dieser Computer als Bluetooth-Lautsprecher des Telefons.",
   "Controller sharing": "Controller teilen",
   "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Ein an einen Computer angeschlossener Game-Controller spielt auf einem anderen, dort als Xbox-360- oder DualShock-4-Controller.",
-  "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "Die Kamera eines Computers auf einem anderen, und die eines iPhones: im Tab Kamera, in einem Fenster und dort als virtuelle Kamera."
+  "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "Die Kamera eines Computers auf einem anderen, und die eines iPhones: im Tab Kamera, in einem Fenster und dort als virtuelle Kamera.",
+  "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Ein an einen Computer angeschlossener Controller spielt auf einem anderen, dort als Xbox-360- oder DualShock-4-Controller.",
+  "Camera sharing is off: turn it on in Plugins": "Kamera teilen ist aus: schalte es unter Plugins ein"
 });
