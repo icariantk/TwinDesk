@@ -2,7 +2,7 @@
 // Plugins on a computer (docs/plugins.md): finds them, runs the ones switched on, gives each one the
 // capabilities it asked for (shared/plugin-model.js), carries their messages to the same plugin on the
 // other devices, and answers the Plugins page and the Local API. The same on all six apps: one session
-// (link) or Multi-device (hub), as Drop (shared/drop-host.js).
+// (link) or Multi-device (hub).
 //
 //   Where they are: <app>/shared/plugins/<id>/ (bundled, may be on by default) and
 //   <userData>/plugins/<id>/ (installed by the person, off until switched on). Each folder has a
@@ -77,6 +77,8 @@ function transportOf(o) {
       },
       queued: (id) => { const x = hub.sessions && hub.sessions.get(id); return x ? x.bufferedAmount || 0 : 0; },
       ble: (id) => { const x = hub.sessions && hub.sessions.get(id); return !!x && x.transport === 'ble'; },
+      // Every device the mesh knows: connected, reached through another one, or not there now.
+      known: () => (hub.peers ? hub.peers({ indirect: true }) || [] : []).map((d) => ({ id: d.id, name: d.name || '', os: d.os || '', online: !!d.connected || d.state === 'via' })),
     };
   }
   const link = o.link;
@@ -94,6 +96,7 @@ function transportOf(o) {
     info: (id) => { const c = cur(); return c && c.deviceId === id ? { name: c.name || '', os: c.os || '' } : { name: '', os: '' }; },
     queued: () => link.bufferedAmount || 0,
     ble: () => { const c = cur(); return !!c && (c.transport === 'ble' || String(c.address || '').startsWith('ble:')); },
+    known: () => { const c = cur(); return c ? [{ id: c.deviceId, name: c.name || '', os: c.os || '', online: true }] : []; },
   };
 }
 
@@ -137,9 +140,9 @@ class PluginHost {
     this.mesh = !!o.hub;
     this.net.on(M.T.HI, (m, from) => this._hi(m, from));
     this.net.on(M.T.MSG, (m, from) => this._msg(m, from));
-    this.net.onUp((id) => { this._sayHi(id); this._devicesChanged(); });
+    this.net.onUp((id) => { this._sayHi(id); this._devicesChanged(id, true); });
     this.net.onDown((id) => {
-      this._devicesChanged();
+      this._devicesChanged(id, false);
       if (!this.peers.delete(id)) return;
       this._peersChanged();
     });
@@ -147,7 +150,7 @@ class PluginHost {
     for (const id of this.net.ids()) this._sayHi(id);
     // Devices already connected (a main that starts its links before the plugins, as the Mac's Multi-device
     // one does): the plugins hear of them now, not at the next one that comes or goes.
-    if (this.net.ids().length) this._devicesChanged();
+    for (const id of this.net.ids()) this._devicesChanged(id, true);
   }
 
   // The plugins on with 'peer' or remote tools, as the other devices are told.
@@ -172,8 +175,12 @@ class PluginHost {
   }
 
   // A device connected or went, whatever its TwinDesk (ctx.wire.onChange).
-  _devicesChanged() {
-    for (const p of this.plugins.values()) if (p.live) for (const fn of p.live.onDevices) this._safe(p, fn);
+  _devicesChanged(id, up) {
+    for (const p of this.plugins.values()) {
+      if (!p.live) continue;
+      for (const fn of p.live.onDevices) this._safe(p, fn);
+      if (id) for (const fn of up ? p.live.onUp : p.live.onDown) this._safe(p, fn, id);
+    }
   }
 
   // One of today's messages (ctx.wire): to the plugin that owns its prefix, while it's on.
@@ -389,7 +396,7 @@ class PluginHost {
     const file = path.resolve(p.dir, p.m.main);
     if (!inside(p.dir, file)) { p.error = 'main is outside the plugin'; return false; }
     p.error = '';
-    p.live = { stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], onDevices: [], wire: new Map(), page: null, actions: null, state: null };
+    p.live = { stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], onDevices: [], onUp: [], onDown: [], wire: new Map(), page: null, actions: null, state: null };
     try {
       if (p.source === 'user') delete require.cache[file]; // switched off and on: its new code
       const mod = require(file);
@@ -461,7 +468,11 @@ class PluginHost {
     const ctx = {
       id,
       version: p.m.version,
-      system: { os: this.system, mesh: this.mesh, version: this.version, api: M.API, name: () => { try { return (this.services.name && this.services.name()) || ''; } catch (_) { return ''; } } },
+      system: {
+        os: this.system, mesh: this.mesh, version: this.version, api: M.API,
+        name: () => { try { return (this.services.name && this.services.name()) || ''; } catch (_) { return ''; } },
+        id: () => { try { return (this.services.id && this.services.id()) || ''; } catch (_) { return ''; } }, // this device's id
+      },
       dir: p.dir,
       can,
       deviceName: (dev) => (dev ? this._nameOf(dev) : ''), // a device's name, for a handler's `from`
@@ -570,6 +581,10 @@ class PluginHost {
         // Every connected device, whatever its TwinDesk: [{id, name, os}]
         list: () => (this.net ? this.net.ids() : []).map((dev) => ({ id: dev, ...this.net.info(dev) })),
         onChange: (fn) => { if (typeof fn === 'function') live.onDevices.push(fn); }, // one came or went
+        onUp: (fn) => { if (typeof fn === 'function') live.onUp.push(fn); }, // fn(id): one connected
+        onDown: (fn) => { if (typeof fn === 'function') live.onDown.push(fn); }, // fn(id): one went
+        // Every device known here, connected or not ([{id, name, os, online}]): the mesh's, or the session's.
+        known: () => (this.net && this.net.known ? this.net.known() : []),
         // Buttons on devices' rows in Overview: fn() → {deviceId: [{op, label, args, when, busy, hint, vars}]}
         // (TdPlugins.actions), read again with every state push; a button calls ctx.handle(op, args).
         actions: (fn) => { if (typeof fn === 'function') live.actions = fn; },
@@ -1059,6 +1074,7 @@ function electronServices(getWin, o = {}) {
     shell: require('./plugin-shell.js').shellService({ platform: o.system }),
     ...(o.legacy ? { legacy: o.legacy } : {}), // the app's settings, for a moved feature's migrate()
     ...(o.name ? { name: o.name } : {}), // this computer's name
+    ...(o.id ? { id: o.id } : {}), // this computer's device id
     ...(o.t ? { t: o.t } : {}), // the app's translations (ctx.t, bundled plugins)
     ...(o.retry ? { retry: o.retry } : {}), // reach paired devices again now (ctx.devices.retry)
     electron: require('electron'), // ctx.electron, for a bundled plugin's own windows

@@ -122,7 +122,6 @@ let settings, id, server, pairing, discovery, link, peer, svc, actions, pairSync
 let proximityLock = null;
 let web = null; // TwinDesk Web: this Mac as a page for iPhones and browsers (setupWeb)
 let folders = null; // File Sharing › Shared folders and the Share folder sheet (shared/folders-host.js)
-let drop = null; // Drop: one conversation with every device (shared/drop-host.js)
 let plugins = null; // Plugins (shared/plugin-host.js, docs/plugins.md)
 let padShare = null; // controller sharing with the other computer (shared/pad-share.js)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
@@ -288,7 +287,6 @@ function pushState() {
     if (svc) state.drive = svc.drive ? svc.drive.view() : { on: false, folder: settings.drive.folder || path.join(require('os').homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder };
     state.folders = folders ? folders.view() : null; // File Sharing › Shared folders, and the Share folder sheet
     state.pads = padShare ? padShare.view() : null; // Camera & Controller › Controller (shared/pad-share.js)
-    state.drop = drop ? drop.state() : null; // Drop (shared/drop-host.js): the page asks for the room when rev changes
     state.plugins = plugins ? plugins.view() : null; // Plugins (shared/plugin-host.js)
     state.unlocker = unlocker ? unlocker.state() : null; // Unlock other computers (shared/unlock-client.js), on Overview
     if (svc) state.notifs = { ...settings.notifs, ...svc.notifs.view };
@@ -881,10 +879,8 @@ app.whenReady().then(() => {
   svc.getDrive = () => svc.drive || null;
   if (settings.drive.on || (settings.drive.folders || []).length) svc.loadDrive(); // Drive, or shared folders
   require('../shared/drive-wake.js').driveWake((t, fn) => peer.on(`t:${t}`, (m) => fn(m)), () => svc.drive, svc.loadDrive); // a computer's shared folder offered here
-  // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
-  if (!modulesAtStart.includes('drop')) drop = require('../shared/drop-host.js').start({ selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } } }, () => win);
-  // Plugins (docs/plugins.md): the features people add, each one with only what it asked for; through the same links as Drop.
-  plugins = require('../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } }, legacy: () => settings, t, name: () => id.macName, retry: () => link.poke() }, () => win); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
+  // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
+  plugins = require('../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } }, legacy: () => settings, t, id: () => id.macId, name: () => id.macName, retry: () => link.poke() }, () => win); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
   // Controller sharing (Camera & Controller › Controller, shared/pad-share.js): a controller here plays on the other
   // computer. A Mac has no virtual controller driver: it only sends.
   {

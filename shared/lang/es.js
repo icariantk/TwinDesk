@@ -2854,5 +2854,6 @@
   "Open windows of its own": "Abrir ventanas propias",
   "Answer TwinDesk’s own features where they ask for it": "Responder a las funciones de TwinDesk donde lo pidan",
   "Install TwinDesk on an iPhone or iPad from this computer and keep it from expiring, signed with your own Apple ID. Moved from General › Modules.": "Instala TwinDesk en un iPhone o iPad desde este equipo y evita que caduque, firmado con tu propio Apple ID. Antes estaba en General › Módulos.",
-  "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)": "Usar lo que tiene el propio TwinDesk (las conexiones de sus teléfonos, Bluetooth, cables)"
+  "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)": "Usar lo que tiene el propio TwinDesk (las conexiones de sus teléfonos, Bluetooth, cables)",
+  "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "Una conversación con todos tus dispositivos TwinDesk: texto, enlaces, imágenes y archivos, para todos o para un dispositivo. Antes estaba en General › Módulos."
 });

@@ -26,6 +26,11 @@ be a service plugins can use before it can move. TwinDesk Web is closer to a kin
 as a phone, with its own Deck, Remote and notifications) than to a feature: better as Core, with AirPlay
 already out of it. Taking optional plugins out of the default download is Step 5.
 
+Wave 4 started with Drop (a module, with phones in its room): its drop.* messages stay as they are, so
+phones and TwinDesks without plugins share the room, on `devices.known()` (every device the mesh knows),
+`onUp`/`onDown` with the device, and `system.id()`. ReZume is next and needs the app's tray menu, its HUD
+and a files service (sending a batch, hearing one come) as capabilities first.
+
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether
 they use one feature or thirty. This proposal reviews how those features are put together today and

@@ -1,14 +1,17 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Drop (shared/drop.js, shared/drop-host.js): one conversation with every TwinDesk device, on Mac, Windows
-// and Linux, one-to-one and Multi-device. The composer sends to everyone or to one device; files and
-// pictures (up to 5 MB) go with the message. state.drop = {on, unread, rev}; the room itself comes from
-// api.drop({do: 'view'}) when rev changes, so state pushes stay small.
+// Drop (the Drop plugin's page, manifest ui: ./room.js, ./host.js): one conversation with every TwinDesk
+// device, on Mac, Windows and Linux, one-to-one and Multi-device. The composer sends to everyone or to one
+// device; files and pictures (up to 5 MB) go with the message. Its state (TdPlugin) is {on, unread, rev};
+// the room itself comes from its act({do: 'view'}) when rev changes, so state pushes stay small.
 'use strict';
 
 (function () {
+  if (!window.TdPlugin) return;
+  const P = window.TdPlugin('drop');
+  const D = (s) => P.state(s);
   const tr = (k, v) => I18n.t(k, v);
-  const api = () => UI.api;
-  const call = (a) => Promise.resolve(api().drop ? api().drop(a) : null).catch(() => null);
+  const api = () => UI.api; // the app's own helpers (pathsOf, copyText)
+  const call = (a) => Promise.resolve(P.call('act', a)).catch(() => null);
   const bytes = (n) => (UI.bytes ? UI.bytes(n) : `${Math.round(n / 1024)} KB`);
   const clock = (at) => (UI.clock ? UI.clock(at) : new Date(at).toLocaleString());
 
@@ -41,8 +44,8 @@
     icon: 'message',
     color: 'linear-gradient(#ffcc00, #ff9500)',
     desc: tr('One conversation with all your devices: messages, links, pictures and files.'),
-    master: { get: (s) => !!(s.drop && s.drop.on), set: (v) => call({ do: 'set', on: v }) },
-    badge: (s) => (s.drop && s.drop.on ? (s.drop.unread ? String(s.drop.unread) : 'on') : ''),
+    master: { get: (s) => !!(D(s) && D(s).on), set: (v) => call({ do: 'set', on: v }) },
+    badge: (s) => (D(s) && D(s).on ? (D(s).unread ? String(D(s).unread) : 'on') : ''),
     build(body) {
       const { el } = UI;
       body.setAttribute('data-literal', '');
@@ -191,7 +194,7 @@
       let rev = -1;
       let asking = false;
       return (s) => {
-        const d = s.drop;
+        const d = D(s);
         requestAnimationFrame(fit);
         if (!d || !d.on) return;
         if (d.unread && document.hasFocus()) call({ do: 'read' });
