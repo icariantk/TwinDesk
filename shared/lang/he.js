@@ -3764,5 +3764,7 @@
   "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "בקר משחק שמחובר למחשב אחד משחק במחשב אחר, כבקר Xbox 360 או DualShock 4 שם.",
   "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "המצלמה של מחשב אחד במחשב אחר, וגם של iPhone: בכרטיסיית המצלמה, בחלון וכמצלמה וירטואלית שם.",
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "בקר שמחובר למחשב אחד משחק במחשב אחר, כבקר Xbox 360 או DualShock 4 שם.",
-  "Camera sharing is off: turn it on in Plugins": "שיתוף המצלמה כבוי: הפעל אותו ב-Plugins"
+  "Camera sharing is off: turn it on in Plugins": "שיתוף המצלמה כבוי: הפעל אותו ב-Plugins",
+  "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "מסוף במחשב אחר מהמחשב הזה, ובמחשב הזה ממחשב אחר, בלי סיסמאות: `ssh twindesk` בכל מסוף. הועבר מכללי › מודולים.",
+  "Read which of your devices allow its feature, each pair’s own switch": "לקרוא אילו מהמכשירים שלך מאפשרים את התכונה שלו, המתג של כל זוג"
 });

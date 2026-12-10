@@ -63,7 +63,6 @@ const { DevLocal } = require('../shared/devlocal.js');
 const { startAdbQr } = require('../shared/adbqr.js');
 const theme = require('./theme');
 const Look = require('../shared/look.js');
-const Sshd = require('./sshd');
 const Apps = require('./apps');
 const PcApps = require('./pcapps');
 const PeerApps = require('./peerapps');
@@ -167,9 +166,7 @@ let chats = null; // Messages' chat apps from a phone, kept per phone (shared/ch
 let updates = null;
 let updateNote = null; // the update notification, kept so it isn't collected before a click
 let pairSync = null;
-let terminal = null; // only while Terminal is on (loadTerminal)
 let phoneServer = null; // the phones' session (PhoneLink), for features loaded later
-let sshd = null;
 let apps = null;
 let pcApps = null;
 let peerApps = null;
@@ -348,8 +345,10 @@ function start() {
   ownSound.apply();
   loadMic();
   smb = new Smb({ link, settings, save: saveSettings, onChange: pushState });
-  loadTerminal(); // only while it's on
-  sshd = new Sshd({ link, settings, save: saveSettings, onChange: pushState });
+  // The session, for the plugins (Terminal: a shell there from here, and here from there).
+  Hooks.serve('terminal', {
+    link,
+  });
   // The helper: X11 (XInput2 + XTest), or on Wayland its uinput backend when /dev/uinput is ours.
   helper = new Helper(() => system.inputBlocker(session));
   if (require('../shared/edition.js').fullKvm()) require('./fullkvm/manager.js').attach({ helper, link, name: () => device.name, settings: () => settings, save: saveSettings }); // the Full KVM build: its tab and service (docs/full-kvm.md)
@@ -488,8 +487,8 @@ function start() {
     deck: () => loadDeck(),
     get fileRecv() { return fileRecv; },
     clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
-    devctl: () => devctl, chats: () => chats, qrPair: qrPairView, adbQr: adbQrDo, link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs, sshd, apps, pcApps, peerApps, updates, settings, save: saveSettings, push: pushState, buildState,
-    get phone() { return phone; }, get phoneViews() { return phoneViews; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
+    devctl: () => devctl, chats: () => chats, qrPair: qrPairView, adbQr: adbQrDo, link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs, apps, pcApps, peerApps, updates, settings, save: saveSettings, push: pushState, buildState,
+    get phone() { return phone; }, get phoneViews() { return phoneViews; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get phoneDrive() { return phoneDrive; }, loadRemote, setCamera, loadMic, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
     get proximityLock() { return proximityLock; },
     get net() { return net; }, get wifi() { return wifi; }, applyNet, joinHotspot, openBluetoothSettings,
     checkFirewall, fixFirewall, fixInput, leaveInputGroup, removeInput, setStartup, onApp: () => { updateTray(buildState()); applyLocalApi(); }, onLanguage: changeLanguage, onLook: () => theme.setPref(settings.ui.theme) });
@@ -788,15 +787,6 @@ function loadDeck() {
 
 // What the Remote tab shows while Remote isn't loaded.
 const REMOTE_OFF = { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: true, live: false, busy: '', message: '', name: '' } };
-
-// Terminal: a shell on the other computer.
-function loadTerminal() {
-  if (terminal || !settings.terminal.enabled) return terminal;
-  const Terminal = require('./terminal');
-  terminal = new Terminal({ link, settings, onChange: pushState });
-  terminal.apply();
-  return terminal;
-}
 
 function setupHub(pl) {
   phoneLink = pl;
@@ -1364,7 +1354,7 @@ function buildState() {
     audio: { ...settings.audio, ...sound.view(), mic: mic ? mic.view() : null, own: ownSound ? ownSound.view() : null },
     pcScreen: pcScreen.view(),
     files: { ...settings.files, ...fileDrop.view(), recent: fileRecv ? fileRecv.recent : [], received: receivedDir(settings, app.getPath('downloads')), smb: smb.view(), incoming: fileRecv.view(), drag: kvm.dragRecv.view(), macDrags: kvm.peerDrags, clip: fileClip.view(), session: session.type },
-    terminal: { ...settings.terminal, ...(terminal ? terminal.view() : { status: 'off', message: '', command: 'ssh twindesk' }), installedKey: undefined, installedKeys: undefined, server: sshd.view() },
+    terminal: { ...settings.terminal, installedKey: undefined, installedKeys: undefined }, // its switches; what stands now is the Terminal plugin's
     apps: link.peerOs === P.OS.MAC ? apps.view() : peerApps.view(), // a PC's or Linux computer's apps come through peerapps.js
     pcApps: pcApps.view(),
     macApps: settings.macApps,

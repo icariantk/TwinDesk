@@ -69,3 +69,8 @@ const cs = tray.template(model(['audio'])).find((i) => i.label === 'Clipboard an
 assert.deepStrictEqual(cs.submenu.map((i) => i.label), ['Share Clipboard']);
 
 console.log('modules: ok');
+
+// Modules that became plugins: kept as they were, so the plugin's migrate sees one that was off (and they're not listed).
+assert.deepStrictEqual(M.normalize({ off: ['drop', 'rezume', 'iossign', 'gone'] }).off, ['drop', 'rezume', 'iossign']);
+assert.ok(!M.LIST.some((m) => ['drop', 'rezume', 'iossign'].includes(m.id)));
+console.log('modules: moved ones kept');

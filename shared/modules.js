@@ -13,6 +13,7 @@
 (function (root) {
   // Windows (main or a window): Login & UAC; Linux: Login & admin (no UAC there).
   const WIN = (typeof process === 'object' && process.platform === 'win32') || (typeof navigator === 'object' && /Windows/.test(navigator.userAgent || ''));
+  const MAC = (typeof process === 'object' && process.platform === 'darwin') || (typeof navigator === 'object' && /Macintosh|Mac OS X/.test(navigator.userAgent || ''));
   // id, the sidebar pages it holds (every app's ids: the Mac's share/receive are the PC's and
   // Linux's pc-mac/mac-pc), and the page scripts that only it needs (any of `of` on loads one).
   const LIST = [
@@ -29,7 +30,7 @@
     { id: 'mount', label: 'Mount', pages: ['mount'] },
     { id: 'audio', label: 'Audio', pages: ['audio'] },
     { id: 'camera', label: 'Camera', pages: ['camera'] },
-    { id: 'terminal', label: 'Terminal', pages: ['terminal'] },
+    ...(MAC ? [{ id: 'terminal', label: 'Terminal', pages: ['terminal'] }] : []), // Windows and Linux: the Terminal plugin (Plugins)
     { id: 'calls', label: 'Calls', pages: ['calls'] },
     { id: 'messages', label: 'Messages', pages: ['messages'] },
     { id: 'media', label: 'Media', pages: ['media'] },
@@ -60,10 +61,13 @@
     'ui-debug.js': ['debug'],
   };
   const IDS = LIST.map((m) => m.id);
+  // Modules that became plugins (Plugins): kept in settings.modules as they were, so each plugin's migrate sees
+  // it was off and stays off (shared/plugin-host.js); never listed here again.
+  const MOVED = ['drop', 'rezume', 'iossign', ...(MAC ? [] : ['terminal'])];
   const byPage = {};
   for (const m of LIST) for (const p of m.pages) byPage[p] = m.id;
 
-  const ids = (v) => [...new Set((Array.isArray(v) ? v : []).filter((x) => IDS.includes(x)))];
+  const ids = (v) => [...new Set((Array.isArray(v) ? v : []).filter((x) => IDS.includes(x) || MOVED.includes(x)))];
   // settings.modules from a file or the UI, always well-formed.
   const normalize = (v) => ({ off: ids(v && v.off), was: ids(v && v.was) });
   const isOn = (cfg, id) => !normalize(cfg).off.includes(id);
@@ -102,7 +106,7 @@
     return { off: c.off, atStart: a, restart: c.off.length !== a.length || c.off.some((x) => !a.includes(x)), restore: restore(c, a) };
   }
 
-  const api = { view, LIST, FIXED, IDS, SCRIPTS, normalize, isOn, ofPage, pageOff, scriptOn, offQuery, set, restore, restored };
+  const api = { view, LIST, FIXED, IDS, MOVED, SCRIPTS, normalize, isOn, ofPage, pageOff, scriptOn, offQuery, set, restore, restored };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TdModules = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -8,8 +8,11 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const P = require('../shared/protocol.js');
-const { script, scriptElevated } = require('./ps');
+const P = require('../../../protocol.js');
+// The app's PowerShell runner (windows/ps.js: script, scriptElevated), handed over by the Windows main (opts.ps).
+let PS = null;
+const script = (...a) => PS.script(...a);
+const scriptElevated = (...a) => PS.scriptElevated(...a);
 
 const T = P.T;
 const SSH_DATA = path.join(process.env.ProgramData || 'C:\\ProgramData', 'ssh');
@@ -25,6 +28,7 @@ class Sshd {
   //   device that wasn't selected was dropped, a key left from one device could go in under the next
   //   one's marker, and a crossing to a pair with it off removed every device's key (#313).
   constructor(opts) {
+    if (opts && opts.ps) PS = opts.ps;
     Object.assign(this, opts);
     this.service = 'unknown'; // 'running' | 'stopped' | 'missing' | 'unknown'
     this.isAdmin = null;

@@ -10,8 +10,8 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LAZY = {
-  'windows/main.js': ['terminal', 'gamepad', 'vcam', 'phone-remote', 'activity', 'mic'],
-  'linux/main.js': ['a2dp', 'terminal', 'gamepad', 'vcam', 'phone-remote', 'activity', 'mic'],
+  'windows/main.js': ['gamepad', 'vcam', 'phone-remote', 'activity', 'mic'],
+  'linux/main.js': ['a2dp', 'gamepad', 'vcam', 'phone-remote', 'activity', 'mic'],
   'mac/main.js': ['vcam', 'phone-remote', 'activity', 'mic'],
   'windows/mesh/main.js': ['mic'],
   'linux/mesh/main.js': ['mic'],
@@ -53,6 +53,16 @@ for (const [file, mods] of Object.entries(LAZY)) {
   for (const line of src.split('\n')) if (/^\s{0,2}(const|let|var)\b.*require\(['"]\.\/(camshare|cam-multi)\.js['"]\)/.test(line)) assert.fail(`the Camera sharing plugin loads ${line.trim()} at start`);
   const inLoad = src.slice(src.indexOf('const load = () => {'), src.indexOf('const apply = () => {'));
   assert.ok(/require\('\.\/camshare\.js'\)/.test(inLoad) && /require\('\.\/cam-multi\.js'\)/.test(inLoad), 'the Camera sharing plugin loads them in load');
+}
+
+// Terminal (the Terminal plugin, Windows and Linux): one-to-one, this computer → the other loads only once
+// its switch is on.
+{
+  const src = fs.readFileSync(path.join(ROOT, 'shared', 'plugins', 'terminal', 'main.js'), 'utf8');
+  for (const line of src.split('\n')) if (/^\s{0,2}(const|let|var) \w+ = (\w+\.\w+ \|\| )?require\(`\$\{dir\}\/terminal\.js`\)/.test(line)) assert.fail(`the Terminal plugin loads ${line.trim()} at start`);
+  assert.ok(/const loadTerminal = \(\) => [^\n]*require\(`\$\{dir\}\/terminal\.js`\)/.test(src), 'the Terminal plugin loads terminal.js in loadTerminal');
+  const one = src.slice(src.indexOf('const loadOne = () => {'));
+  assert.ok(/!S\.get\(\)\.enabled\) return terminal;\n\s*const Terminal = loadTerminal\(\);/.test(one), 'one-to-one: only once it is on');
 }
 
 // Turned off, Camera stays loaded (stopped): the tab's switch shows the setting, not that it's loaded

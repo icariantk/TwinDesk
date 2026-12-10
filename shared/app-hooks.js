@@ -7,6 +7,7 @@
 //                     shared/nativescreen.js: an iPhone's Show screen mirrors there instead)
 //   fileReceived(batch) → true when a plugin took it (ReZume's document): the receivers don't offer it then
 //   cameraFrom(id) → true when Camera sharing took Receive's pick (Multi-device): the app keeps it otherwise
+//   terminalUnit(id) → {ready, why} of that computer's Terminal (Multi-device's Terminal page), null: none
 // Services (ctx.app): what only an app's main has, which a plugin asks for by name; the main serves it
 // once, as it would have handed it to the feature.
 //   iphones   {link (the iPhone's session: on, send, current), near {list(), invite(id)} (Bluetooth),
@@ -16,10 +17,13 @@
 //   phones    the phone's session, the PhoneSet, the Bluetooth speaker backend (shared/plugins/phone-media)
 //   gamepad   the virtual controller driver, Multi-device's input lanes (shared/plugins/pad-share)
 //   camera    Camera's switch, the link or the mesh (shared/plugins/cam-share)
+//   terminal  the link, Multi-device's mesh and nicknames, Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.
 //   settings(section)   the app's settings changed there by something else (a pair's sync, a pair switch,
 //                       its own page's switch that a plugin's feature hangs on)
 //   phoneUnit(unit)     Multi-device: a new phone's stack (PhoneSet's onUnit)
+//   forgotten(id?)      the device in session forgotten (Connection's Forget): what it was let in to goes
+//   termNames(ids)      Multi-device: those computers' nicknames changed (shared/term-names.js)
 'use strict';
 
 const hooks = new Map(); // name -> {owner, fn}
