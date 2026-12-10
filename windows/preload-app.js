@@ -20,7 +20,6 @@ contextBridge.exposeInMainWorld('macshare', {
   copyText: call('copyText'),
   copyLiteral: call('copyLiteral'), // Activity: a notification or a call, text only
   deviceDo: call('deviceDo'),
-  iosSign: call('iosSign'), iosSignIpa: call('iosSignIpa'), // TwinDesk iPhone (shared/iossign.js)
   setOverview: call('setOverview'),
   setChats: call('setChats'), // Messages: chat apps in one inbox // General › Overview: what it shows
   qrPair: call('qrPair'),

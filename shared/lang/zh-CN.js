@@ -2855,5 +2855,7 @@
   "AirPlay receiver": "AirPlay 接收器",
   "Receive AirPlay on this computer: an iPhone's, iPad's or Mac's screen with its sound in a window, and music from apps as a speaker. Moved from TwinDesk Web.": "在这台电脑上接收 AirPlay：在窗口中显示 iPhone、iPad 或 Mac 的屏幕和声音，并像扬声器一样播放来自应用的音乐。已从 TwinDesk Web 移到这里。",
   "Open windows of its own": "打开自己的窗口",
-  "Answer TwinDesk’s own features where they ask for it": "在 TwinDesk 自身功能需要时作出响应"
+  "Answer TwinDesk’s own features where they ask for it": "在 TwinDesk 自身功能需要时作出响应",
+  "Install TwinDesk on an iPhone or iPad from this computer and keep it from expiring, signed with your own Apple ID. Moved from General › Modules.": "从这台电脑在 iPhone 或 iPad 上安装 TwinDesk 并防止其过期，使用你自己的 Apple ID 签名。已从“通用 › 模块”移到这里。",
+  "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)": "使用 TwinDesk 自身拥有的内容（其手机的连接、蓝牙、数据线）"
 });

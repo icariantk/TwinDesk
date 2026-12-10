@@ -145,6 +145,9 @@ class PluginHost {
     });
     for (const type of this.wired) this._listen(type);
     for (const id of this.net.ids()) this._sayHi(id);
+    // Devices already connected (a main that starts its links before the plugins, as the Mac's Multi-device
+    // one does): the plugins hear of them now, not at the next one that comes or goes.
+    if (this.net.ids().length) this._devicesChanged();
   }
 
   // The plugins on with 'peer' or remote tools, as the other devices are told.
@@ -391,7 +394,7 @@ class PluginHost {
       if (p.source === 'user') delete require.cache[file]; // switched off and on: its new code
       const mod = require(file);
       if (!mod || typeof mod.activate !== 'function') throw new Error(`${p.m.main} doesn’t export activate(ctx)`);
-      this._migrate(p, mod);
+      if (this._migrate(p, mod) === false) { p.live = null; this.push(); return false; } // it was off as a module: stays off
       if (typeof mod.deactivate === 'function') p.live.stops.push(() => mod.deactivate());
       const live = p.live;
       Promise.resolve(mod.activate(this._ctx(p))).then((ret) => {
@@ -415,9 +418,14 @@ class PluginHost {
     const old = this.services.legacy();
     if (!old) return;
     const dataDir = () => { const d = path.join(this.dataDir, 'plugin-data', id); fs.mkdirSync(d, { recursive: true }); return d; };
-    this.cfg.settings[id] = this._sealed(p, M.settings(p.m, mod.migrate(old, { dataDir, appDir: this.dataDir, unseal: Seal.unseal })));
+    const got = mod.migrate(old, { dataDir, appDir: this.dataDir, unseal: Seal.unseal }) || {};
+    this.cfg.settings[id] = this._sealed(p, M.settings(p.m, got));
+    // A module switched off in General › Modules ($enabled: false): the plugin stays off, as the feature was.
+    const off = got.$enabled === false;
+    if (off) this.cfg.enabled[id] = false;
     this._save();
-    this.log(`[plugins] ${id}: settings taken from TwinDesk’s own`);
+    this.log(`[plugins] ${id}: settings taken from TwinDesk’s own${off ? ' (it was off: it stays off)' : ''}`);
+    return !off;
   }
 
   _fail(p, e) {
@@ -544,6 +552,8 @@ class PluginHost {
       // A named place in TwinDesk's own code (shared/app-hooks.js) answered by this plugin.
       ctx.hooks = { provide: (name, fn) => { if (typeof fn === 'function') live.stops.push(Hooks.provide(String(name), p.m.name, (...a) => this._safe(p, fn, ...a))); } };
     }
+    // What only the app's main has (shared/app-hooks.js services: iphones …), asked for by name.
+    if (can('app')) ctx.app = { service: (name) => Hooks.service(String(name)), ready: (name) => Hooks.ready(String(name)) };
     if (can('helper') && this.services.helper) {
       const ops = new Set(p.m.helper);
       ctx.helper = {

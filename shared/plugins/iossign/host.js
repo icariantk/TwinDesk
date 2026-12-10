@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/iossign.js in an app (Mac, PC and Linux): where the signing helper is, this feature's own
-// settings file, and the vault for a kept copy.
+// ./sign.js in the TwinDesk iPhone plugin (./main.js; Mac, PC and Linux): where the signing helper is,
+// this feature's own settings file, and the vault for a kept copy. app.getPath(): the plugin's folder.
 //   ios-signing.json  {on, auto, days, how, which, retry, cache, keep, device, alone}: plain, nothing secret in it.
 //   ios-signing.bin   the kept copy (Keep a copy, on by default while the feature is on), sealed by the
 //                     system through Electron's safeStorage: the Keychain on a Mac (an item only
@@ -12,10 +12,10 @@
 
 const fs = require('fs');
 const path = require('path');
-const { IosSign } = require('./iossign.js');
+const { IosSign } = require('./sign.js');
 
 const EXE = process.platform === 'win32' ? 'twindesk-ios-signer.exe' : 'twindesk-ios-signer';
-const ROOT = path.join(__dirname, '..', 'ios-signer');
+const ROOT = path.join(__dirname, '..', '..', '..', 'ios-signer'); // the native helper stays where the builds put it
 // As packaged (bin/<x64|arm64>/, ios-signer/build.sh), then a developer's own build.
 const BINS = [path.join(ROOT, 'bin', process.arch, EXE), path.join(ROOT, 'target', 'release', EXE), path.join(ROOT, 'target', 'debug', EXE)];
 
@@ -38,7 +38,7 @@ function create({ app, safeStorage, link, near, usbSerials, onChange }) {
   };
   // Whether there can be one: a Mac and Windows always have theirs. On Linux, asking at all opens the
   // login keyring (an unlock prompt when it's locked), so it is asked only once TwinDesk iPhone is on
-  // and wants the vault (shared/iossign.js reads vault.possible only then), never at start.
+  // and wants the vault (./sign.js reads vault.possible only then), never at start.
   let possibleSeen;
   const vault = {
     get possible() {

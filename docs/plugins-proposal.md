@@ -17,8 +17,14 @@ builds left the Deck for plugins of their own, on `deck` (the Deck's extension p
 native helper's ops a manifest names: G4), secret settings sealed at rest (`safeStorage`: G6), and
 `schemes` for `ctx.open`. Wave 3 started with the AirPlay receiver, out of TwinDesk Web and into a plugin
 (Windows and Linux), on window scripts for bundled plugins (`ui`: G2), `ctx.state`, `ctx.t`, `electron`
-and `hooks` (named places in the app's code a plugin answers). TwinDesk Web, Terminal/SSH and the iPhone
-signer are next; taking optional plugins out of the default download is Step 5.
+and `hooks` (named places in the app's code a plugin answers). Then TwinDesk iPhone (the signer) left
+General › Modules for a plugin, on `app` (what only a main has, served by name and waited for: the
+iPhones' session, Bluetooth and cable) and `migrate()`'s `$enabled: false` (a module that was off stays
+off). Terminal/SSH waits for a capability first: in Multi-device it is made of the pairs' permissions
+(Terminal in/out per pair, nicknames, one terminal per computer, Forget revoking its key), so those have to
+be a service plugins can use before it can move. TwinDesk Web is closer to a kind of device (the browser
+as a phone, with its own Deck, Remote and notifications) than to a feature: better as Core, with AirPlay
+already out of it. Taking optional plugins out of the default download is Step 5.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether
