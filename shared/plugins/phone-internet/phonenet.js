@@ -6,7 +6,7 @@
 //
 //   - Only a phone that says it can (phonenet.state {can: true} as its session starts: an older
 //     phone never does, so nothing shows). Connection › Use the phone's internet
-//     (settings.hub.phoneNet, off until switched on; one-to-one and Multi-device, via phonehub.js).
+//     (settings.hub.phoneNet, off until switched on; one-to-one and Multi-device, the Phone internet plugin: ./main.js).
 //   - Here: 127.0.0.1:<port>, HTTP (CONNECT and plain requests) and SOCKS5 on the same port. Each
 //     connection is one TCP connection the phone opens (PhoneNet.kt): the names are looked up there,
 //     so a VPN's private names and addresses work.
@@ -30,7 +30,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
 
-const P = require('./protocol.js');
+const P = require('../../protocol.js');
 
 const T = { NET: P.T.PHONENET, STATE: P.T.PHONENET_STATE };
 const PORTS = [31480, 31481, 31482, 0]; // this computer's proxy: the same one each time when free (a crash leaves it set)

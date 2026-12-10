@@ -2869,5 +2869,7 @@
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Bir bilgisayara takılı kumanda başka bir bilgisayarda, orada Xbox 360 veya DualShock 4 kumandası olarak oynar.",
   "Camera sharing is off: turn it on in Plugins": "Kamera paylaşımı kapalı: Plugins'ten açın",
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "Bu bilgisayardan başka bir bilgisayarda, başkasından bu bilgisayarda parolasız bir terminal: herhangi bir terminalde `ssh twindesk`. Genel › Modüller'den taşındı.",
-  "Read which of your devices allow its feature, each pair’s own switch": "Cihazlarınızdan hangilerinin özelliğine izin verdiğini, her çiftin kendi anahtarını okumak"
+  "Read which of your devices allow its feature, each pair’s own switch": "Cihazlarınızdan hangilerinin özelliğine izin verdiğini, her çiftin kendi anahtarını okumak",
+  "Phone internet": "Telefon interneti",
+  "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "USB kablosundaki telefon bu bilgisayarın internetini kullanır, bu bilgisayar da telefonunkini kullanabilir: mobil verisi, Wi-Fi'ı veya VPN'i."
 });
