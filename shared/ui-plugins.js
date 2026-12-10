@@ -440,7 +440,7 @@
   let pages = [];
   try { pages = JSON.parse(new URLSearchParams(location.search).get('plugins') || '[]'); } catch (_) { pages = []; }
   for (const pg of Array.isArray(pages) ? pages.slice(0, 30) : []) {
-    if (!pg || !TP.ID.test(pg.id || '')) continue;
+    if (!pg || !TP.ID.test(pg.id || '') || pg.page === false) continue; // window scripts only (shared/plugin-ui.js)
     UI.tab({
       id: 'plugin-' + pg.id,
       order: 90,

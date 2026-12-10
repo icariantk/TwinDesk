@@ -2850,5 +2850,9 @@
   "Not connected now": "Şu anda bağlı değil",
   "Port and password…": "Bağlantı noktası ve parola…",
   "A token for private repositories is set on the Plugins page, under Coding agents and builds.": "Özel depolar için belirteç, Eklentiler sayfasında Kodlama ajanları ve derlemeler altında ayarlanır.",
-  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS bir parola istedi: bunu bu bilgisayarın OBS Studio sayfasında ayarla"
+  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS bir parola istedi: bunu bu bilgisayarın OBS Studio sayfasında ayarla",
+  "AirPlay receiver": "AirPlay alıcısı",
+  "Receive AirPlay on this computer: an iPhone's, iPad's or Mac's screen with its sound in a window, and music from apps as a speaker. Moved from TwinDesk Web.": "Bu bilgisayarda AirPlay al: bir iPhone, iPad veya Mac'in ekranı sesiyle bir pencerede, uygulamalardan müzik bir hoparlördeki gibi. TwinDesk Web'den taşındı.",
+  "Open windows of its own": "Kendi pencerelerini aç",
+  "Answer TwinDesk’s own features where they ask for it": "TwinDesk'in kendi özelliklerine istedikleri yerde yanıt ver"
 });

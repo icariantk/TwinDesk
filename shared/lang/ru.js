@@ -2850,5 +2850,9 @@
   "Not connected now": "Сейчас не подключено",
   "Port and password…": "Порт и пароль…",
   "A token for private repositories is set on the Plugins page, under Coding agents and builds.": "Токен для приватных репозиториев задаётся на странице «Плагины», в разделе «Агенты кода и сборки».",
-  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS запросил пароль: задайте его на странице OBS Studio этого компьютера"
+  "OBS asked for a password: set it on this computer’s OBS Studio page": "OBS запросил пароль: задайте его на странице OBS Studio этого компьютера",
+  "AirPlay receiver": "Приёмник AirPlay",
+  "Receive AirPlay on this computer: an iPhone's, iPad's or Mac's screen with its sound in a window, and music from apps as a speaker. Moved from TwinDesk Web.": "Приём AirPlay на этом компьютере: экран iPhone, iPad или Mac со звуком в окне и музыка из приложений, как на колонке. Перенесено из TwinDesk Web.",
+  "Open windows of its own": "Открывать собственные окна",
+  "Answer TwinDesk’s own features where they ask for it": "Отвечать собственным функциям TwinDesk, когда они просят"
 });

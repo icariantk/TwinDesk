@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The AirPlay window (shared/airplay/viewer.js): the sender's codec record and frames in.
+// The AirPlay window (shared/plugins/airplay/viewer.js): the sender's codec record and frames in.
 'use strict';
 
 const { contextBridge, ipcRenderer } = require('electron');

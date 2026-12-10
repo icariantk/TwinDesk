@@ -10,7 +10,7 @@
 'use strict';
 
 const dgram = require('dgram');
-const { ipv4s } = require('../web/mdnshost.js');
+const { ipv4s } = require('../../web/mdnshost.js');
 
 const GROUP = '224.0.0.251';
 const PORT = 5353;

@@ -144,7 +144,7 @@ function normalize(s) {
       const port = Number(w.port);
       return { on: bool(w.on, false), port: Number.isInteger(port) && port >= 1024 && port < 65000 ? port : 47870,
         screen: bool(w.screen, true), control: bool(w.control, true), camera: bool(w.camera, true), mic: bool(w.mic, true), pad: bool(w.pad, false),
-        airplay: bool(w.airplay, false), // Receive AirPlay (shared/airplay), off until turned on
+        airplay: bool(w.airplay, false), // Receive AirPlay, before the AirPlay receiver plugin (shared/plugins/airplay), which takes it and its switches once
         airplayMusic: bool(w.airplayMusic, true), airplaySound: bool(w.airplaySound, true), airplayFull: bool(w.airplayFull, false) }; // its switches
     })(),
     // ReZume tab (shared/rezume.js): off until turned on; what goes, which ways, where it shows
