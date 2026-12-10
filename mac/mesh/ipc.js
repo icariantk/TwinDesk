@@ -680,13 +680,6 @@ function setupIpc(ctx) {
       save();
       ctx.pushState();
     },
-    // TwinDesk iPhone (shared/iossign.js): one action, and Choose an IPA….
-    iosSign(o) {
-      require('../../shared/iossign-host.js').act(ctx.iosSign, dialog, o);
-    },
-    iosSignIpa() {
-      require('../../shared/iossign-host.js').pickIpa(ctx.iosSign, dialog);
-    },
     // The Deck page (shared/ui-deck.js): the layout, and Try (runs a button here).
     deckSave(layout) {
       if (ctx.deck && layout && typeof layout === 'object') ctx.deck.save(layout);

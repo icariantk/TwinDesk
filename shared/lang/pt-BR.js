@@ -3441,5 +3441,7 @@
   "AirPlay receiver": "Receptor AirPlay",
   "Receive AirPlay on this computer: an iPhone's, iPad's or Mac's screen with its sound in a window, and music from apps as a speaker. Moved from TwinDesk Web.": "Receba AirPlay neste computador: a tela de um iPhone, iPad ou Mac com o som numa janela, e música de apps como num alto-falante. Antes ficava no TwinDesk Web.",
   "Open windows of its own": "Abrir janelas próprias",
-  "Answer TwinDesk’s own features where they ask for it": "Responder aos recursos do próprio TwinDesk quando pedirem"
+  "Answer TwinDesk’s own features where they ask for it": "Responder aos recursos do próprio TwinDesk quando pedirem",
+  "Install TwinDesk on an iPhone or iPad from this computer and keep it from expiring, signed with your own Apple ID. Moved from General › Modules.": "Instale o TwinDesk num iPhone ou iPad a partir deste computador e evite que expire, assinado com o seu próprio Apple ID. Antes ficava em Geral › Módulos.",
+  "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)": "Usar o que o próprio TwinDesk tem (as conexões dos seus telefones, Bluetooth, cabos)"
 });

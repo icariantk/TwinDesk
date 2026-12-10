@@ -3751,5 +3751,7 @@
   "AirPlay receiver": "מקלט AirPlay",
   "Receive AirPlay on this computer: an iPhone's, iPad's or Mac's screen with its sound in a window, and music from apps as a speaker. Moved from TwinDesk Web.": "קבלת AirPlay במחשב הזה: המסך של iPhone, iPad או Mac עם הצליל שלו בחלון, ומוזיקה מאפליקציות כמו לרמקול. הועבר מ-TwinDesk Web.",
   "Open windows of its own": "לפתוח חלונות משלו",
-  "Answer TwinDesk’s own features where they ask for it": "לענות לתכונות של TwinDesk עצמו כשהן מבקשות"
+  "Answer TwinDesk’s own features where they ask for it": "לענות לתכונות של TwinDesk עצמו כשהן מבקשות",
+  "Install TwinDesk on an iPhone or iPad from this computer and keep it from expiring, signed with your own Apple ID. Moved from General › Modules.": "להתקין את TwinDesk ב-iPhone או ב-iPad מהמחשב הזה ולמנוע את פקיעת התוקף, חתום עם ה-Apple ID שלך. הועבר מ'כללי › מודולים'.",
+  "Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)": "להשתמש במה שיש ל-TwinDesk עצמו (חיבורי הטלפונים שלו, Bluetooth, כבלים)"
 });

@@ -697,13 +697,6 @@ function setupIpc(ctx) {
     hub(r) {
       ctx.hub().act(r);
     },
-    // TwinDesk iPhone (shared/iossign.js): one action, and Choose an IPA….
-    iosSign(o) {
-      require('../shared/iossign-host.js').act(ctx.iosSign, dialog, o);
-    },
-    iosSignIpa() {
-      require('../shared/iossign-host.js').pickIpa(ctx.iosSign, dialog);
-    },
     // Overview: the other device's controls (shared/devctl.js): ring, lock, quick settings…
     deviceDo(c) {
       if (c && typeof c === 'object' && ctx.devctl) ctx.devctl.do(c);

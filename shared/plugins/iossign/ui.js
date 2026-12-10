@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // TwinDesk iPhone (Mac, PC and Linux): TwinDesk for iPhone and iPad signed with the person's own
-// Apple ID and installed from this computer, in place of AltStore or Sideloadly (shared/iossign.js,
-// ios-signer/). Opt in, and said plainly. Top to bottom:
+// Apple ID and installed from this computer, in place of AltStore or Sideloadly (the TwinDesk iPhone
+// plugin's window part, manifest ui: ./sign.js, ios-signer/). Its state is the plugin's (TdPlugin). Opt in, and said plainly. Top to bottom:
 //   the switch, and under it (only while off) the warning, with AltStore recommended;
 //   on: a run's progress, step by step, with Apple's questions in it (at the top); the iPhones and
 //   iPads this computer can reach (cable, Wi-Fi sync, Bluetooth), one picked when there are several;
@@ -11,6 +11,9 @@
 'use strict';
 
 (function () {
+  if (!window.TdPlugin) return;
+  const P = window.TdPlugin('iossign');
+  const V = (s) => P.state(s); // the plugin's state (./main.js ctx.state: IosSign's view)
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars)
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
   const mac = /Mac/.test(navigator.platform);
@@ -90,12 +93,12 @@
     title: tr('TwinDesk iPhone'),
     desc: tr('Install TwinDesk on an iPhone or iPad from {computer} and keep it from expiring, signed with your own Apple ID.', { computer: here }),
     color: 'linear-gradient(#5e5ce6, #3634a3)',
-    hidden: (s) => !(s && s.iosSign),
-    badge: (s) => (s && s.iosSign && s.iosSign.run ? 'on' : ''),
+    hidden: (s) => !V(s),
+    badge: (s) => (V(s) && V(s).run ? 'on' : ''),
     build(body) {
       const { el } = UI;
       const api = () => UI.api;
-      const act = (o) => api().iosSign(o);
+      const act = (o) => P.call('act', o);
 
       const missing = UI.note('warn', '');
       const store = mac ? tr('the macOS Keychain') : linux ? tr('the system keyring') : tr('Windows Data Protection (DPAPI)');
@@ -160,7 +163,7 @@
       };
       pass.onkeydown = (e) => { if (e.key === 'Enter') go(); };
       const installBtn = UI.button(tr('Install'), go, 'primary');
-      const ipaBtn = UI.button(tr('Choose an IPA…'), () => api().iosSignIpa(), 'small');
+      const ipaBtn = UI.button(tr('Choose an IPA…'), () => P.call('pickIpa'), 'small');
       const ipaClear = UI.button(tr('Use TwinDesk'), () => act({ a: 'ipa' }), 'small');
       const ipaRow = UI.row(tr('App to install'), '', [ipaBtn, ipaClear], { literalHint: true });
       const installHead = UI.row('', '', [], { literal: true });
@@ -238,7 +241,7 @@
       let certKey = '';
       let idsKey = '';
       return (s) => {
-        const v = s.iosSign || {};
+        const v = V(s) || {};
         const run = v.run;
         const last = v.last || {};
         missing.set(v.available ? '' : tr('The signing helper is not included in this build of TwinDesk.'));

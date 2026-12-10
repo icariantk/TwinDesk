@@ -43,6 +43,7 @@
     helper: { label: 'Use TwinDesk’s own helper for this computer’s system', risk: 'high', enforced: true, firstParty: true },
     electron: { label: 'Open windows of its own', risk: 'high', enforced: true, firstParty: true },
     hooks: { label: 'Answer TwinDesk’s own features where they ask for it', risk: 'medium', enforced: true, firstParty: true },
+    app: { label: 'Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)', risk: 'high', enforced: true, firstParty: true },
   };
   const DESKTOP = Object.keys(CAPS);
 
