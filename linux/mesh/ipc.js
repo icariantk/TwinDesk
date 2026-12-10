@@ -200,8 +200,8 @@ function setupIpc(ctx) {
     if (mic) mic.apply();
     if (partial && ('micReceive' in partial || 'micOut' in partial) && ctx.phone && ctx.phone.bridge && ctx.phone.bridge._sound) ctx.phone.bridge._sound(); // a phone's microphone, now
     // Media controls: made for every phone when turned on; off, each one stops. The Bluetooth speaker: loaded when first on.
-    if (partial && 'phoneMedia' in partial && ctx.nowPlaying) ctx.nowPlaying.apply();
-    if (partial && 'phoneBt' in partial && ctx.btAudio) ctx.btAudio.apply(); else if (partial && 'phoneBt' in partial) ctx.loadBtAudio();
+    // The Phone media plugin's switches: it loads or stops what they turn on or off.
+    if (partial && ('phoneMedia' in partial || 'phoneBt' in partial)) require('../../shared/app-hooks.js').emit('settings', 'audio');
   }));
   // Audio › the mixer (shared/ui-sound-mix.js): a device's speakers for our sound (out) or ours for its (in);
   // this computer's own speakers' volume (read with no level).
@@ -209,8 +209,6 @@ function setupIpc(ctx) {
   handle('soundSpeakers', (list) => { if (Array.isArray(list) && list.length <= 32 && sound.setSpeakers) sound.setSpeakers(list); }); // this computer's speakers, from the settings window (every device's mixer lists them)
   handle('soundOwn', (v) => { const o = ctx.ownSound && ctx.ownSound(); if (!o) return; if (Array.isArray(v) && v.length <= 8) o.set(v); else if (v && typeof v === 'object' && typeof v.mode === 'string') o.mode(v.mode); else if (v && typeof v === 'object' && typeof v.def === 'string') o.setDefault(v.def); ctx.push(); }); // This device: System default or Choose devices (shared/own-sound.js)
   handle('soundVolume', (level) => require('../../shared/sound-local.js').volume(process.platform, kvm.helper, level).catch(() => ({ volume: null })));
-  handle('phoneMedia', (m) => m && ctx.nowPlaying && ctx.nowPlaying.control(String(m.a || ''), m.pos));
-  handle('phoneBtPick', (id) => typeof id === 'string' && id && ctx.btAudio && ctx.btAudio.pick(id));
   handle('setTerminal', (partial) => {
     const p = partial && typeof partial === 'object' ? { enabled: partial.enabled, allowMac: partial.allowMac } : {};
     Object.keys(p).forEach((k) => p[k] === undefined && delete p[k]);

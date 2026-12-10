@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// What plays on the connected phone, for the Phone page's media controls (ui-nowplaying.js): asked of
+// What plays on the connected phone, for the Phone page’s media controls (./ui.js): asked of
 // the phone while Audio › Media controls on the Phone page is on (phone.media.want), its answer kept
 // (phone.media, NowPlaying.kt), and Play, Pause, Next, Previous and Seek sent back.
 // server: the phone link ('client', 'closed', 't:<type>', sendToClient); cfg() → settings.audio.
@@ -7,7 +7,7 @@
 'use strict';
 
 const { EventEmitter } = require('events');
-const P = require('./protocol.js');
+const P = require('../../protocol.js');
 
 const T = P.T;
 const isPhone = (ctx) => !!ctx && ctx.os === P.OS.ANDROID;

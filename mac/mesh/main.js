@@ -297,7 +297,6 @@ function publishState() {
     });
     if (svc) state.files = { ...settings.files, ...svc.drop.view, ...svc.fileSend.view, clip: svc.fileClip.view };
     if (svc) state.notifs = { ...settings.notifs, ...svc.notifs.view };
-    state.phoneMedia = svc && svc.nowPlaying ? svc.nowPlaying.view : null; // the active phone's (shared/perphone.js)
     state.history = svc && svc.history ? svc.history.view() : null; // Keep history (shared/histkeeper.js)
     if (settings) state.modules = require('../../shared/modules.js').view(settings.modules, modulesAtStart); // General › Modules
     state.deck = svc && svc.deck ? svc.deck.view() : null; // the Deck page: shown while a device has a Deck
@@ -1071,12 +1070,9 @@ app.whenReady().then(() => {
     allowed: (port) => port === server.port || port === svc.wired.turnPort,
   });
   svc.iosNet.on('change', () => { if (svc.iosNet.view.devices.some((d) => d.app)) svc.wired.relay(); pushState(); });
-  // What plays on each phone, for the Overview's media controls (one shared/nowplaying.js per phone,
-  // shared/perphone.js), while Audio › Media controls is on; the active phone's is shown.
-  svc.nowPlaying = require('../../shared/perphone.js').phoneMedia({
-    NowPlaying: require('../../shared/nowplaying.js').NowPlaying, cfg: () => settings.audio, onChange: pushState, phones: () => svc.phone,
-  });
-  svc.loadNowPlaying = () => svc.nowPlaying;
+  // The phones, for the plugins (Phone media: what plays on each, the active one's shown; it hears of
+  // each new phone: 'phoneUnit'). No Bluetooth speaker: macOS can't be one.
+  Hooks.serve('phones', { link: () => (svc.phone && svc.phone.first ? svc.phone.first.link : null), set: () => svc.phone || null });
   // Each phone's Remote page drives this Mac (shared/phone-remote.js, one per phone), made once Remote
   // or Keyboard's voice typing is on; the Remote page shows the active phone's.
   svc.remotes = require('../../shared/perphone.js').phoneRemote({
@@ -1162,7 +1158,7 @@ app.whenReady().then(() => {
       if (svc.vcam) u.views.vcam = svc.vcam; // a phone's camera feeds the virtual camera too
       u.bridge.on('popup', (kind, text) => hud.show(kind, text));
       u.bridge.on('save', () => store.saveSettings(settings));
-      svc.nowPlaying.unit(u);
+      Hooks.emit('phoneUnit', u); // a plugin's part per phone (Phone media: what plays there)
       svc.remotes.unit(u);
       svc.anyPhone.unit(u);
       if (svc.deck) svc.deck.add(u.link); // that phone's Deck runs here

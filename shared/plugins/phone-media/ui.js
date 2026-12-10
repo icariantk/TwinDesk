@@ -2,10 +2,17 @@
 // The phone's media controls (Mac, PC and Linux), on the right of the Phone page's card:
 // what plays there (its art, title, artist and app), Previous, Play/Pause, Next and where it is,
 // only while something plays (and a few minutes after a pause). Audio › Media controls on the Phone page
-// turns it off. UI.nowPlaying() → {el, update(state)}; state.phoneMedia from shared/nowplaying.js.
-// UI.phoneAudioCard() → {el, update(state)}: the Audio tab's phone rows, that switch and Play phone
-// sound here (Bluetooth) (state.btAudio from shared/btaudio.js; null where it can't be: the Mac).
+// turns it off. UI.nowPlaying() → {el, update(state)}; phoneMedia from ./nowplaying.js.
+// UI.phoneMediaRows() → {rows, update(state)}: the Audio tab's phone card's rows (shared/ui-phone-audio.js),
+// that switch and Play phone sound here (Bluetooth) (btAudio from ./btaudio.js; null where it can't be: the Mac).
+// The Phone media plugin's window part (manifest ui): its state and actions through TdPlugin('phone-media');
+// the switches are the app's own settings (setAudio). Without the plugin these slots are empty (the pages
+// check: UI.nowPlaying, UI.mediaControlsRow, UI.phoneMediaRows).
 'use strict';
+
+const TD_PHONE_MEDIA = window.TdPlugin ? window.TdPlugin('phone-media') : null;
+const tdPhoneMediaOf = (s) => (TD_PHONE_MEDIA && TD_PHONE_MEDIA.state(s)) || {}; // {phoneMedia, btAudio}, as state.phoneMedia and state.btAudio were
+const tdPhoneMediaControl = (m) => TD_PHONE_MEDIA && TD_PHONE_MEDIA.call('control', m);
 
 // General › Media controls on the Phone page: the same setting as the Audio tab's, there with or without a
 // phone connected. UI.mediaControlsRow() → {el, update(state)}.
@@ -27,7 +34,7 @@ UI.mediaControlsRow = () => {
       sw.set(on);
       tintSw.set(UI.npTint());
       tintRow.hidden = !on;
-      const m = s.phoneMedia;
+      const m = tdPhoneMediaOf(s).phoneMedia;
       row.setHint(on && m && m.why === 'listener'
         ? t('Needs the full TwinDesk app on the phone, with its notification access on')
         : t('What plays on a connected phone, with Play, Pause, Next and Previous, on the Phone page while it plays'));
@@ -35,36 +42,22 @@ UI.mediaControlsRow = () => {
   };
 };
 
-UI.phoneAudioCard = () => {
+// The Audio tab's phone card's rows (shared/ui-phone-audio.js): Play phone sound here (Bluetooth), the phone
+// to take it from, Media controls on the Phone page.
+UI.phoneMediaRows = () => {
   const t = (...args) => typeof I18n === 'undefined' ? args[0] : I18n.t(...args);
-  const { el, api } = UI;
+  const { api } = UI;
   const bt = UI.switch((v) => api.setAudio({ phoneBt: v }), { label: t('Play phone sound here (Bluetooth)') });
   const btRow = UI.row(t('Play phone sound here (Bluetooth)'), '', [bt]);
-  const pick = UI.select([], (id) => api.phoneBtPick(id));
+  const pick = UI.select([], (id) => TD_PHONE_MEDIA && TD_PHONE_MEDIA.call('btPick', { id }));
   const pickRow = UI.row(t('The phone'), t('Paired with this computer over Bluetooth'), [pick]);
   const media = UI.switch((v) => api.setAudio({ phoneMedia: v }), { label: t('Media controls on the Phone page') });
   const mediaRow = UI.row(t('Media controls on the Phone page'), '', [media]);
-  // Play phone sound here (Audio's switch): Auto, Full (ADB) or Limited (Native, shared/phonemodes.js).
-  const soundVia = UI.segmented([{ value: 'auto', label: t('Auto') }, { value: 'adb', label: t('Full (ADB)') }, { value: 'native', label: t('Limited') }], (v) => api.setPhone({ soundVia: v }));
-  const viaRow = UI.row(t('Phone sound goes through'), '', [soundVia.el]);
-  const card = UI.card('{name}', [viaRow, btRow, pickRow, mediaRow]);
   return {
-    el: card,
+    rows: [btRow, pickRow, mediaRow],
     update(s) {
-      card.hidden = !UI.isPhone(s) || s.btAudio === undefined; // Multi-device has neither yet
-      if (card.hidden) return;
       const a = s.audio || {};
-      const b = s.btAudio;
-      const br = (s.phone && s.phone.bridge) || {};
-      const phone = (s.phone && s.phone.connected && s.phone.connected.name) || t('the phone');
-      viaRow.hidden = !br.soundMode; // a computer from before the choice
-      if (!viaRow.hidden) {
-        soundVia.set(br.soundMode || br.soundVia || 'native');
-        const ready = br.state === 'ready';
-        viaRow.setHint(br.soundMode === 'auto' ? (ready ? t('Auto: Full (ADB), wireless debugging is ready') : t('Auto: Limited until wireless debugging is set up'))
-          : br.soundVia === 'native' ? t('Limited: {phone} captures its own sound (Android 10 or later). It keeps playing there too, and some apps don’t allow it', { phone })
-            : t('Full (ADB): through wireless debugging, which moves the sound off {phone}', { phone }) + (ready ? '' : t(' (not set up yet)')));
-      }
+      const b = tdPhoneMediaOf(s).btAudio;
       bt.set(!!(b ? b.on : false));
       bt.disable(!b);
       btRow.setHint(!b ? t('This computer can’t take a phone’s sound over Bluetooth (macOS has no Bluetooth speaker mode)')
@@ -77,7 +70,7 @@ UI.phoneAudioCard = () => {
         pick.set(b.state === 'choose' ? '' : b.device);
       }
       media.set(a.phoneMedia !== false);
-      const m = s.phoneMedia;
+      const m = tdPhoneMediaOf(s).phoneMedia;
       mediaRow.setHint(m && m.why === 'listener' && a.phoneMedia !== false
         ? t('Needs the full TwinDesk app on {name}, with its notification access on')
         : t('What plays on {name}, with Play, Pause, Next and Previous, on the Phone page while it plays'));
@@ -120,7 +113,7 @@ UI.nowPlaying = () => {
   const jump = (ms) => {
     if (!now || !now.seek || !(now.duration > 0)) return;
     const p = Math.max(0, Math.min(now.duration, pos() + ms));
-    api.phoneMedia({ a: 'seek', pos: Math.round(p) });
+    tdPhoneMediaControl({ a: 'seek', pos: Math.round(p) });
     now = { ...now, position: p, at: Date.now() };
     tick();
   };
@@ -128,9 +121,9 @@ UI.nowPlaying = () => {
   const title = el('div', { class: 'np-title' });
   const sub = el('div', { class: 'np-sub' });
   const back = btn(BACK, t('Back 10 seconds'), () => jump(-10000), 'np-skip');
-  const prev = btn('<path d="M5 4.5v11 M15.5 4.5v11L7 10z"/>', t('Previous'), () => api.phoneMedia({ a: 'prev' }));
-  const play = btn(PLAY, t('Play'), () => api.phoneMedia({ a: 'toggle' }));
-  const next = btn('<path d="M15 4.5v11 M4.5 4.5v11L13 10z"/>', t('Next'), () => api.phoneMedia({ a: 'next' }));
+  const prev = btn('<path d="M5 4.5v11 M15.5 4.5v11L7 10z"/>', t('Previous'), () => tdPhoneMediaControl({ a: 'prev' }));
+  const play = btn(PLAY, t('Play'), () => tdPhoneMediaControl({ a: 'toggle' }));
+  const next = btn('<path d="M15 4.5v11 M4.5 4.5v11L13 10z"/>', t('Next'), () => tdPhoneMediaControl({ a: 'next' }));
   const fwd = btn(FWD, t('Forward 10 seconds'), () => jump(10000), 'np-skip');
   // The seek bar: a range input, so it drags, takes the arrow keys and reads out its place.
   const seek = el('input', { type: 'range', class: 'np-range', attrs: { min: '0', max: '1000', step: '1', value: '0', 'aria-label': t('Position') } });
@@ -146,7 +139,7 @@ UI.nowPlaying = () => {
     dragging = false;
     if (!now || !now.seek || !(now.duration > 0)) return tick();
     const p = Math.round(now.duration * seek.value / 1000);
-    api.phoneMedia({ a: 'seek', pos: p });
+    tdPhoneMediaControl({ a: 'seek', pos: p });
     now = { ...now, position: p, at: Date.now() };
     tick();
   });
@@ -240,7 +233,7 @@ UI.nowPlaying = () => {
   return {
     el: box,
     update(s) {
-      const m = s.phoneMedia;
+      const m = tdPhoneMediaOf(s).phoneMedia;
       now = UI.isPhone(s) && m && m.now ? m.now : null;
       box.hidden = !now;
       if (!now) return;

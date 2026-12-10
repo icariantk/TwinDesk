@@ -3447,5 +3447,7 @@
   "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.": "Uma conversa com todos os seus dispositivos TwinDesk: texto, links, imagens e arquivos, para todos ou para um dispositivo. Antes ficava em Geral › Módulos.",
   "What's in use on one device, to go on with on the other: a browser tab, a document, a phone app, an app's window. Off until turned on.": "O que está em uso em um dispositivo, para continuar no outro: uma aba do navegador, um documento, um app do telefone, a janela de um app. Desligado até ser ativado.",
   "Add items to TwinDesk’s menu in the tray": "Adicionar itens ao menu do TwinDesk na bandeja",
-  "Read and change TwinDesk’s own settings for its feature": "Ler e alterar as configurações do próprio TwinDesk para o seu recurso"
+  "Read and change TwinDesk’s own settings for its feature": "Ler e alterar as configurações do próprio TwinDesk para o seu recurso",
+  "Phone media": "Mídia do telefone",
+  "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "O que toca no telefone, com seus controles na página Telefone, e este computador como alto-falante Bluetooth do telefone."
 });

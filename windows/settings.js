@@ -174,8 +174,8 @@ function normalize(s) {
       ownMode: audio.ownMode === 'custom' ? 'custom' : 'system',
       ownOuts: (Array.isArray(audio.ownOuts) ? audio.ownOuts : []).filter((o) => o && typeof o.id === 'string' && o.id && o.id !== 'default').slice(0, 8)
         .map((o) => ({ id: o.id.slice(0, 200), vol: Math.round(num(o.vol, 1, 0, 1) * 100) / 100, delay: Math.round(num(o.delay, 0, 0, 1000)) })),
-      // A phone: its media controls on Overview (shared/nowplaying.js), and its sound here over
-      // Bluetooth, this computer as its speaker (shared/btaudio.js), off until turned on
+      // A phone: its media controls on Overview (shared/plugins/phone-media/nowplaying.js), and its sound here over
+      // Bluetooth, this computer as its speaker (shared/plugins/phone-media/btaudio.js), off until turned on
       phoneMedia: bool(audio.phoneMedia, false),
       phoneBt: bool(audio.phoneBt, false),
       // Microphone (shared/mic.js): this computer's to the other (micSend), the other's here (micReceive),
