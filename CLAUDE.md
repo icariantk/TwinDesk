@@ -39,3 +39,22 @@ checks every bundled plugin):
   even when it's usually hidden. The copy shows where it would be.
 - To check the result in the real app, start TwinDesk with `--remote-debugging-port=9229`, toggle the plugin with
   `window.macshare.plugin({do: 'set', id, on})` over the DevTools protocol, and watch for the `td-move-*` classes.
+
+## Plugins: off means not in memory
+
+- The host (`shared/plugin-host.js`) is the only thing that loads a plugin's files: it requires its main when the
+  plugin turns on and, when it turns off (or fails to start), drops every file of its folder from require's cache
+  and from the modules that required them. Turned on again, the plugin loads afresh.
+- Nothing of the app's own (the mains, `shared/*.js`, the platforms' files) may `require` a file under
+  `shared/plugins/`. Something only a main can give a plugin (a native driver, `callaudio.js`) is served through
+  `Hooks.serve(...)` and required inside that service's function, so it loads only when the plugin asks.
+- `shared/test/plugins-off.js` checks all of this for every bundled plugin on every system: off at start, on,
+  off again, on again.
+
+## Plugins: tests
+
+Every plugin moved out of the app (or written new) comes with `shared/test/plugin-<id>.js`. It needs positive cases
+(it does its job: messages, hooks, page actions, settings) and negative ones (bad or unknown input refused, nothing
+done while what it needs is off or missing, its hooks gone and the app told when it's turned off). It also needs a
+manifest check (it fits each system it says it runs on, and its `places`). `plugins-off.js` covers loading for all
+of them.
