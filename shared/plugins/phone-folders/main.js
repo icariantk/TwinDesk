@@ -21,6 +21,7 @@ exports.activate = async (ctx, o = {}) => {
   const S = ctx.appSettings('hub');
   const D = ctx.appSettings('drive');
   const g = gate();
+  ctx.onStop(() => g.stop()); // closed even if starting fails part way (its listeners would keep the plugin in memory)
   const link = g.link(app.link());
   // What foldershare.js reads of shared/phonehub.js: its session, its phone, settings.hub and save, and the
   // app's settings for the folders shared with this phone (drive.folders).

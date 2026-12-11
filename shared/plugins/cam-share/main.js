@@ -19,9 +19,9 @@ const OPS = new Set(['view', 'close', 'share', 'device', 'shareTo', 'stop', 'dev
 exports.activate = async (ctx, o = {}) => {
   const cam = await ctx.app.ready('camera');
   const S = ctx.appSettings('camera');
-  let alive = true; // stopped: what it listens to on the app's link and mesh is no longer heard
+  const g = require('../../plugin-gate.js').gate(); // stopped: what it listens to on the app's link and mesh is no longer heard, nor holds it
   let leaving = false; // stopping: its last policy says nothing is shared
-  const gate = (fn) => (...a) => (alive ? fn(...a) : undefined);
+  const gate = g.wrap;
   const cfg = () => (leaving ? { ...S.get(), on: false } : S.get());
   let share = null;
 
@@ -73,8 +73,9 @@ exports.activate = async (ctx, o = {}) => {
       share.stopSending();
       leaving = true;
       share.sendPolicy();
+      share.dispose();
     }
-    alive = false;
+    g.stop();
   });
 
   ctx.state(() => (share ? share.state : null));

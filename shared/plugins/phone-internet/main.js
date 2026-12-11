@@ -23,6 +23,7 @@ exports.activate = async (ctx, o = {}) => {
   const app = await ctx.app.ready('phoneLink');
   const S = ctx.appSettings('hub');
   const g = gate();
+  ctx.onStop(() => g.stop()); // closed even if starting fails part way (its listeners would keep the plugin in memory)
   const link = g.link(app.link());
   // What tether.js and phonenet.js read of shared/phonehub.js: its session, its phone, settings.hub, save.
   const hub = {

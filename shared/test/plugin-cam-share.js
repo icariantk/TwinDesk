@@ -25,6 +25,7 @@ function fakes() {
     setShare(on, ask) { this.calls.push(['share', on, typeof ask]); return ask ? ask() : undefined; }
     setDevice(id) { this.calls.push(['device', id]); }
     listDevices() { this.calls.push(['devices']); }
+    dispose() { this.calls.push(['dispose']); }
   }
   class CamMulti extends CamShare {
     setFrom(id) { this.calls.push(['from', id]); }
@@ -117,7 +118,7 @@ async function oneToOne() {
   settings.camera.on = true;
   Hooks.emit('settings', 'camera');
   for (const fn of c.stops) fn();
-  assert.deepStrictEqual(cs.calls.splice(0), [['close'], ['stop', undefined], ['policy', false]]);
+  assert.deepStrictEqual(cs.calls.splice(0), [['close'], ['stop', undefined], ['policy', false], ['dispose']], 'its listeners on Electron go too');
   assert.strictEqual(settings.camera.on, true, 'the app’s switch untouched');
   heard['cam.open'][0]({});
   assert.strictEqual(got, 1, 'stopped: not heard');

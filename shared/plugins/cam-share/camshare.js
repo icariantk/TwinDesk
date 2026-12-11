@@ -26,7 +26,9 @@ class CamShare {
     const { app, BrowserWindow, ipcMain } = require('electron');
     this.BrowserWindow = BrowserWindow;
     this.quitting = false; // the window's close hides it, but not on quit
-    app.on('before-quit', () => { this.quitting = true; });
+    this._onQuit = () => { this.quitting = true; };
+    app.on('before-quit', this._onQuit);
+    this._app = app;
     this.peerShares = false; // the other computer's cam.policy
     this.sender = null; // {win, ready, queue, status}: our camera going to the other computer
     this.viewer = null; // {win, ready, queue, status, error}: theirs here
@@ -63,11 +65,19 @@ class CamShare {
     });
 
     const from = (e, who) => who && who.win && !who.win.isDestroyed() && e.sender === who.win.webContents;
-    ipcMain.on('cam:out', (e, m) => {
+    this._onOut = (e, m) => {
       if (!m || typeof m !== 'object') return;
       if (from(e, this.sender)) this._fromSender(m);
       else if (from(e, this.viewer)) this._fromViewer(m);
-    });
+    };
+    ipcMain.on('cam:out', this._onOut);
+    this._ipc = ipcMain;
+  }
+
+  // The plugin stopped: its listeners on Electron's app and ipcMain go too (what it heard on the link is gated).
+  dispose() {
+    this._app.removeListener('before-quit', this._onQuit);
+    this._ipc.removeListener('cam:out', this._onOut);
   }
 
   get share() {

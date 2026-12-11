@@ -210,10 +210,10 @@ function airplayHost(o) {
       }
     },
     shutdown: () => {
-      stop();
-      ipcMain.removeListener('airplay:ready', onReady);
+      ipcMain.removeListener('airplay:ready', onReady); // first: they'd keep the plugin in memory, even if stop fails
       ipcMain.removeListener('airplay:control', onControl);
       ipcMain.removeListener('airplay:size', onSize);
+      stop();
     },
   };
 }
