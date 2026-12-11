@@ -3472,4 +3472,5 @@
   "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "Atenda e faça as ligações do seu telefone neste computador: quem está ligando numa janela pequena, o histórico e ligar para um nome ou número.",
   "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.": "As fotos e vídeos do seu telefone neste computador, por álbum: veja, salve aqui, apague e copie, compartilhe ou abra uma imagem.",
   "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "Navegue pelo armazenamento do seu telefone neste computador e copie arquivos nos dois sentidos, sem depuração sem fio.",
+  "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "O armazenamento de um telefone Android como unidade neste computador, pelo cabo (depuração USB) ou depuração sem fio.",
 });

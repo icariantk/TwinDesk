@@ -84,7 +84,6 @@ const { PhoneSet, PhoneDir } = require('./phones');
 const { Adb } = require('../adb');
 const { Wired } = require('./wired');
 const { PhoneViews } = require('../phoneview');
-const { PhoneDrive } = require('../phonedrive');
 const { Updates } = require('../../shared/updates.js');
 const { BleHost, BleLook } = require('../../shared/blepipe.js');
 const { wifiQuiet } = require('../../shared/blepolicy.js');
@@ -341,7 +340,6 @@ function publishState() {
     }) : null;
     // Calls, Messages and Photos: the settings alone until the hub is loaded (setupHub).
     state.hub = phoneHub ? phoneHub.view : { ...settings.hub, connected: false };
-    if (svc && svc.phoneDrive) state.mount = { ...svc.phoneDrive.view, on: !!settings.mount.on };
     if (svc) state.drive = svc.drive ? svc.drive.view() : { on: false, folder: settings.drive.folder || require('path').join(require('os').homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder };
     state.folders = folders ? folders.view() : null; // File Sharing › Shared folders, and the Share folder sheet
     state.plugins = plugins ? plugins.view() : null; // Plugins (shared/plugin-host.js)
@@ -1308,8 +1306,7 @@ app.whenReady().then(() => {
     if (u && u.link.current) u.views.openNotified(m.app, m.appName);
   });
   // The phone in Finder, through adb (the cable, else wireless debugging): only when Mount is clicked.
-  svc.phoneDrive = new PhoneDrive({ adb, bridge: svc.phone.bridgeProxy, phone: svc.phone });
-  svc.phoneDrive.on('change', pushState);
+  svc.driveMaker = () => new (require('../phonedrive').PhoneDrive)({ adb, bridge: svc.phone.bridgeProxy, phone: svc.phone }); // made by the Mount plugin (shared/plugins/mount)
   svc.kvm.attachLocal(svc.phone);
   setupNet();
   setupHub();
@@ -1655,6 +1652,8 @@ function setupHub() {
   phonesLink.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
   // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
+    // Mount (shared/plugins/mount): the phone's storage as a drive here, made on this computer's phone.
+    mount: () => ({ make: () => (svc && svc.driveMaker ? svc.driveMaker() : null) }),
     // Phone Files (shared/plugins/phone-files): Upload's files to the phone, and picking them here.
     files: () => ({
       send: (paths, batch) => { // Files: into a folder on the phone (the one the page shows, not the selected device)
@@ -1835,7 +1834,6 @@ app.on('before-quit', () => {
   fileShelf?.shutdown();
   quitting = true;
   if (svc && svc.phone) svc.phone.shutdown();
-  if (svc && svc.phoneDrive) svc.phoneDrive.shutdown();
   if (svc && svc.wired) svc.wired.stop();
   if (svc) svc.shutdown(); // KVM home first, so the helper releases input
   if (discovery) discovery.stop();
