@@ -4,8 +4,8 @@
 // files here (into Downloads, as Send does); Remove deletes them from the phone (asks once more
 // here; without All files access the phone shows Android's own confirmation too). On USB, Wi-Fi or Wi-Fi Direct; over Bluetooth it says
 // so and loads nothing (thumbnails there slowed everything else down).
-// The settings button opens Photo backup (shared/photo-backup.js on the app's side): the albums
-// picked, copied into a folder here, all off until it's switched on.
+// The settings button opens the Download location and Photo backup's cards (the Photo backup plugin,
+// shared/plugins/photo-backup: UI.photoBackup): the albums picked, copied into a folder here, all off until it's on.
 'use strict';
 
 (() => {
@@ -154,28 +154,10 @@ UI.tab({
     // ---- Photo backup ----
     function backupView() {
       const backTo = UI.button(tr('Back'), () => show(false), 'small');
-      const onSw = UI.switch((v) => UI.api.hub({ do: 'backup', a: 'set', on: v }), { label: tr('Photo backup') });
-      const vidSw = UI.switch((v) => UI.api.hub({ do: 'backup', a: 'set', videos: v }), { label: tr('Videos too') });
-      const delSw = UI.switch((v) => UI.api.hub({ do: 'backup', a: 'set', deletes: v }), { label: tr('Remove here what’s removed on the phone') });
-      const note = el('div', { class: 'note warn', hidden: true, attrs: { 'data-literal': '' } });
-      const onRow = UI.row(tr('Back up to {me}'), tr('Copies the albums you pick into a folder on {me}, a folder for each album. New photos follow whenever the phone is connected over USB or Wi-Fi.'), [onSw]);
-      const vidRow = UI.row(tr('Videos too'), tr('Off: photos only.'), [vidSw]);
-      const delRow = UI.row(tr('Remove here what’s removed on the phone'), winPc ? tr('Moves {me}’s copy to the Recycle Bin. Only copies this backup made and that weren’t changed here.')
-        : tr('Moves {me}’s copy to the Trash. Only copies this backup made and that weren’t changed here.'), [delSw]);
-      const showBtn = UI.button(tr('Show'), () => UI.api.hub({ do: 'backup', a: 'show' }), 'small');
-      const changeBtn = UI.button(tr('Change…'), () => UI.api.hub({ do: 'backup', a: 'folder' }), 'small');
-      const defBtn = UI.button(tr('Default'), () => UI.api.hub({ do: 'backup', a: 'default' }), 'small');
-      const folderRow = UI.row(tr('Folder'), '', [showBtn, changeBtn, defBtn], { literalHint: true });
-      const nowBtn = UI.button(tr('Back up now'), () => UI.api.hub({ do: 'backup', a: 'now' }), 'small');
-      const stateRow = UI.row(tr('Status'), '', [nowBtn], { literalHint: true });
-      const settingsCard = UI.card(tr('Photo backup'), [onRow, vidRow, delRow, folderRow, stateRow]);
-      const albumBox = el('div');
-      const albumsCard = UI.card(tr('Albums'), [albumBox]);
       const saveCard = UI.card(tr('Saving'), [folderRow0]);
-      const view = el('div', { class: 'gear-settings', hidden: true }, [el('div', { class: 'feed-back' }, [backTo]), saveCard, note, settingsCard, albumsCard]);
+      const cards = UI.photoBackup ? UI.photoBackup() : null; // the plugin's
+      const view = el('div', { class: 'gear-settings', hidden: true }, [el('div', { class: 'feed-back' }, [backTo]), saveCard, ...(cards ? cards.els : [])]);
       let open = false;
-      let picked = {};
-      let albumKey = '';
       function show(on) {
         open = on;
         view.hidden = !on;
@@ -183,58 +165,12 @@ UI.tab({
         if (!on) return;
         if (UI.newSeen) UI.newSeen('photo-backup');
         if (gearNew) gearNew.remove();
-        UI.api.hub({ do: 'backup', a: 'load' }); // its code loads now (nothing runs until it's on)
+        if (cards) cards.opened();
         if (!albums.length && UI.hubReady(UI.state, 'media') && !UI.onBle(UI.state)) UI.hubAsk({ t: 'media.albums' });
         render(UI.state);
       }
-      function paintAlbums(b) {
-        const on = !!(b && b.on);
-        const key = JSON.stringify([albums.map((a) => [a.id, a.n]), picked, on]);
-        if (key === albumKey) return;
-        albumKey = key;
-        if (!albums.length) {
-          albumBox.replaceChildren(UI.row(tr('No albums yet'), tr('They show here once the phone is connected over USB or Wi-Fi.')));
-          return;
-        }
-        albumBox.replaceChildren(...albums.map((a) => {
-          const sw = UI.switch((v) => {
-            const next = { ...picked };
-            if (v) next[a.id] = a.name; else delete next[a.id];
-            picked = next;
-            UI.api.hub({ do: 'backup', a: 'set', albums: next });
-          }, { label: a.name });
-          sw.set(!!picked[a.id]);
-          return UI.row(a.name, tr(a.n === 1 ? '1 item' : '{count} items', { count: a.n.toLocaleString() }), [sw], { literal: true, literalHint: true });
-        }));
-      }
       function render(s) {
-        if (!open || !s) return;
-        const h = s.hub || {};
-        const b = h.backup && h.backup.loaded !== false ? h.backup : null;
-        const phone = UI.phoneName(s);
-        let why = '';
-        if (!h.media) why = tr('Switch on Photos at the top of this page first.');
-        else if (!h.connected) why = tr('Connect {phone} to set up Photo backup.', { phone });
-        else if (UI.onBle(s)) why = tr('Photo backup works over USB or Wi-Fi, not Bluetooth.');
-        else if (h.perm && h.perm.media && !h.perm.media.backup) why = tr('Update TwinDesk on {phone} to use Photo backup.', { phone });
-        note.textContent = why;
-        note.hidden = !why;
-        if (!b) return;
-        picked = b.albums || {};
-        onSw.set(b.on); vidSw.set(b.videos); delSw.set(b.deletes);
-        for (const x of [onSw, vidSw, delSw]) x.disable(!b.can && !b.on);
-        folderRow.setHint(b.folder);
-        defBtn.hidden = !b.custom;
-        const n = Object.keys(picked).length;
-        stateRow.setHint(!b.on ? tr('Off')
-          : !n ? tr('Pick the albums to back up below.')
-            : b.state === 'copying' ? tr('Copying, {count} to go', { count: b.left })
-              : b.state === 'looking' ? tr('Looking for new photos…')
-                : b.state === 'error' ? tr('The folder can’t be written. Choose another one.')
-                  : !b.can ? tr('Waiting for the phone')
-                    : tr(b.done === 1 ? '1 item backed up' : '{count} items backed up', { count: b.done.toLocaleString() }));
-        nowBtn.disabled = !b.on || !n || !b.can || b.state === 'copying' || b.state === 'looking';
-        paintAlbums(b);
+        if (open && s && cards) cards.render(s, albums);
       }
       return { el: view, show, render };
     }

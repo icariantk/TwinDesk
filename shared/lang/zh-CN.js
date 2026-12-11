@@ -2872,5 +2872,6 @@
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "从这台电脑在另一台电脑上打开终端，或从另一台电脑在这台电脑上打开，无需密码：在任何终端中输入 `ssh twindesk`。从“通用 › 模块”移来。",
   "Read which of your devices allow its feature, each pair’s own switch": "读取你的哪些设备允许它的功能，即每一对设备自己的开关",
   "Phone internet": "手机网络",
-  "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "通过 USB 连接的手机使用这台电脑的网络，这台电脑也可以使用手机的网络：移动数据、Wi-Fi 或 VPN。"
+  "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "通过 USB 连接的手机使用这台电脑的网络，这台电脑也可以使用手机的网络：移动数据、Wi-Fi 或 VPN。",
+  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "你在手机上选择的相册，会在手机通过 USB 或 Wi-Fi 连接时复制到这台电脑上的文件夹中。"
 });

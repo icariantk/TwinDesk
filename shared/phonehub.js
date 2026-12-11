@@ -14,9 +14,8 @@
 // shareSheet(paths, title): the system's Share for files here (the Mac's share menu, Windows' Share
 // through the helper); none on Linux. Photos' Copy and Share use the picture the viewer shows.
 //
-// backup: Photo backup's options (shared/photo-backup.js: file, pictures, receiver, trash, chooseFolder,
-// reveal). Its code is loaded only while it's on for a phone (looked at when a phone connects) or its
-// settings are opened; off, nothing of it runs.
+// Photo backup is the Photo backup plugin's (shared/plugins/photo-backup): hub.policy asks it (the hubBackup hook)
+// whether the phone should watch its library.
 //
 // Events: 'change' (view), 'data' (a reply for the window: forwarded as is), 'call' (call, before).
 'use strict';
@@ -24,6 +23,7 @@
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const P = require('./protocol.js');
+const Hooks = require('./app-hooks.js');
 
 const T = P.T;
 const WHAT = ['calls', 'messages', 'media', 'files'];
@@ -67,10 +67,8 @@ const PAIR_POLL_MS = 3000;
 class PhoneHub extends EventEmitter {
   // audioLimit: what this computer can't do with the calls' sound, said under its switch (Windows).
   // audioStore: the Microsoft Store's build, which has no calls' sound (Calls says so instead).
-  constructor({ server, getSettings, save, audio, audioLimit, audioStore, btSettings, send, choose, share, shareSheet, backup }) {
+  constructor({ server, getSettings, save, audio, audioLimit, audioStore, btSettings, send, choose, share, shareSheet }) {
     super();
-    this.backupOpts = backup && backup.file ? backup : null;
-    this.backup = null; // Photo backup (shared/photo-backup.js), loaded only when needed
     Object.assign(this, { server, getSettings, save, makeAudio: audio || null, audioLimit: audioLimit || '', audioStore: !!audioStore, btSettings: btSettings || null, sendFiles: send || null, choose: choose || null, shareSheet: shareSheet || null });
     this.pairTimer = null; // looking for the phone's pairing (watchPair)
     this.share = null;
@@ -117,7 +115,6 @@ class PhoneHub extends EventEmitter {
         opens: !!m.opens,
       };
       if (this.audio) this.audio.phone(this.state.bt.name);
-      if (this.backup) this.backup.kick(true); // the phone says what it can: a pass, if backup is on
       this.emit('change');
     });
     // Switched on or off on the phone: this computer keeps the setting.
@@ -134,23 +131,6 @@ class PhoneHub extends EventEmitter {
     on(T.SHARE_OFFER, (m) => { if (this.share) { this.share.onOffer(m); this.share.host(); } });
     on(T.SHARE_SET, (m) => this.share && this.share.act('serve', { on: !!m.serve })); // switched on the phone
     for (const t of Object.keys(ANSWERS)) on(t, (m) => this.onAnswer(m));
-    // Photo backup's answers: for it only, never the window's.
-    for (const t of [T.MEDIA_INDEX, T.MEDIA_HAS, T.MEDIA_BACKUP, T.MEDIA_CHANGED]) on(t, (m) => this.backup && this.settings.media && this.backup.onAnswer(m));
-  }
-
-  // Photo backup, made now if `load` or it's on for a phone (one small file read, at a connection).
-  loadBackup(load) {
-    if (this.backup || !this.backupOpts) return this.backup;
-    // Off (no file, or no phone with it on): its code isn't even loaded.
-    if (!load) {
-      let text = '';
-      try { text = require('fs').readFileSync(this.backupOpts.file, 'utf8'); } catch (_) { return null; }
-      if (!/"on":true/.test(text)) return null;
-    }
-    const { PhotoBackup } = require('./photo-backup.js');
-    this.backup = new PhotoBackup(this, this.backupOpts);
-    this.backup.on('change', () => this.emit('change'));
-    return this.backup;
   }
 
   get settings() {
@@ -168,7 +148,6 @@ class PhoneHub extends EventEmitter {
     this.state = null;
     this.call = null;
     this.unread = 0;
-    this.loadBackup(false);
     this.policy();
     this.applyAudio();
     if (this.share) this.share.started();
@@ -178,7 +157,6 @@ class PhoneHub extends EventEmitter {
   stopped() {
     this.emit('unasked'); // Stop: the Save's files may no longer arrive on this session
     if (this.share) this.share.stopped();
-    if (this.backup) this.backup.stop();
     const had = this.call;
     this.state = null;
     this.call = null;
@@ -189,7 +167,7 @@ class PhoneHub extends EventEmitter {
 
   policy() {
     const s = this.settings;
-    this.server.sendToClient({ t: T.HUB_POLICY, calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, backup: !!(s.media && this.backup && this.backup.wanted), bt: !!(this.makeAudio && s.calls && s.callAudio) }); // bt: be this computer's hands-free (none on a Mac)
+    this.server.sendToClient({ t: T.HUB_POLICY, calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(this.makeAudio && s.calls && s.callAudio) }); // bt: be this computer's hands-free (none on a Mac)
   }
 
   // ---- from the window ----
@@ -241,12 +219,6 @@ class PhoneHub extends EventEmitter {
         return this.shareImage(r.data, r.name);
       case 'openImage':
         return this.openImage(r.data, r.name, r.with === true);
-      case 'backup': { // Photos › settings › Photo backup: {a: 'load'} when they open, then photo-backup.js's act
-        const b = this.loadBackup(true);
-        if (!b) return;
-        if (r.a === 'load') return this.emit('change');
-        return b.act(r);
-      }
       default:
     }
   }
@@ -552,8 +524,6 @@ class PhoneHub extends EventEmitter {
       btSettings: !!this.btSettings, pairWatch: !!this.pairTimer, // pairing for the calls' sound: Open Bluetooth settings, looking for the phone
       share: this.share ? this.share.view : null,
       shareSheet: !!this.shareSheet, // Photos' Share (none on Linux)
-      // Photo backup: null on a computer without it; {loaded: false} until its settings are opened or it's on.
-      backup: !this.backupOpts ? null : this.backup ? this.backup.view : { loaded: false },
     };
   }
 }

@@ -3768,5 +3768,6 @@
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "מסוף במחשב אחר מהמחשב הזה, ובמחשב הזה ממחשב אחר, בלי סיסמאות: `ssh twindesk` בכל מסוף. הועבר מכללי › מודולים.",
   "Read which of your devices allow its feature, each pair’s own switch": "לקרוא אילו מהמכשירים שלך מאפשרים את התכונה שלו, המתג של כל זוג",
   "Phone internet": "האינטרנט של הטלפון",
-  "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "הטלפון המחובר בכבל USB משתמש באינטרנט של המחשב הזה, והמחשב יכול להשתמש באינטרנט של הטלפון: נתונים סלולריים, Wi-Fi או VPN."
+  "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "הטלפון המחובר בכבל USB משתמש באינטרנט של המחשב הזה, והמחשב יכול להשתמש באינטרנט של הטלפון: נתונים סלולריים, Wi-Fi או VPN.",
+  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "האלבומים שתבחרו בטלפון מועתקים לתיקייה במחשב הזה בכל פעם שהטלפון מחובר ב-USB או ב-Wi-Fi."
 });

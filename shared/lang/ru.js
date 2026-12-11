@@ -2871,5 +2871,6 @@
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "Терминал на другом компьютере с этого и на этом с другого, без паролей: `ssh twindesk` в любом терминале. Перенесено из «Основные › Модули».",
   "Read which of your devices allow its feature, each pair’s own switch": "Читать, какие из ваших устройств разрешают его функцию — собственный переключатель каждой пары",
   "Phone internet": "Интернет телефона",
-  "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "Телефон на USB-кабеле пользуется интернетом этого компьютера, а компьютер может пользоваться интернетом телефона: мобильными данными, Wi-Fi или VPN."
+  "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "Телефон на USB-кабеле пользуется интернетом этого компьютера, а компьютер может пользоваться интернетом телефона: мобильными данными, Wi-Fi или VPN.",
+  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "Выбранные на телефоне альбомы копируются в папку на этом компьютере, когда телефон подключён по USB или Wi-Fi."
 });
