@@ -2886,4 +2886,5 @@
   "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.": "Telefonunuzun fotoğraf ve videoları bu bilgisayarda, albüme göre: görün, buraya kaydedin, silin ve bir resmi kopyalayın, paylaşın ya da açın.",
   "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "Telefonunuzun depolamasına bu bilgisayardan göz atın ve dosyaları iki yönde kopyalayın; kablosuz hata ayıklama gerekmez.",
   "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "Bir Android telefonun depolaması bu bilgisayarda sürücü olarak; kabloyla (USB hata ayıklama) ya da kablosuz hata ayıklamayla.",
+  "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "Pano, bildirimler, dosyalar ve aramalar tek sayfada, en yenisi önce; bu pencerede zaten olanlardan.",
 });

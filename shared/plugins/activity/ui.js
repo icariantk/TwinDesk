@@ -1,8 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Activity (Mac, Windows and Linux, one-to-one and Multi-device): clipboard, notifications, files
-// and calls already in this window's state, newest first. Nothing is fetched. Kept history is opened
-// only when this page is actually on screen (the same rule as shared/ui-history.js).
+// Activity (Mac, Windows and Linux, one-to-one and Multi-device): the Activity plugin's page (manifest ui, after
+// ./timeline.js), there while it runs. Clipboard, notifications, files and calls already in this window's state,
+// newest first. Nothing is fetched. Kept history is opened only when this page is actually on screen (the same rule
+// as shared/ui-history.js).
 'use strict';
+
+if (window.TdPlugin) window.TdPlugin('activity').places(['activity']);
 
 // The page's own switch (at the top): off, the page reads nothing and lists nothing, and Keep history
 // isn't opened for it. Activity keeps nothing of its own, so its switch is this window's (localStorage).
@@ -20,6 +23,7 @@ UI.tab({
   title: I18n.t('Activity'),
   desc: I18n.t('Clipboard, notifications, files and calls, newest first.'),
   color: 'linear-gradient(#bf5af2, #5e5ce6)',
+  hidden: (s) => !!window.TdPlugin && !window.TdPlugin('activity').running(s), // the plugin off (Plugins): gone
   master: { get: () => tdActivity.on, set: (v) => { tdActivity.on = v; tdActivity.repaint(); } },
   build(body, page) {
     const TL = window.TDTimeline;

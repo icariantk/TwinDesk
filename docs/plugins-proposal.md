@@ -92,6 +92,8 @@ Then Mount (an Android phone's storage as a drive, through ADB): the plugin hold
 Linux's, and the Mac's), and each main serves only its maker (`phoneLink.mount()`), as the drive and its mounter
 (`shared/phonedrive.js` and each system's) stay the app's: Phone folders and ReZume mount with them too. Its switch
 stays the app's setting (`settings.mount.on`, through `ctx.appSettings`); General › Modules' Mount became the plugin's.
+Then Activity, a plugin of window scripts only (`timeline.js`, then its page): it reads what the window's state
+already has, so its main holds nothing; turned off, none of it loads in the window either.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

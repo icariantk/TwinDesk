@@ -2886,4 +2886,5 @@
   "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.": "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.",
   "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.",
   "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.",
+  "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.",
 });

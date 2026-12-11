@@ -3473,4 +3473,5 @@
   "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.": "As fotos e vídeos do seu telefone neste computador, por álbum: veja, salve aqui, apague e copie, compartilhe ou abra uma imagem.",
   "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "Navegue pelo armazenamento do seu telefone neste computador e copie arquivos nos dois sentidos, sem depuração sem fio.",
   "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "O armazenamento de um telefone Android como unidade neste computador, pelo cabo (depuração USB) ou depuração sem fio.",
+  "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "Área de transferência, notificações, arquivos e ligações em uma página, os mais recentes primeiro, com o que esta janela já tem.",
 });
