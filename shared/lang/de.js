@@ -2885,4 +2885,5 @@
   "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "Durchsuche den Speicher deines Telefons auf diesem Computer und kopiere Dateien in beide Richtungen, ohne drahtloses Debugging.",
   "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "Der Speicher eines Android-Telefons als Laufwerk auf diesem Computer, über das Kabel (USB-Debugging) oder drahtloses Debugging.",
   "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "Zwischenablage, Mitteilungen, Dateien und Anrufe auf einer Seite, das Neueste zuerst, aus dem, was dieses Fenster schon hat.",
+  "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "Kacheln auf deinem Telefon oder einem TwinDesk-Web-Gerät, die Kurzbefehle, Medien, Ton, Fenster und mehr auf diesem Computer ausführen.",
 });

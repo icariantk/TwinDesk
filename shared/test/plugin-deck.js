@@ -2,7 +2,14 @@
 // Wave 2 (docs/plugins-proposal.md, 2.1): the Deck's extension point (shared/deck-ext.js, ctx.deck) with the
 // real Deck (shared/deck.js), secret settings sealed at rest (shared/seal.js), ctx.helper limited to the
 // manifest's ops, ctx.open with a bundled plugin's schemes, and the three plugins that came out of the
-// Deck: OBS Studio, Coding agents and builds, Spotify. Run with: node shared/test/plugin-deck.js
+// Deck: OBS Studio, Coding agents and builds, Spotify. And the Deck itself as a plugin (shared/plugins/deck, Wave 4):
+//   positive  a Deck on each phone's session (there at start, made later, a new Multi-device phone) and on TwinDesk
+//             Web's bus, each offering itself to a phone there now; its view as its state; the editor's save, run,
+//             apps and state through its handlers; a layout saved reaches every device
+//   negative  the same session twice gets one Deck; a computer isn't offered a Deck; a bad save or run is refused;
+//             turned off: every Deck takes its listeners off (TwinDesk Web then says the Deck is off), nothing joins
+//             any more, its hooks' listeners gone; the manifest, migrate, the page and no main holding a Deck
+// Run with: node shared/test/plugin-deck.js
 'use strict';
 
 const assert = require('assert');
@@ -268,11 +275,104 @@ async function pluginsTest() {
   }
 }
 
+// A session as the Deck sees it: a phone's, or TwinDesk Web's bus.
+function session(current) {
+  const s = new EventEmitter();
+  s.current = current;
+  s.sent = [];
+  s.sendToClient = (m) => s.sent.push(m);
+  return s;
+}
+
+async function deckPluginTest() {
+  const Hooks = require('../app-hooks.js');
+  const main = require('../plugins/deck/main.js');
+  const { startDeck, Deck } = require('../deck.js');
+  for (const d of [...Deck.all]) d.shutdown(); // the tests above' Decks
+  Hooks._reset();
+  const settings = { deck: null };
+  const sys = { caps: () => ({ audio: true }), apps: async () => [{ id: 'a', name: 'A' }], run: async () => {}, state: async () => ({ volume: 1 }) };
+  const pixel = { os: 'android', deviceId: 'p1', name: 'Pixel' };
+  const one = session(pixel); // there at start
+  let web = null;
+  let refreshed = 0;
+  Hooks.serve('deck', {
+    make: (onChange) => startDeck({ platform: 'linux', helper: () => null, server: null, settings: () => settings, saveSettings() {}, readClipboard: () => '', onChange, sys }),
+    phones: () => [one],
+    web: () => web,
+  });
+  const c = { handlers: {}, stops: [], page: null };
+  const ctx = {
+    app: { ready: (n) => Hooks.ready(n) },
+    refresh: () => { refreshed += 1; },
+    state: (fn) => { c.page = fn; },
+    handle: (op, fn) => { c.handlers[op] = fn; },
+    onStop: (fn) => c.stops.unshift(fn),
+  };
+  await main.activate(ctx, { electron: null });
+  // Positive: the phone there at start offered a Deck now.
+  assert.ok(one.sent.some((m) => m.t === P.T.DECK_OFFER), 'a phone there now: offered');
+  one.emit(`t:${P.T.DECK_HELLO}`, {});
+  assert.deepStrictEqual(c.page().surface, ['Pixel'], 'its view: the device with a Deck');
+  // A phone's session made later (one-to-one), a new Multi-device phone, TwinDesk Web's bus.
+  const two = session(pixel);
+  Hooks.emit('deckPhone', two);
+  Hooks.emit('deckPhone', two); // the same again: one Deck
+  const three = session({ os: 'android', deviceId: 'p3', name: 'Other' });
+  Hooks.emit('phoneUnit', { link: three });
+  web = session({ os: 'web', name: 'iPad' });
+  Hooks.emit('deckWeb', web);
+  assert.strictEqual(two.listenerCount(`t:${P.T.DECK_HELLO}`), 1, 'one Deck per session');
+  assert.strictEqual(three.listenerCount(`t:${P.T.DECK_HELLO}`), 1);
+  assert.strictEqual(web.listenerCount(`t:${P.T.DECK_HELLO}`), 1, 'TwinDesk Web’s bus: the Deck is on');
+  assert.ok(!web.sent.some((m) => m.t === P.T.DECK_OFFER), 'a web device isn’t offered one: it asks');
+  // Negative: a computer isn't offered one.
+  const pc = session({ os: 'linux', deviceId: 'pc', name: 'PC' });
+  Hooks.emit('deckPhone', pc);
+  assert.ok(!pc.sent.some((m) => m.t === P.T.DECK_OFFER), 'a computer has no Deck to show');
+  // The editor: save reaches every device with a Deck; run, apps, state.
+  const before = one.sent.length;
+  assert.strictEqual(c.handlers.save({ layout: { spaces: [] } }), true);
+  assert.ok(one.sent.slice(before).some((m) => m.t === P.T.DECK_LAYOUT), 'a layout saved here reaches the device');
+  assert.ok(settings.deck, 'kept in the app’s settings');
+  assert.strictEqual(c.handlers.save({ layout: 'x' }), false, 'not a layout: refused');
+  assert.deepStrictEqual(await c.handlers.run({}), { ok: false }, 'no action: refused');
+  assert.deepStrictEqual(await c.handlers.apps({}), [{ id: 'a', name: 'A' }]);
+  assert.strictEqual(typeof (await c.handlers.state({ obs: false })), 'object');
+  assert.strictEqual(await c.handlers.pick({ kind: 'any' }), '', 'no Electron here: nothing picked');
+  // Turned off: every Deck takes its listeners off; TwinDesk Web then says the Deck is off; nothing joins.
+  for (const fn of c.stops.splice(0)) fn();
+  for (const s of [one, two, three, web]) assert.strictEqual(s.listenerCount(`t:${P.T.DECK_HELLO}`), 0, 'its listeners off');
+  assert.strictEqual(one.listenerCount('client'), 0);
+  const late = session(pixel);
+  Hooks.emit('deckPhone', late);
+  assert.strictEqual(late.listenerCount(`t:${P.T.DECK_HELLO}`), 0, 'off: nothing joins');
+  assert.strictEqual(require('../deck.js').Deck.view(), null, 'no Deck left');
+
+  // The manifest, migrate, the page, and the mains: none holds a Deck, each serves its maker.
+  const M = require('../plugin-model.js');
+  const r = M.manifest(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'plugins', 'deck', 'twindesk-plugin.json'), 'utf8')), { bundled: true });
+  assert.ok(r.ok, r.why);
+  for (const sys2 of ['mac', 'win', 'linux']) assert.ok(M.fit(r.m, sys2, '3.3.4').ok, sys2);
+  assert.deepStrictEqual(r.m.ui, ['ui.css', 'ui.js']);
+  assert.ok(/places\(\['deck'\]\)/.test(fs.readFileSync(path.join(__dirname, '..', 'plugins', 'deck', 'ui.js'), 'utf8')));
+  assert.deepStrictEqual(main.migrate({ modules: { off: ['deck'] } }), { $enabled: false });
+  assert.deepStrictEqual(main.migrate({ modules: { off: [] } }), {});
+  const root = path.join(__dirname, '..', '..');
+  for (const f of ['linux/main.js', 'windows/main.js', 'mac/main.js', 'linux/mesh/main.js', 'windows/mesh/main.js', 'mac/mesh/main.js']) {
+    const src = fs.readFileSync(path.join(root, f), 'utf8');
+    assert.ok(!/loadDeck|svc\.deck\b|\bdeck\.(add|attach|web|view)\(/.test(src), `${f} holds no Deck`);
+    assert.ok(/Hooks\.serve\('deck'/.test(src), `${f} serves the Deck's maker`);
+  }
+  Hooks._reset();
+}
+
 (async () => {
   registryTest();
   await deckTest();
   await hostTest();
   await pluginsTest();
+  await deckPluginTest();
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('plugin-deck: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

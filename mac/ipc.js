@@ -724,13 +724,6 @@ function setupIpc(ctx) {
     setMulti(on) {
       require('./multi').set(on === true); // Multi-device: TwinDesk restarts
     },
-    // The Deck page (shared/ui-deck.js): the layout, and Try (runs a button here).
-    deckSave(layout) {
-      if (ctx.deck && layout && typeof layout === 'object') ctx.deck.save(layout);
-    },
-    deckTry(action) {
-      if (ctx.deck && action && typeof action === 'object') ctx.deck.exec(action).catch(() => {});
-    },
     // General › Modules (shared/modules.js): {id, on, wasOn} a switch, {restored: id} its page is back on.
     setModules(m) {
       if (!m || typeof m !== 'object') return;
@@ -741,24 +734,12 @@ function setupIpc(ctx) {
   };
 
   ipcMain.handle('getState', () => ctx.state);
-  ipcMain.handle('deckApps', () => (ctx.deck ? ctx.deck.apps().catch(() => []) : [])); // the Deck page's app picker
-  ipcMain.handle('deckPick', (_e, o) => (async () => { // the Deck page: a file, folder or script for a tile (its path stays here)
-    const { dialog, BrowserWindow } = require('electron');
-    const kind = o && o.kind;
-    const r = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || undefined, {
-      properties: kind === 'folder' ? ['openDirectory'] : kind === 'any' ? ['openFile', 'openDirectory'] : ['openFile'],
-      ...(kind === 'script' ? { title: 'Choose a script', buttonLabel: 'Choose' } : {}),
-    });
-    return r.canceled || !r.filePaths.length ? '' : r.filePaths[0];
-  })(o));
-  ipcMain.handle('deckRun', (_e, a) => (ctx.deck && a && typeof a === 'object' ? ctx.deck.exec(a).then(() => ({ ok: true }), (e) => ({ ok: false, why: e.message })) : { ok: false })); // Try
   // Audio › the mixer (shared/ui-sound-mix.js): a device's speakers for our sound (out) or ours for its (in);
   // this Mac's own speakers' volume (read with no level).
   ipcMain.handle('soundRoute', (_e, o) => { if (o && typeof o === 'object' && typeof o.id === 'string' && (Array.isArray(o.outs) || o.outs === null)) ctx.audio.setRoute(o.dir === 'in' ? 'in' : 'out', o.outs); pushState(); });
   ipcMain.handle('soundSpeakers', (_e, list) => { if (Array.isArray(list) && list.length <= 32 && ctx.audio && ctx.audio.setSpeakers) ctx.audio.setSpeakers(list); }); // this Mac's speakers, from the settings window
   ipcMain.handle('soundOwn', (_e, v) => { const o = ctx.ownSound; if (!o) return; if (Array.isArray(v) && v.length <= 8) o.set(v); else if (v && typeof v === 'object' && typeof v.mode === 'string') o.mode(v.mode); else if (v && typeof v === 'object' && typeof v.def === 'string') o.setDefault(v.def); }); // This Mac: System default or Choose devices (shared/own-sound.js)
   ipcMain.handle('soundVolume', (_e, level) => require('../shared/sound-local.js').volume('darwin', ctx.helper, level).catch(() => ({ volume: null })));
-  ipcMain.handle('deckState', (_e, obs) => (ctx.deck ? ctx.deck.state(obs === true, obs === 'mix').catch(() => ({})) : {})); // its sound, Bluetooth and display pickers (OBS's: obs)
   ipcMain.handle('phoneAssets', () => ctx.phone.assetsView());
   ipcMain.handle('qrPair', () => (ctx.qrPair ? ctx.qrPair() : { url: '' })); // Connection: the phone pairing QR code's link
   for (const [name, fn] of Object.entries(actions)) ipcMain.on(name, (_e, arg) => fn(arg));

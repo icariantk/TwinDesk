@@ -2,7 +2,7 @@
 // The Deck on this computer (Mac, Windows, Linux): a phone or a TwinDesk Web device shows the tiles,
 // this computer keeps the layout (settings.deck, shared/deck-model.js) and runs them through
 // shared/deck-sys.js (no command lines, nothing an antivirus could take for malware). Loaded only
-// while the Deck module is on (shared/modules.js); nothing else of it runs.
+// while the Deck plugin runs (shared/plugins/deck, which makes it through each main); nothing else of it runs.
 //
 // Wire (shared/protocol.js DECK_*), only between this computer and a phone or web device:
 //   computer → device  deck.offer {v}: on its welcome. A device without a Deck says nothing back,
@@ -47,9 +47,12 @@ class Deck {
     this.slide = new Map(); // tile id → {value, timer, at}
     this.micLevel = null;
     Deck.all.add(this);
-    const on = (t, fn) => this.server.on(`t:${t}`, (m) => fn(m || {}));
-    this.server.on('client', (ctx) => this.offer(ctx));
-    this.server.on('closed', () => { this.surface = null; this.onChange(); });
+    // Its listeners, taken off again by shutdown() (TwinDesk Web counts deck.hello's to know a Deck is on).
+    this.subs = [];
+    const listen = (ev, fn) => { this.server.on(ev, fn); this.subs.push([ev, fn]); };
+    const on = (t, fn) => listen(`t:${t}`, (m) => fn(m || {}));
+    listen('client', (ctx) => this.offer(ctx));
+    listen('closed', () => { this.surface = null; this.onChange(); });
     on(T.DECK_HELLO, () => {
       const c = this.server.current;
       this.surface = { name: (c && c.name) || '' };
@@ -68,7 +71,7 @@ class Deck {
     // A plugin switched on or off: what the editor and the device offer changed; its state moved.
     if (!Deck.ext) {
       Deck.ext = true;
-      X.onChange(() => { for (const d of Deck.all) d._layout(); if (this.onChange) this.onChange(); });
+      X.onChange(() => { for (const d of Deck.all) d._layout(); const d = [...Deck.all][0]; if (d && d.onChange) d.onChange(); }); // a live one's (the first may be stopped)
       X.onRefresh(() => { for (const d of Deck.all) if (d.surface) d.pushState().catch(() => {}); });
     }
   }
@@ -513,7 +516,12 @@ class Deck {
     for (const c of codes.slice().reverse()) ev(T.K_KEY_UP, c);
   }
 
-  shutdown() { this.surface = null; for (const s of this.slide.values()) clearTimeout(s.timer); Deck.all.delete(this); }
+  shutdown() {
+    this.surface = null;
+    for (const s of this.slide.values()) clearTimeout(s.timer);
+    for (const [ev, fn] of this.subs.splice(0)) if (this.server.removeListener) this.server.removeListener(ev, fn);
+    Deck.all.delete(this);
+  }
 }
 
 Deck.all = new Set();
@@ -545,8 +553,9 @@ function displayOf(ds, w) {
   return best;
 }
 
-// The three apps' one call, only while the Deck module is on (main.js): the phones' Deck now, and
-// web(bus) for TwinDesk Web's (webwire o.deck). settings.deck holds the layout.
+// The Deck plugin's one call (shared/plugins/deck, through the main's 'deck' service): a Deck per phone's session
+// (attach, add) and web(bus) for TwinDesk Web's (webwire o.deck); stop() when it's turned off. settings.deck holds
+// the layout.
 //   o: {platform, helper (or () → helper), server (the phones' session; null in Multi-device, where
 //       add(link) makes one per phone), settings() → settings,
 //       saveSettings(), readClipboard() → text, onChange(), sys (tests: a stand-in for deck-sys)}
@@ -557,7 +566,7 @@ function startDeck(o) {
     request: (...a) => (h() ? h().request(...a) : Promise.reject(new Error('TwinDesk’s helper isn’t running'))),
   };
   let deckOne = null;
-  const press = (codes) => (deckOne || [...Deck.all][0])._press(codes);
+  const press = (codes) => any()._press(codes);
   const base = {
     helper, platform: o.platform,
     load: () => o.settings().deck,
@@ -565,14 +574,18 @@ function startDeck(o) {
     sys: o.sys || require('./deck-sys.js').sys(o.platform, { helper, press }),
     readClipboard: o.readClipboard, onChange: o.onChange,
   };
-  const any = () => deckOne || [...Deck.all][0] || (deckOne = new Deck({ ...base, server: new (require('events').EventEmitter)() }));
+  const made = new Set(); // every Deck this made, for stop()
+  const make = (x) => { const d = new Deck({ ...base, ...x }); made.add(d); return d; };
+  const any = () => deckOne || [...made][0] || (deckOne = make({ server: new (require('events').EventEmitter)() }));
   let phone = null;
   const api = {
     // The phones' session: now or once it's there (Windows and Linux make it after TwinDesk Web).
-    attach(server) { if (!phone && server) { phone = new Deck({ ...base, server }); deckOne = deckOne || phone; } return api; },
+    attach(server) { if (!phone && server) { phone = make({ server }); deckOne = deckOne || phone; } return api; },
     // Multi-device (mac|windows|linux/mesh): one more phone's session, a Deck of its own (each phone's buttons run here).
-    add(server) { const d = new Deck({ ...base, server }); deckOne = deckOne || d; return d; },
-    web: (bus) => new Deck({ ...base, server: bus, web: true }),
+    add(server) { const d = make({ server }); deckOne = deckOne || d; return d; },
+    web: (bus) => make({ server: bus, web: true }),
+    // The Deck plugin turned off: every Deck this made lets go of its session (its listeners taken off).
+    stop() { for (const d of made) d.shutdown(); made.clear(); deckOne = null; phone = null; },
     view: () => Deck.view(),
     // This computer's Deck page: save the layout, try a tile here, its pickers' lists.
     save: (l) => any().setLayout(l),
