@@ -232,7 +232,6 @@ function pushState() {
     state.addresses = interfaces().sort((a, b) => rank(a) - rank(b)).map((i) => i.address);
     state.pairing = pairing ? pairing.pendingView() : null;
     if (settings) state.modules = Mods.view(settings.modules, modulesAtStart); // General › Modules
-    state.deck = svc && svc.deck ? svc.deck.view() : null; // the Deck page: shown while a device has a Deck
     state.paired = pairing ? pairing.list() : [];
     if (discovery) {
       state.discovery = { ...discovery.status };
@@ -1097,15 +1096,8 @@ app.whenReady().then(() => {
   peer.on(`t:${P.T.REMOTE_HELLO}`, () => !svc.phoneRemote && peer.current && P.isPhoneOs(peer.current.os)
     && peer.sendToClient({ t: P.T.REMOTE_STATE, allowed: false, off: true, why: 'Remote is off on this computer: turn it on in TwinDesk’s Remote page there', voice: false, voiceWhy: P.KEYBOARD_OFF }));
   svc.loadRemote();
-  // The Deck (shared/deck.js): a phone's or web device's buttons run here. Not loaded at all while its
-  // module is off (General › Modules).
-  if (!modulesAtStart.includes('deck')) {
-    const { clipboard: cb } = require('electron');
-    svc.deck = require('../shared/deck.js').startDeck({
-      platform: 'mac', helper: svc.helper, server: peer, settings: () => settings, saveSettings: () => store.saveSettings(settings),
-      readClipboard: () => cb.readText(), onChange: pushState,
-    });
-  }
+  // The Deck: the Deck plugin's (shared/plugins/deck), served below (Hooks 'deck'); the phone's session is there now.
+  Hooks.emit('deckPhone', peer);
   // ReZume and other plugins (shared/plugins/rezume): what only this Mac has, served once (shared/app-hooks.js).
   // ReZume's offers show in the Dock too (a Dock icon of their app, dockstub.js).
   Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o) });
@@ -1626,7 +1618,7 @@ function setupWeb() {
       enabled: () => settings.web.control !== false,
       swapKeys: () => !apple(bus.current) && settings.keys.swapCtrlCmd !== false, // an iPhone's keyboard has ⌘ already
     }),
-    deck: svc.deck ? (bus) => svc.deck.web(bus) : null, // the Deck module off: TwinDesk Web shows none
+    deck: (bus) => { deckWebBus = bus; Hooks.emit('deckWeb', bus); }, // the Deck plugin (shared/plugins/deck) joins TwinDesk Web's Deck bus
     remote: (bus, getSettings) => new PhoneRemote({ server: bus, helper: svc.helper, getSettings, atHome: () => svc.kvm.mode === 'home', onChange: pushState,
       padNote: 'Real gamepad isn’t on the Mac: the gamepad’s buttons work as keys' }),
     notifs: svc.notifs,
@@ -1663,6 +1655,15 @@ function setupWeb() {
   for (const [name, fn] of Object.entries(web.actions)) ipcMain.on(name, (_e, arg) => fn(arg));
   app.on('before-quit', () => web.shutdown());
 }
+
+// The Deck (shared/plugins/deck): its engine (shared/deck.js) made on this computer only when the plugin asks, and the
+// sessions it joins: the phones' (now, and 'deckPhone' / 'phoneUnit' later) and TwinDesk Web's bus ('deckWeb').
+let deckWebBus = null;
+Hooks.serve('deck', {
+  make: (onChange) => require('../shared/deck.js').startDeck({ platform: 'mac', helper: () => svc && svc.helper, server: null, settings: () => settings, saveSettings: () => store.saveSettings(settings), readClipboard: () => require('electron').clipboard.readText(), onChange }),
+  phones: () => [peer],
+  web: () => deckWebBus,
+});
 
 function goTab(tab) {
   if (TABS.includes(tab)) settings.ui.tab = tab; // a window made now opens there

@@ -2887,4 +2887,5 @@
   "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.",
   "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.",
   "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.",
+  "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.",
 });

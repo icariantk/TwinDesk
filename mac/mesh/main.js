@@ -308,7 +308,6 @@ function publishState() {
     if (svc) state.notifs = { ...settings.notifs, ...svc.notifs.view };
     state.history = svc && svc.history ? svc.history.view() : null; // Keep history (shared/histkeeper.js)
     if (settings) state.modules = require('../../shared/modules.js').view(settings.modules, modulesAtStart); // General › Modules
-    state.deck = svc && svc.deck ? svc.deck.view() : null; // the Deck page: shown while a device has a Deck
     state.remote = svc && svc.remotes && svc.remotes.view ? svc.remotes.view // Remote tab: the active phone's
       : svc ? { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: false, live: false, busy: '', message: '', name: '' } } : null;
     state.camera = svc ? { on: settings.camera.on !== false, from: settings.camera.from || '' } : null; // the switch and Receive's pick; sharing's state is the Camera sharing plugin's
@@ -1098,15 +1097,7 @@ app.whenReady().then(() => {
     near: { list: () => (svc.ble ? svc.ble.list() : []), invite: (devId) => svc.ble && svc.ble.invite(devId) }, // iPhones linked over Bluetooth
     usbSerials: () => (svc.iosNet ? svc.iosNet.view.devices.filter((d) => d.app).map((d) => d.serial) : []),
   });
-  // The Deck (shared/deck.js): each phone's buttons run here, one Deck per phone (deck.add), and a web
-  // device's (deck.web). Not loaded at all while its module is off (General › Modules).
-  if (!modulesAtStart.includes('deck')) {
-    const { clipboard: cb } = require('electron');
-    svc.deck = require('../../shared/deck.js').startDeck({
-      platform: 'mac', helper: svc.helper, server: null, settings: () => settings, saveSettings: () => store.saveSettings(settings),
-      readClipboard: () => cb.readText(), onChange: pushState,
-    });
-  }
+  // The Deck: the Deck plugin's (shared/plugins/deck), served below (Hooks 'deck'); each phone joins it as it comes ('phoneUnit').
   const { PcNow } = require('../../shared/pcnow.js');
   // Phone battery on this Mac (shared/battery-alerts.js): each phone's phone.info already carries the level.
   {
@@ -1166,7 +1157,6 @@ app.whenReady().then(() => {
       Hooks.emit('phoneUnit', u); // a plugin's part per phone (Phone media: what plays there)
       svc.remotes.unit(u);
       svc.anyPhone.unit(u);
-      if (svc.deck) svc.deck.add(u.link); // that phone's Deck runs here
       // What plays on this Mac, for that phone's Media page and its media notification (shared/pcnow.js).
       const now = new PcNow({ server: u.link, key: (code) => {
         svc.helper.send('inject', { ev: { t: P.T.K_KEY_DOWN, code } });
@@ -1713,6 +1703,15 @@ function loadHub() {
 }
 
 // The window on one page (the call window's name opens Calls).
+// The Deck (shared/plugins/deck): its engine (shared/deck.js) made on this computer only when the plugin asks, and the
+// sessions it joins: the phones' (now, and 'deckPhone' / 'phoneUnit' later) and TwinDesk Web's bus ('deckWeb').
+let deckWebBus = null;
+Hooks.serve('deck', {
+  make: (onChange) => require('../../shared/deck.js').startDeck({ platform: 'mac', helper: () => svc && svc.helper, server: null, settings: () => settings, saveSettings: () => store.saveSettings(settings), readClipboard: () => require('electron').clipboard.readText(), onChange }),
+  phones: () => (svc && svc.phone ? svc.phone.all.map((u) => u.link) : []),
+  web: () => deckWebBus,
+});
+
 function goTab(tab) {
   if (TABS.includes(tab)) settings.ui.tab = tab; // a window made now opens there
   showWindow();
@@ -1780,7 +1779,7 @@ function setupWeb() {
     }),
     remote: (bus, getSettings) => new PhoneRemote({ server: bus, helper: svc.helper, getSettings, atHome: () => !svc.kvm || svc.kvm.mode === 'home', onChange: pushState,
       padNote: 'Real gamepad isn’t on the Mac: the gamepad’s buttons work as keys' }),
-    deck: svc.deck ? (bus) => svc.deck.web(bus) : null, // the Deck module off: TwinDesk Web shows none
+    deck: (bus) => { deckWebBus = bus; Hooks.emit('deckWeb', bus); }, // the Deck plugin (shared/plugins/deck) joins TwinDesk Web's Deck bus
     notifs: svc.notifs,
     devLocal: (devctl && devctl.local) || new DevLocal(),
     smbInfo: () => {

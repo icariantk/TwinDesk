@@ -510,7 +510,8 @@ function start() {
   });
   updates.start();
   // TwinDesk Web (web.js): an iPhone's (or any browser's) own pages here, beside the one session.
-  web = require('./web').setupWeb({ deck: (bus) => (loadDeck() ? deck.web(bus) : null), settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip, vdd, pcScreen,
+  // The Deck plugin (shared/plugins/deck) joins TwinDesk Web's Deck bus (deck).
+  web = require('./web').setupWeb({ deck: (bus) => { deckWebBus = bus; Hooks.emit('deckWeb', bus); }, settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip, vdd, pcScreen,
     kvm: () => kvm, devctl: () => devctl, loadVcam });
   const ipc = setupIpc({
     ownSound: () => ownSound, // This device's extra speakers (own-sound.js)
@@ -522,7 +523,6 @@ function start() {
     loadDrive,
     getDrive: () => drive, folders: () => folders,
     history: (r) => historyKeeper && historyKeeper.act(r),
-    deck: () => loadDeck(),
     get fileRecv() { return fileRecv; },
     clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     devctl: () => devctl, chats: () => chats, explorer: () => explorer, qrPair: qrPairView, adbQr: adbQrDo, link, discovery, screen, clip, kvm, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, updates, settings, save: saveSettings, push: pushState, buildState,
@@ -700,7 +700,7 @@ function startPhone(server, pairing) {
   phoneViews = new PhoneViews({ bridge: phone.bridge, phone, getSettings: () => settings, server: pl, fileSend: fileDrop });
   phoneViews.vcam = vcam;
   phoneServer = pl;
-  loadDeck(); // the phones' Deck (General › Modules: not while it's off)
+  Hooks.emit('deckPhone', phoneServer); // the phones' Deck (the Deck plugin, shared/plugins/deck)
   // The phone, for the plugins (Phone media: what plays there, this computer as its Bluetooth speaker).
   Hooks.serve('phones', {
     link: () => pl,
@@ -797,20 +797,14 @@ function loadRemote() {
   return phoneRemote;
 }
 
-// The Deck (shared/deck.js): a phone's or web device's buttons run here. Never loaded while its module
-// is off (General › Modules); TwinDesk Web asks for it first, the phones' session joins when it's made.
-let deck = null;
-function loadDeck() {
-  if (modulesAtStart.includes('deck')) return null;
-  if (!deck) {
-    const { clipboard: cb } = require('electron');
-    deck = require('../shared/deck.js').startDeck({
-      platform: 'win', helper: () => helper, server: null, settings: () => settings, saveSettings,
-      readClipboard: () => cb.readText(), onChange: pushState,
-    });
-  }
-  return deck.attach(phoneServer);
-}
+// The Deck (shared/plugins/deck): its engine (shared/deck.js) made on this computer only when the plugin asks, and the
+// sessions it joins: the phones' (now, and 'deckPhone' / 'phoneUnit' later) and TwinDesk Web's bus ('deckWeb').
+let deckWebBus = null;
+Hooks.serve('deck', {
+  make: (onChange) => require('../shared/deck.js').startDeck({ platform: 'win', helper: () => helper, server: null, settings: () => settings, saveSettings: saveSettings, readClipboard: () => require('electron').clipboard.readText(), onChange }),
+  phones: () => (phoneServer ? [phoneServer] : []),
+  web: () => deckWebBus,
+});
 
 // What the Remote tab shows while Remote isn't loaded.
 const REMOTE_OFF = { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: true, live: false, busy: '', message: '', name: '' } };
@@ -1335,7 +1329,6 @@ function buildState() {
   return {
     device,
     modules: Mods.view(settings.modules, modulesAtStart), // General › Modules
-    deck: deck ? deck.view() : null, // the Deck page: shown while a device has a Deck
     ...link.snapshot(),
     peer: peerView(),
     found: discovery.list(),

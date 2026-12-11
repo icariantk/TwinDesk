@@ -2887,4 +2887,5 @@
   "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "Telefonunuzun depolamasına bu bilgisayardan göz atın ve dosyaları iki yönde kopyalayın; kablosuz hata ayıklama gerekmez.",
   "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "Bir Android telefonun depolaması bu bilgisayarda sürücü olarak; kabloyla (USB hata ayıklama) ya da kablosuz hata ayıklamayla.",
   "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "Pano, bildirimler, dosyalar ve aramalar tek sayfada, en yenisi önce; bu pencerede zaten olanlardan.",
+  "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "Telefonunuzda ya da bir TwinDesk Web cihazında, bu bilgisayarda kısayollar, medya, ses, pencereler ve daha fazlasını çalıştıran kutucuklar.",
 });

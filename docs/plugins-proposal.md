@@ -94,6 +94,12 @@ Linux's, and the Mac's), and each main serves only its maker (`phoneLink.mount()
 stays the app's setting (`settings.mount.on`, through `ctx.appSettings`); General › Modules' Mount became the plugin's.
 Then Activity, a plugin of window scripts only (`timeline.js`, then its page): it reads what the window's state
 already has, so its main holds nothing; turned off, none of it loads in the window either.
+Then the Deck: its page and its editor's actions are the plugin's, and the plugin gives each phone's session (and
+TwinDesk Web's bus) a Deck of its own. The engine (`shared/deck.js`, its model and `deck-sys.js`) stays the app's, as
+TwinDesk Web, the sound and the Power plugin use its parts, made through each main's `deck` service only when the
+plugin asks; turned off, every Deck takes its listeners off, so TwinDesk Web says its Deck is off. The Deck plugins
+(OBS Studio, Spotify, Coding agents and builds) still add to it through `ctx.deck`, the host's. The phones' Deck
+catalogs are still generated from `shared/deck-catalog.js` and `deck-icons.js`, which the windows load as the app's.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

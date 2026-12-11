@@ -6,21 +6,29 @@
 //   move it (or onto a page's name), drag its corner to resize it, click an empty cell to add one.
 //   Beside it, the selected tile: its look, its action (chosen in the action picker) and the
 //   action's options. The window space: its layouts, each a set of zones drawn on a 12 × 12 grid.
-// Shown only while a device with a Deck is connected (state.deck.surface). Loaded only while the
-// Deck module is on (shared/modules.js), its stylesheet with it.
+// The Deck plugin's page (manifest ui, after ./ui.css; ./main.js), there while it runs: its state and actions
+// through TdPlugin('deck'). Shown only while a device with a Deck is connected (its state's surface).
 'use strict';
 
 (function () {
+  if (!window.TdPlugin) return;
+  const P = window.TdPlugin('deck');
+  P.places(['deck']);
+  const D = (s) => P.state(s); // the Deck's view (shared/deck.js Deck.view()), while the plugin runs
+  const value = (r, d) => (r && r.ok ? r.value : d);
+  // The editor's calls (the app's deck* once), to the plugin.
+  const deckApi = {
+    deckSave: (layout) => P.call('save', { layout }),
+    deckRun: (action) => P.call('run', { action }).then((r) => value(r, { ok: false })),
+    deckPick: (o) => P.call('pick', o || {}).then((r) => value(r, '')),
+    deckApps: () => P.call('apps').then((r) => value(r, [])),
+    deckState: (obs) => P.call('state', { obs }).then((r) => value(r, {})),
+  };
   const t = (...a) => (typeof I18n === 'undefined' ? a[0].replace(/\{(\w+)\}/g, (m, k) => (a[1] && a[1][k] !== undefined ? a[1][k] : m)) : I18n.t(...a));
   const M = window.DeckModel;
   const C = window.DeckCatalog;
   const Icons = window.DeckIcons;
   const { el } = UI;
-
-  const css = document.createElement('link');
-  css.rel = 'stylesheet';
-  css.href = '../shared/ui-deck.css';
-  document.head.append(css);
 
   // A recorded key, as KeyboardEvent.code names; the modifiers by name.
   const MOD_OF = { ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', ShiftLeft: 'Shift', ShiftRight: 'Shift', MetaLeft: 'Meta', MetaRight: 'Meta' };
@@ -39,10 +47,10 @@
     icon: 'deck',
     color: 'linear-gradient(#bf5af2, #5e5ce6)',
     desc: 'Tiles on your phone that run shortcuts, media, sound, windows and more on this computer.',
-    hidden: (s) => !(s.deck && s.deck.surface && s.deck.surface.length),
-    badge: (s) => (s.deck && s.deck.surface && s.deck.surface.length ? 'on' : ''),
+    hidden: (s) => !(D(s) && D(s).surface && D(s).surface.length),
+    badge: (s) => (D(s) && D(s).surface && D(s).surface.length ? 'on' : ''),
     build(body) {
-      const api = UI.api;
+      const api = deckApi;
       const mac = /Mac/.test(navigator.platform);
       let platform = mac ? 'mac' : /Win/.test(navigator.platform) ? 'win' : 'linux';
       let L = null; // the layout being edited
@@ -1051,7 +1059,7 @@
       }
 
       return (s) => {
-        const d = s.deck;
+        const d = D(s);
         if (!d) return;
         can = d.can || [];
         caps = d.caps || {};

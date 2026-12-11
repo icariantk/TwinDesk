@@ -2887,4 +2887,5 @@
   "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "Просматривайте память телефона на этом компьютере и копируйте файлы в обе стороны, без отладки по Wi-Fi.",
   "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "Память телефона Android как диск на этом компьютере — по кабелю (отладка по USB) или по беспроводной отладке.",
   "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "Буфер обмена, уведомления, файлы и звонки на одной странице, сначала новые, из того, что уже есть в этом окне.",
+  "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "Плитки на телефоне или устройстве TwinDesk Web, которые запускают сочетания клавиш, медиа, звук, окна и многое другое на этом компьютере.",
 });
