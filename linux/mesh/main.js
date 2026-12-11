@@ -1010,6 +1010,12 @@ function setupHub(pl) {
   pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
   // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
+    // Phone Files (shared/plugins/phone-files): Upload's files to the phone, and picking them here.
+    files: () => ({
+      send: (paths, batch) => !!(fileDrop && fileDrop.sendBatch(paths, 'send', batch)), // Files: into a folder on the phone
+      choose: () => require('electron').dialog.showOpenDialog(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, { properties: ['openFile', 'multiSelections'] }) // files only: with folders too it picks only folders here
+        .then((r) => (r.canceled ? [] : r.filePaths)),
+    }),
     // Photos (shared/plugins/photos): a Save asked for (its files come back as a Send, #239), and the system's Share.
     asked: (c) => { const h = loadHub(); if (h && h.emit) h.emit('asked', c); },
     photos: () => ({}), // no Share on Linux
@@ -1057,13 +1063,9 @@ function loadHub() {
   const hubLink = hubLinkOf();
   phoneHub = new PhoneHub({
     server: hubLink, getSettings: () => settings, save: saveSettings,
-    send: (paths, batch) => !!(fileDrop && fileDrop.sendBatch(paths, 'send', batch)), // Files: into a folder on the phone
-    choose: () => require('electron').dialog.showOpenDialog(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, { properties: ['openFile', 'multiSelections'] }) // files only: with folders too it picks only folders here
-      .then((r) => (r.canceled ? [] : r.filePaths)),
   });
   phoneHub.on('asked', () => { if (fileRecv) fileRecv.askedSends(); }); // its files come back as a Send (#239)
   phoneHub.on('change', pushState);
-  phoneHub.on('data', (m) => mainWin && !mainWin.isDestroyed() && mainWin.webContents.send('hub', m));
   hub.on('change', () => hubLink.refresh()); // a phone selected
   if (hubLink.current) phoneHub.started();
   return phoneHub;

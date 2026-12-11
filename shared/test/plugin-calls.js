@@ -218,7 +218,8 @@ function hub() {
   Hooks.on('phoneCall', () => heard.push(1));
   server.emit(`t:${T.CALL_STATE}`, { state: 'ringing' }, server.current);
   assert.deepStrictEqual(heard, [], 'the hub follows no call');
-  h.ask({ t: T.CALL_LOG });
+  assert.strictEqual(h.ask, undefined);
+  h.act({ do: 'send', msg: { t: T.CALL_LOG } });
   h.act({ do: 'call', a: 'answer' });
   assert.strictEqual(server.sent.length, 0, 'the hub sends no call action');
   for (const k of ['call', 'ended', 'muted']) assert.strictEqual(k in h.view, false, k);

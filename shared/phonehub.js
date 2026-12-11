@@ -1,27 +1,27 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Calls, Messages, Photos and Files from a phone, for the Mac, PC and Linux apps alike (Hub.kt on
-// the phone). Required by main.js only once a phone connects or one of them is switched on, so a
-// computer that never uses them never loads this. While each is off nothing of it runs here or on
-// the phone; the phone only hears which are on (hub.policy) as a session starts.
+// The Phone hub (Hub.kt on the phone), for the Mac, PC and Linux apps alike: what's left once its pieces became
+// plugins. It keeps the four switches (settings.hub: calls, messages, media, files; and Calls' callAudio and
+// callPause), the phone's permissions for each (hub.state), Allow (hub.ask), and tells the phone which are on
+// (hub.policy) as a session starts and whenever one changes. Required by main.js only once a phone connects or
+// one of them is switched on, so a computer that never uses them never loads this.
 //
-// server: the phone-facing session (mac/peer.js, or phone-link.js): on('client'|'closed'),
-// on('t:<type>'), sendToClient(), current. The calls (call.*, contacts, the call window) are the Calls plugin's
-// (shared/plugins/calls): hub.policy asks it (phoneCalls) whether the phone sends them. The calls' sound over
-// Bluetooth is the Call sound plugin's (shared/plugins/call-sound): hub.policy asks it (callSound), and it hears
-// Calls' switches (the app's 'settings' event for 'hub'). Calls' switches and permissions stay here.
-// send(paths, batch): files to the phone (the file sender's sendBatch); choose(): files picked here.
-// Internet over USB and the phone's internet here are the Phone internet plugin's (shared/plugins/phone-internet);
-// shared folders with the phone, the Phone folders plugin's (shared/plugins/phone-folders).
+// server: the phone-facing session (mac/peer.js, or phone-link.js): on('client'|'closed'), on('t:<type>'),
+// sendToClient(), current.
+// Each switch's feature is a plugin, which hub.policy asks (shared/app-hooks.js), so the phone offers it only
+// while that plugin runs:
+//   Calls (call.*, contacts, the call window)            shared/plugins/calls          phoneCalls
+//   the calls' sound over Bluetooth                      shared/plugins/call-sound     callSound (bt)
+//   Messages (sms.*)                                     shared/plugins/messages       phoneMessages
+//   Photos (media.*: the viewer's Copy, Share and Open)  shared/plugins/photos         phonePhotos
+//   Photo backup                                         shared/plugins/photo-backup   hubBackup (backup)
+//   Phone Files (fs.*, Upload)                           shared/plugins/phone-files    phoneFiles
+// Internet over USB and the phone's internet here are the Phone internet plugin's; shared folders with the phone,
+// the Phone folders plugin's. They hear the switches as the app's 'settings' event for 'hub'.
 //
-// Photos (media.*: the phone's photos and videos, the viewer's Copy, Share and Open) are the Photos plugin's
-// (shared/plugins/photos): hub.policy asks it (phonePhotos) whether the phone offers them. Photo backup is the Photo backup plugin's (shared/plugins/photo-backup): hub.policy asks it (the hubBackup hook)
-// whether the phone should watch its library. The texts (sms.*) are the Messages plugin's (shared/plugins/messages):
-// hub.policy asks it (phoneMessages) whether the phone sends them; Messages' switch and permissions stay here.
-//
-// Events: 'change' (view), 'data' (a reply for the window: forwarded as is).
+// Events: 'change' (view); 'unasked' (a Save's exception goes: a new session, Stop, the phone's Forget). A main
+// emits 'asked' on it for a plugin's Save (phoneLink.asked), which shared/asked-send.js and the file receivers hear.
 'use strict';
 
-const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const P = require('./protocol.js');
 const Hooks = require('./app-hooks.js');
@@ -30,28 +30,11 @@ const T = P.T;
 const WHAT = ['calls', 'messages', 'media', 'files'];
 const isPhone = (ctx) => !!ctx && P.isPhoneOs(ctx.os); // an iPhone answers Photos and Files; Calls and Messages it says it can't
 const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
-const picture = (v, max) => (typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= max ? v : '');
 
-// What the pages may ask the phone for, and which switch it needs.
-const ASKS = {
-  [T.FS_LIST]: 'files', [T.FS_DO]: 'files', [T.FS_SAVE]: 'files',
-};
-// The phone's answers, passed to the window.
-const ANSWERS = {
-  [T.FS_LIST]: 'files', [T.FS_DONE]: 'files',
-};
-// A path on the phone, relative to its shared storage: no '..', no empty or odd segments.
-const phonePath = (v) => {
-  if (typeof v !== 'string' || v.length > 1000) return null;
-  const parts = v.split('/').filter((p) => p !== '' && p !== '.');
-  if (parts.some((p) => p === '..' || /[\u0000-\u001f]/.test(p))) return null;
-  return parts.join('/');
-};
-const fileName = (v) => (typeof v === 'string' && v.trim() && v.length <= 255 && !/[/\u0000-\u001f]/.test(v) && v.trim() !== '.' && v.trim() !== '..' ? v.trim() : '');
 class PhoneHub extends EventEmitter {
-  constructor({ server, getSettings, save, send, choose }) {
+  constructor({ server, getSettings, save }) {
     super();
-    Object.assign(this, { server, getSettings, save, sendFiles: send || null, choose: choose || null });
+    Object.assign(this, { server, getSettings, save });
     this.state = null; // hub.state: the phone's permissions (null: no phone, or one too old to know these)
 
     server.on('client', (ctx) => isPhone(ctx) && this.started());
@@ -88,12 +71,11 @@ class PhoneHub extends EventEmitter {
       if (!WHAT.includes(m.what)) return;
       this.settings[m.what] = !!m.on;
       this.save();
-      Hooks.emit('settings', 'hub'); // Call sound follows Calls
+      Hooks.emit('settings', 'hub'); // the plugins follow their switch
       this.emit('change');
     });
     // Forget on the phone: it forgot this computer (the Call sound plugin forgets it too); a Save's exception goes.
     on(T.HUB_BT, (m) => m.unpair && this.emit('unasked'));
-    for (const t of Object.keys(ANSWERS)) on(t, (m) => this.onAnswer(m));
   }
 
   get settings() {
@@ -119,16 +101,20 @@ class PhoneHub extends EventEmitter {
     this.emit('change');
   }
 
+  // Which the phone offers: each switch, and only while its plugin runs.
   policy() {
     const s = this.settings;
-    this.server.sendToClient({ t: T.HUB_POLICY, calls: !!(s.calls && Hooks.call('phoneCalls')), messages: !!(s.messages && Hooks.call('phoneMessages')), media: !!(s.media && Hooks.call('phonePhotos')), files: !!s.files, backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(s.calls && Hooks.call('callSound')) }); // bt: be this computer's hands-free (the Call sound plugin, where it can)
+    this.server.sendToClient({
+      t: T.HUB_POLICY,
+      calls: !!(s.calls && Hooks.call('phoneCalls')), messages: !!(s.messages && Hooks.call('phoneMessages')),
+      media: !!(s.media && Hooks.call('phonePhotos')), files: !!(s.files && Hooks.call('phoneFiles')),
+      backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(s.calls && Hooks.call('callSound')), // bt: be this computer's hands-free (the Call sound plugin, where it can)
+    });
   }
 
   // ---- from the window ----
 
   // {do: 'set', what, on} | {do: 'opt', callAudio?, callPause?} | {do: 'ask', what}
-  // | {do: 'send', msg}
-  // | {do: 'upload', path, paths? (none: chosen here first)}
   act(r) {
     if (!r || typeof r !== 'object') return;
     const s = this.settings;
@@ -138,7 +124,7 @@ class PhoneHub extends EventEmitter {
         s[r.what] = !!r.on;
         this.save();
         if (this.phone) this.policy();
-        Hooks.emit('settings', 'hub'); // Call sound follows Calls
+        Hooks.emit('settings', 'hub'); // the plugins follow their switch
         return this.emit('change');
       case 'opt':
         if (typeof r.callAudio === 'boolean') s.callAudio = r.callAudio; // Calls › Talk and listen here (the Call sound plugin)
@@ -150,70 +136,8 @@ class PhoneHub extends EventEmitter {
       case 'ask':
         if (WHAT.includes(r.what) || r.what === 'bt') this.server.sendToClient({ t: T.HUB_ASK, what: r.what });
         return;
-      case 'upload':
-        return this.upload(r.path, r.paths);
-      case 'send':
-        return this.ask(r.msg);
       default:
     }
-  }
-
-  // What a page asks the phone for: only the fields each takes, only while that one is on.
-  ask(m) {
-    if (!m || typeof m !== 'object' || !ASKS[m.t] || !this.settings[ASKS[m.t]] || !this.phone) return;
-    const out = { t: m.t };
-    switch (m.t) {
-      case T.FS_LIST: {
-        const p = phonePath(m.path);
-        if (p == null) return;
-        Object.assign(out, { path: p, hidden: !!m.hidden });
-        break;
-      }
-      case T.FS_DO: {
-        const p = phonePath(m.path);
-        const a = ['mkdir', 'rename', 'delete'].includes(m.a) ? m.a : '';
-        if (p == null || !a) return;
-        Object.assign(out, { a, path: p, ref: str(m.ref, 60) });
-        if (a !== 'delete' && !(out.name = fileName(m.name))) return;
-        if (a === 'delete') {
-          out.paths = (Array.isArray(m.paths) ? m.paths : []).map(phonePath).filter((x) => x).slice(0, 500);
-          if (!out.paths.length) return;
-        }
-        break;
-      }
-      case T.FS_SAVE:
-        out.paths = (Array.isArray(m.paths) ? m.paths : []).map(phonePath).filter((x) => x).slice(0, 500);
-        if (!out.paths.length) return;
-        break;
-      default: return;
-    }
-    // Files › Save (Photos › Save is the Photos plugin's, through the main's asked()): the files come back as an ordinary Send (file.offer, drop 'send'),
-    // taken even with Take files from {name} off, since they were asked for here (#239: stuck at 0%).
-    // The session goes with it. Mac allows that connection's one Send (shared/asked-send.js).
-    // Windows and Linux keep their own short window and ignore the session.
-    if (out.t === T.FS_SAVE) this.emit('asked', this.phone);
-    this.server.sendToClient(out);
-  }
-
-  // Files from here into a folder on the phone: it's told where this batch goes, then the batch
-  // goes as Send does (a direct Wi-Fi link through Bluetooth, as for any files).
-  async upload(dir, paths) {
-    const p = phonePath(dir);
-    if (p == null || !this.settings.files || !this.phone || !this.sendFiles) return;
-    if (!Array.isArray(paths)) paths = this.choose ? await this.choose() : [];
-    paths = (paths || []).filter((x) => typeof x === 'string' && x).slice(0, 1000);
-    if (!paths.length || !this.phone) return;
-    const batch = crypto.randomUUID();
-    this.server.sendToClient({ t: T.FS_EXPECT, batch, path: p });
-    if (!this.sendFiles(paths, batch)) this.emit('data', { t: T.FS_DONE, ok: false, error: 'Nothing to send', path: p });
-  }
-
-  // ---- from the phone ----
-
-  onAnswer(m) {
-    if (!this.settings[ANSWERS[m.t]]) return;
-    if ('data' in m) m = { ...m, data: picture(m.data, 12e6) }; // pictures only (thumbnails, previews)
-    this.emit('data', m);
   }
 
   get view() {

@@ -2884,4 +2884,5 @@
   "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "Читайте и отправляйте сообщения телефона на этом компьютере, с картинками и групповыми сообщениями, а рядом — мессенджеры.",
   "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "Отвечайте на звонки телефона и звоните с этого компьютера: кто звонит — в маленьком окне, история и звонок по имени или номеру.",
   "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.": "Фото и видео телефона на этом компьютере, по альбомам: смотрите, сохраняйте сюда, удаляйте, а также копируйте, отправляйте или открывайте картинку.",
+  "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "Просматривайте память телефона на этом компьютере и копируйте файлы в обе стороны, без отладки по Wi-Fi.",
 });

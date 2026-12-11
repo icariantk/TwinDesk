@@ -15,6 +15,7 @@
 //   phoneMessages() → true while the Messages plugin runs (hub.policy messages: the phone sends its texts)
 //   phoneCalls() → true while the Calls plugin runs (hub.policy calls: the phone sends its calls)
 //   phonePhotos() → true while the Photos plugin runs (hub.policy media: the phone offers its photos)
+//   phoneFiles() → true while the Phone Files plugin runs (hub.policy files: the phone offers its files)
 //   phoneCallNow() → the call going on (the Calls plugin's), or null: Multi-device keeps that phone while it lasts
 // Services (ctx.app): what only an app's main has, which a plugin asks for by name; the main serves it
 // once, as it would have handed it to the feature.
