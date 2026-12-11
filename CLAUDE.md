@@ -16,6 +16,12 @@ says which tabs are its own, and the script does the rest.
 
 - Each tab has at most one copy at a time. If a plugin is turned on and off quickly, the newer copy replaces the
   older one.
+- A tab belongs to the plugin whose window script made it (`TdPlugin.owners`, recorded by `shared/plugin-ui.js`
+  from `UI.tab`). While that plugin is off, its tab isn't there for a plugin that only adds to it (Call sound and
+  Calls, OBS and the Deck, Photo backup and Photos, Phone folders and Phone Files): that one lights up Plugins
+  instead, with no copy of the tab.
+- Plugins that change together (one switch turning several, or quick toggles) light each tab once, with one note
+  naming them all. A plugin turned on is shown at the next state (or 300 ms later), once it has said its state.
 - If a tab isn't in the sidebar, a note at the sidebar's foot also says "{name} turned on/off: {tabs}".
 - If none of a plugin's tabs is in the window at all, the Plugins tab glows instead, and the note appears.
 - When the person asks for less motion, the glow and the red stay, but nothing slides or folds.

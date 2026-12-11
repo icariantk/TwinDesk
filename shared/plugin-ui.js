@@ -11,6 +11,8 @@
 //   too), which light up when it's turned on or off (shared/ui-plugin-moves.js), on(type, fn): fn(m) for each
 //   message of that type its main sends the window (ctx.toWindow)}.
 // TdPlugin.places: id → [page ids], filled by places() (a core page can say it for a plugin too).
+// TdPlugin.owners: page id → the plugin whose window script made that tab (UI.tab, told by the script running then):
+// gone while that plugin is off, so one that only adds to it (Call sound to Calls) doesn't light it up then.
 'use strict';
 
 (function () {
@@ -43,6 +45,17 @@
     },
   });
   window.TdPlugin.places = places;
+  const owners = {};
+  window.TdPlugin.owners = owners;
+  if (window.UI && typeof UI.tab === 'function' && base) {
+    const tab = UI.tab;
+    UI.tab = function (d, ...rest) {
+      const src = (document.currentScript && document.currentScript.src) || '';
+      const m = src.startsWith(base) ? /^([a-z][a-z0-9-]*)\//.exec(src.slice(base.length)) : null;
+      if (m && d && typeof d.id === 'string') owners[d.id] = m[1];
+      return tab.call(this, d, ...rest);
+    };
+  }
   let pages = [];
   try { pages = JSON.parse(new URLSearchParams(location.search).get('plugins') || '[]'); } catch (_) { pages = []; }
   if (!base || !Array.isArray(pages)) return;

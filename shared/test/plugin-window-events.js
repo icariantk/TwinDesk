@@ -78,9 +78,34 @@ function window() {
   assert.deepStrictEqual(heard, [['a1', 1], ['a1b', 1], ['b1', 2], ['a2', 3]]);
 }
 
+// Who made each tab (TdPlugin.owners, for the sidebar's animation): the plugin whose window script calls UI.tab.
+function owners() {
+  const made = [];
+  const win = { console, URLSearchParams, location: { search: '' }, UI: { tab: (d) => { made.push(d.id); return 'ok'; } } };
+  win.window = win;
+  win.document = { currentScript: { src: 'file:///app/shared/plugin-ui.js' }, write() {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'plugin-ui.js'), 'utf8'), win);
+  // Positive: a plugin's script makes its tab: it's that plugin's, and the tab is still made.
+  win.document.currentScript = { src: 'file:///app/shared/plugins/calls/ui.js' };
+  assert.strictEqual(win.UI.tab({ id: 'calls' }), 'ok');
+  win.document.currentScript = { src: 'file:///app/shared/plugins/phone-files/ui.js' };
+  win.UI.tab({ id: 'pfiles' });
+  assert.deepStrictEqual({ ...win.TdPlugin.owners }, { calls: 'calls', pfiles: 'phone-files' });
+  // Negative: the app's own pages (a script outside plugins/, or none running) and a tab without an id own nothing.
+  win.document.currentScript = { src: 'file:///app/shared/ui-camera.js' };
+  win.UI.tab({ id: 'camera' });
+  win.document.currentScript = null;
+  win.UI.tab({ id: 'later' });
+  win.document.currentScript = { src: 'file:///app/shared/plugins/calls/ui.js' };
+  win.UI.tab({});
+  assert.deepStrictEqual(made, ['calls', 'pfiles', 'camera', 'later', undefined], 'every tab still made');
+  assert.deepStrictEqual(Object.keys(win.TdPlugin.owners).sort(), ['calls', 'pfiles']);
+}
+
 (async () => {
   await host();
   window();
+  owners();
   console.log('plugin-window-events: ok');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

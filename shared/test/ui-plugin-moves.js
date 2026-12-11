@@ -72,10 +72,10 @@ function setup(ids) {
   };
   ctx.window = ctx;
   ctx.macshare = { onState: (fn) => { listener = fn; } };
-  ctx.TdPlugin = { places: { phonemedia: ['phone', 'audio'], pads: ['controller'], 'photo-backup': ['media'], calls: ['calls'] } };
+  ctx.TdPlugin = { places: { phonemedia: ['phone', 'audio'], pads: ['controller'], 'photo-backup': ['media'], calls: ['calls'] }, owners: { calls: 'calls' } };
   vm.runInNewContext(SRC, ctx);
   // A state: the window draws it (its own listener), then the frame.
-  const manifest = { 'photo-backup': { name: 'Photo backup' }, spotify: { name: 'Spotify', places: ['deck'] } };
+  const manifest = { 'photo-backup': { name: 'Photo backup' }, spotify: { name: 'Spotify', places: ['deck'] }, calls: { name: 'Calls' }, 'call-sound': { name: 'Call sound', places: ['calls'] } };
   const push = (running, draw) => {
     listener({ plugins: { list: Object.entries(running).map(([id, on]) => ({ id, running: on, ...(manifest[id] || {}) })) } });
     if (draw) draw(bar);
@@ -193,6 +193,53 @@ function setup(ids) {
   push({ calls: false });
   wait();
   assert.ok(!calls.classList.contains('td-move-in') && !bar.lis.some((l) => l.ghost && l.classList.contains('td-move-peek')), 'no slide-in for one that went again');
+}
+
+{
+  // Call sound adds to Calls' tab, which is Calls' (TdPlugin.owners). With Calls off, the tab isn't there for Call
+  // sound at all: no copy of it, Plugins lights up, and the note doesn't name it.
+  const { bar, push, wait } = setup(['overview', 'calls', 'plugins']);
+  bar.li('calls').text = 'Calls';
+  const ghosts = () => bar.lis.filter((l) => l.ghost);
+  const clear = () => { ghosts().forEach((g) => g.remove()); for (const l of bar.lis) l.classList.remove('td-move-in', 'td-move-strike'); };
+  push({ calls: true, 'call-sound': true });
+  push({ calls: false, 'call-sound': true }, (b) => { b.li('calls').hidden = true; });
+  assert.strictEqual(ghosts().length, 1, 'Calls off: its tab folds away');
+  clear();
+  push({ calls: false, 'call-sound': false });
+  assert.strictEqual(ghosts().length, 0, 'Call sound off with Calls off: no copy of Calls’ tab');
+  assert.ok(bar.li('plugins').classList.contains('td-move-strike'), 'Plugins instead');
+  assert.strictEqual(bar.notes[bar.notes.length - 1].textContent, 'Call sound turned off', 'the note names no tab');
+  clear();
+  push({ calls: false, 'call-sound': true });
+  wait();
+  assert.strictEqual(ghosts().length, 0, 'Call sound on with Calls off: no glowing copy');
+  assert.ok(bar.li('plugins').classList.contains('td-move-in'));
+
+  // Both turned on together, the tab showing: it lights up once, and no note (it's in the sidebar).
+  push({ calls: false, 'call-sound': false });
+  wait();
+  clear();
+  const n = bar.notes.length;
+  push({ calls: true, 'call-sound': true }); // running, no state yet: the tab still hidden
+  push({ calls: true, 'call-sound': true }, (b) => { b.li('calls').hidden = false; });
+  wait();
+  assert.ok(bar.li('calls').classList.contains('td-move-in'));
+  assert.strictEqual(ghosts().length, 0);
+  assert.strictEqual(bar.notes.length, n);
+  // Both off together: one copy folds away, not two.
+  clear();
+  push({ calls: false, 'call-sound': false }, (b) => { b.li('calls').hidden = true; });
+  assert.strictEqual(ghosts().length, 1, 'one copy for both');
+
+  // Negative: Calls itself, with Call sound off, its tab hidden by the device picked (a computer): Calls still gets
+  // its copy where its tab would be; one note names both when they change together.
+  clear();
+  push({ calls: true, 'call-sound': true });
+  wait();
+  assert.strictEqual(ghosts().length, 1, 'Calls’ own copy, though Call sound is off at first');
+  assert.ok(ghosts()[0].classList.contains('td-move-peek'));
+  assert.strictEqual(bar.notes[bar.notes.length - 1].textContent, 'Calls, Call sound turned on: Calls', 'one note for both');
 }
 
 {
