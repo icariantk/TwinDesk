@@ -56,7 +56,9 @@ Then the Phone hub, a piece at a time. First Phone internet: Internet over USB (
 the phone's internet here (`phonenet.js`), out of `phonehub.js`, which made them. They run on a stand-in for the
 hub (its session, its phone, `settings.hub`, save), on the `phoneLink` service: the phone link one-to-one, and in
 Multi-device the one phone the Phone pages show (`phonehub-link.js`), now made once and shared by the hub and the
-plugin so both follow the same phone.
+plugin so both follow the same phone. Then Photo backup (`photo-backup.js` and its cards in Photos › settings): the
+same `phoneLink` serves it the file receiver, what the phone said it can and `hub.policy`, and the hub asks it
+(the `hubBackup` hook) whether the phone should watch its library. `photo-backup.json` stays where it was.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

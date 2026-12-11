@@ -8,6 +8,7 @@
 //   fileReceived(batch) → true when a plugin took it (ReZume's document): the receivers don't offer it then
 //   cameraFrom(id) → true when Camera sharing took Receive's pick (Multi-device): the app keeps it otherwise
 //   terminalUnit(id) → {ready, why} of that computer's Terminal (Multi-device's Terminal page), null: none
+//   hubBackup() → true while Photo backup wants the phone to watch its library (shared/phonehub.js, hub.policy)
 // Services (ctx.app): what only an app's main has, which a plugin asks for by name; the main serves it
 // once, as it would have handed it to the feature.
 //   iphones   {link (the iPhone's session: on, send, current), near {list(), invite(id)} (Bluetooth),
@@ -17,7 +18,8 @@
 //   phones    the phone's session, the PhoneSet, the Bluetooth speaker backend (shared/plugins/phone-media)
 //   gamepad   the virtual controller driver, Multi-device's input lanes (shared/plugins/pad-share)
 //   camera    Camera's switch, the link or the mesh (shared/plugins/cam-share)
-//   phoneLink the phone's session as Calls and Messages have it, USB debugging, the cable (shared/plugins/phone-internet)
+//   phoneLink the phone's session as Calls and Messages have it, USB debugging, the cable (shared/plugins/phone-internet),
+//             the file receiver, what the phone said it can, hub.policy (shared/plugins/photo-backup)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
 //             Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.

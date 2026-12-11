@@ -25,7 +25,7 @@ const { EventEmitter } = require('events');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const P = require('./protocol.js');
+const P = require('../../protocol.js');
 
 const T = P.T;
 const PAGE = 500; // items per media.index

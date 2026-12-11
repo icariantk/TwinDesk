@@ -2869,5 +2869,6 @@
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "Una terminal en otro equipo desde este, y en este desde otro, sin contraseñas: `ssh twindesk` en cualquier terminal. Antes en General › Módulos.",
   "Read which of your devices allow its feature, each pair’s own switch": "Leer cuáles de tus dispositivos permiten su función, el interruptor propio de cada par",
   "Phone internet": "Internet del teléfono",
-  "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "El teléfono conectado por USB usa el internet de este equipo, y este equipo puede usar el del teléfono: sus datos móviles, Wi-Fi o VPN."
+  "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "El teléfono conectado por USB usa el internet de este equipo, y este equipo puede usar el del teléfono: sus datos móviles, Wi-Fi o VPN.",
+  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "Los álbumes que elijas en tu teléfono, copiados a una carpeta de este equipo cada vez que el teléfono se conecta por USB o Wi-Fi."
 });
