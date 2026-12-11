@@ -12,10 +12,9 @@
 // send(paths, batch): files to the phone (the file sender's sendBatch); choose(): files picked here.
 // Internet over USB and the phone's internet here are the Phone internet plugin's (shared/plugins/phone-internet);
 // shared folders with the phone, the Phone folders plugin's (shared/plugins/phone-folders).
-// shareSheet(paths, title): the system's Share for files here (the Mac's share menu, Windows' Share
-// through the helper); none on Linux. Photos' Copy and Share use the picture the viewer shows.
 //
-// Photo backup is the Photo backup plugin's (shared/plugins/photo-backup): hub.policy asks it (the hubBackup hook)
+// Photos (media.*: the phone's photos and videos, the viewer's Copy, Share and Open) are the Photos plugin's
+// (shared/plugins/photos): hub.policy asks it (phonePhotos) whether the phone offers them. Photo backup is the Photo backup plugin's (shared/plugins/photo-backup): hub.policy asks it (the hubBackup hook)
 // whether the phone should watch its library. The texts (sms.*) are the Messages plugin's (shared/plugins/messages):
 // hub.policy asks it (phoneMessages) whether the phone sends them; Messages' switch and permissions stay here.
 //
@@ -35,12 +34,10 @@ const picture = (v, max) => (typeof v === 'string' && /^data:image\/(jpeg|png|we
 
 // What the pages may ask the phone for, and which switch it needs.
 const ASKS = {
-  [T.MEDIA_LIST]: 'media', [T.MEDIA_THUMB]: 'media', [T.MEDIA_VIEW]: 'media', [T.MEDIA_SAVE]: 'media', [T.MEDIA_DELETE]: 'media', [T.MEDIA_ALBUMS]: 'media',
   [T.FS_LIST]: 'files', [T.FS_DO]: 'files', [T.FS_SAVE]: 'files',
 };
 // The phone's answers, passed to the window.
 const ANSWERS = {
-  [T.MEDIA_LIST]: 'media', [T.MEDIA_THUMB]: 'media', [T.MEDIA_VIEW]: 'media', [T.MEDIA_DELETE]: 'media', [T.MEDIA_ALBUMS]: 'media',
   [T.FS_LIST]: 'files', [T.FS_DONE]: 'files',
 };
 // A path on the phone, relative to its shared storage: no '..', no empty or odd segments.
@@ -51,19 +48,10 @@ const phonePath = (v) => {
   return parts.join('/');
 };
 const fileName = (v) => (typeof v === 'string' && v.trim() && v.length <= 255 && !/[/\u0000-\u001f]/.test(v) && v.trim() !== '.' && v.trim() !== '..' ? v.trim() : '');
-// A phone's picture (media.view: a JPEG data: URL) as an Electron image, else null.
-function photoImage(data) {
-  if (!picture(data, 40e6)) return null;
-  try {
-    const img = require('electron').nativeImage.createFromDataURL(data);
-    return img.isEmpty() ? null : img;
-  } catch (_) { return null; }
-}
-
 class PhoneHub extends EventEmitter {
-  constructor({ server, getSettings, save, send, choose, shareSheet }) {
+  constructor({ server, getSettings, save, send, choose }) {
     super();
-    Object.assign(this, { server, getSettings, save, sendFiles: send || null, choose: choose || null, shareSheet: shareSheet || null });
+    Object.assign(this, { server, getSettings, save, sendFiles: send || null, choose: choose || null });
     this.state = null; // hub.state: the phone's permissions (null: no phone, or one too old to know these)
 
     server.on('client', (ctx) => isPhone(ctx) && this.started());
@@ -133,7 +121,7 @@ class PhoneHub extends EventEmitter {
 
   policy() {
     const s = this.settings;
-    this.server.sendToClient({ t: T.HUB_POLICY, calls: !!(s.calls && Hooks.call('phoneCalls')), messages: !!(s.messages && Hooks.call('phoneMessages')), media: !!s.media, files: !!s.files, backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(s.calls && Hooks.call('callSound')) }); // bt: be this computer's hands-free (the Call sound plugin, where it can)
+    this.server.sendToClient({ t: T.HUB_POLICY, calls: !!(s.calls && Hooks.call('phoneCalls')), messages: !!(s.messages && Hooks.call('phoneMessages')), media: !!(s.media && Hooks.call('phonePhotos')), files: !!s.files, backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(s.calls && Hooks.call('callSound')) }); // bt: be this computer's hands-free (the Call sound plugin, where it can)
   }
 
   // ---- from the window ----
@@ -141,7 +129,6 @@ class PhoneHub extends EventEmitter {
   // {do: 'set', what, on} | {do: 'opt', callAudio?, callPause?} | {do: 'ask', what}
   // | {do: 'send', msg}
   // | {do: 'upload', path, paths? (none: chosen here first)}
-  // | {do: 'copyImage', data} | {do: 'shareImage', data, name}: Photos' viewer, its picture (a data: URL)
   act(r) {
     if (!r || typeof r !== 'object') return;
     const s = this.settings;
@@ -167,88 +154,15 @@ class PhoneHub extends EventEmitter {
         return this.upload(r.path, r.paths);
       case 'send':
         return this.ask(r.msg);
-      case 'copyImage':
-        return this.copyImage(r.data);
-      case 'shareImage':
-        return this.shareImage(r.data, r.name);
-      case 'openImage':
-        return this.openImage(r.data, r.name, r.with === true);
       default:
-    }
-  }
-
-  // Photos: the picture on this computer's clipboard.
-  copyImage(data) {
-    const img = photoImage(data);
-    if (!img) return false;
-    // Electron 44 has no clipboard.writeImage (#414): clipimage.js writes a ClipboardItem there.
-    const { writeClipImage } = require('./clipimage.js');
-    writeClipImage(require('electron').clipboard, img, img.toPNG()).catch((e) => console.warn('[hub] copy picture:', e.message));
-    return true;
-  }
-
-  // Photos: the picture as a file (the temp folder's TwinDesk Photos, emptied of older ones), then
-  // the system's Share for it.
-  shareImage(data, name) {
-    if (!this.shareSheet || !photoImage(data)) return false;
-    const file = this.tempPhoto(data, name);
-    if (!file) return false;
-    this.shareSheet([file], require('path').basename(file, '.jpg'));
-    return true;
-  }
-
-  // Photos: the picture opened in this computer's own app for pictures (Photos, Preview, an image
-  // viewer); withPicker: Windows' "Open with" list.
-  openImage(data, name, withPicker) {
-    if (!photoImage(data)) return false;
-    const file = this.tempPhoto(data, name);
-    if (!file) return false;
-    if (withPicker && process.platform === 'win32') {
-      require('child_process').execFile('rundll32.exe', ['shell32.dll,OpenAs_RunDLL', file], { windowsHide: true }, () => {});
-      return true;
-    }
-    require('electron').shell.openPath(file).then((err) => err && console.warn('[hub] open:', err), () => {});
-    return true;
-  }
-
-  // The picture as a file in the temp folder's TwinDesk Photos (emptied of ones over an hour old).
-  tempPhoto(data, name) {
-    const fs = require('fs');
-    const path = require('path');
-    const dir = path.join(require('os').tmpdir(), 'TwinDesk Photos');
-    try {
-      fs.mkdirSync(dir, { recursive: true });
-      for (const f of fs.readdirSync(dir)) {
-        const p = path.join(dir, f);
-        try { if (Date.now() - fs.statSync(p).mtimeMs > 3600000) fs.rmSync(p, { force: true }); } catch (_) { /* in use */ }
-      }
-      const base = (fileName(name) || 'Photo').replace(/\.[^.]*$/, '').replace(/[\\:*?"<>|]/g, '_').slice(0, 120) || 'Photo';
-      const file = path.join(dir, base + '.jpg');
-      fs.writeFileSync(file, Buffer.from(String(data).slice(String(data).indexOf(',') + 1), 'base64'));
-      return file;
-    } catch (e) {
-      console.warn('[hub] photo file:', e.message);
-      return '';
     }
   }
 
   // What a page asks the phone for: only the fields each takes, only while that one is on.
   ask(m) {
     if (!m || typeof m !== 'object' || !ASKS[m.t] || !this.settings[ASKS[m.t]] || !this.phone) return;
-    const n = (v, max, d) => Math.max(1, Math.min(max, Number.isInteger(v) ? v : d));
-    const ids = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && /^[a-z]?\d{1,18}$/.test(x)).slice(0, 300) : []);
     const out = { t: m.t };
     switch (m.t) {
-      case T.MEDIA_LIST: Object.assign(out, { kind: ['all', 'photos', 'videos', 'screenshots'].includes(m.kind) ? m.kind : 'all', before: str(m.before, 40), n: n(m.n, 500, 120), ...(/^[A-Za-z0-9/_:.\-]{1,80}$/.test(m.album || '') ? { album: m.album } : {}) }); break; // album: one album's (media.albums: Android's bucket number, the iPhone's album identifier)
-      case T.MEDIA_ALBUMS: break;
-      case T.MEDIA_THUMB: out.ids = ids(m.ids); break;
-      case T.MEDIA_VIEW: out.id = str(m.id, 40); break;
-      case T.MEDIA_SAVE: out.ids = ids(m.ids); break;
-      case T.MEDIA_DELETE:
-        if (!(this.state && this.state.media.remove)) return; // an older phone app
-        out.ids = ids(m.ids);
-        if (!out.ids.length) return;
-        break;
       case T.FS_LIST: {
         const p = phonePath(m.path);
         if (p == null) return;
@@ -273,11 +187,11 @@ class PhoneHub extends EventEmitter {
         break;
       default: return;
     }
-    // Photos › Save, Files › Save: the files come back as an ordinary Send (file.offer, drop 'send'),
+    // Files › Save (Photos › Save is the Photos plugin's, through the main's asked()): the files come back as an ordinary Send (file.offer, drop 'send'),
     // taken even with Take files from {name} off, since they were asked for here (#239: stuck at 0%).
     // The session goes with it. Mac allows that connection's one Send (shared/asked-send.js).
     // Windows and Linux keep their own short window and ignore the session.
-    if (out.t === T.MEDIA_SAVE || out.t === T.FS_SAVE) this.emit('asked', this.phone);
+    if (out.t === T.FS_SAVE) this.emit('asked', this.phone);
     this.server.sendToClient(out);
   }
 
@@ -309,7 +223,6 @@ class PhoneHub extends EventEmitter {
       connected: !!this.phone, name: this.phone ? this.phone.name : '',
       supported: !!this.state, // the phone app answered (an older one doesn't know these)
       perm: this.state,
-      shareSheet: !!this.shareSheet, // Photos' Share (none on Linux)
     };
   }
 }

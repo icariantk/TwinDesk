@@ -1,5 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Photos page (Mac, PC and Linux): the phone's photos and videos, newest first, a page at a
+// Photos page (Mac, PC and Linux): the Photos plugin's (manifest ui, ./main.js), the app's page as it was; it asks the
+// phone through the plugin (TdPlugin('photos')) and hears its answers; its switch and the phone's permissions stay the
+// Phone hub's (s.hub). The phone's photos and videos, newest first, a page at a
 // time; small pictures only for the tiles on screen; click one to see it big; Save copies the
 // files here (into Downloads, as Send does); Remove deletes them from the phone (asks once more
 // here; without All files access the phone shows Android's own confirmation too). On USB, Wi-Fi or Wi-Fi Direct; over Bluetooth it says
@@ -9,6 +11,12 @@
 'use strict';
 
 (() => {
+  if (!window.TdPlugin) return;
+  const Photos = window.TdPlugin('photos');
+  Photos.places(['media']);
+  const Ph = (s) => Photos.state(s); // {shareSheet}, while the plugin runs
+  const hubAsk = (m) => Photos.call('ask', m);
+  const hubOn = (t, fn) => Photos.on(t, fn);
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars)
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
@@ -22,6 +30,7 @@ UI.tab({
   desc: tr('See your phone’s photos and videos and copy them here.'),
   for: ['android', 'ios'], // a phone's: Android, iPhone or iPad (shared/ui-kinds.js)
   wifiOnly: true, // pictures are too big for Bluetooth: Connect with Wi-Fi Direct on top, nothing loads
+  hidden: (s) => !Ph(s), // the plugin off (Plugins): gone
   master: { get: (s) => !!(s.hub && s.hub.media), set: (v) => UI.api.hub({ do: 'set', what: 'media', on: v }) },
   badge: (s) => (s.hub && s.hub.media ? 'on' : ''),
   build(body, page) {
@@ -95,19 +104,19 @@ UI.tab({
     let bigData = ''; // that picture, a data: URL ('' while it comes)
     const bigCopy = UI.button(tr('Copy'), () => {
       if (!viewing || !bigData) return;
-      Promise.resolve(UI.api.hub({ do: 'copyImage', data: bigData })).then(() => {
+      Promise.resolve(Photos.call('copyImage', { data: bigData })).then(() => {
         bigCopy.say(tr('Copied'));
         setTimeout(() => bigCopy.say(tr('Copy'), false), 1500);
       }).catch(() => {});
     });
     const bigShare = UI.button(tr('Share'), () => {
       if (!viewing || !bigData) return;
-      UI.api.hub({ do: 'shareImage', data: bigData, name: viewing.name });
+      Photos.call('shareImage', { data: bigData, name: viewing.name });
     });
     // Open: in this computer's own app for pictures; on Windows also Open with (its list of apps).
-    const bigOpen = UI.button(tr('Open'), () => viewing && bigData && UI.api.hub({ do: 'openImage', data: bigData, name: viewing.name }));
+    const bigOpen = UI.button(tr('Open'), () => viewing && bigData && Photos.call('openImage', { data: bigData, name: viewing.name }));
     bigOpen.title = tr('Open it in this computer’s app for pictures');
-    const bigOpenWith = UI.button(tr('Open with…'), () => viewing && bigData && UI.api.hub({ do: 'openImage', data: bigData, name: viewing.name, with: true }));
+    const bigOpenWith = UI.button(tr('Open with…'), () => viewing && bigData && Photos.call('openImage', { data: bigData, name: viewing.name, with: true }));
     const closeBtn = UI.button(tr('Close'), () => view(null));
     // The bar's buttons as icons (their names as tooltips); a button that says something (Copied, Remove from
     // the phone?, Save to …) shows its words beside the icon (.says).
@@ -166,7 +175,7 @@ UI.tab({
         if (UI.newSeen) UI.newSeen('photo-backup');
         if (gearNew) gearNew.remove();
         if (cards) cards.opened();
-        if (!albums.length && UI.hubReady(UI.state, 'media') && !UI.onBle(UI.state)) UI.hubAsk({ t: 'media.albums' });
+        if (!albums.length && UI.hubReady(UI.state, 'media') && !UI.onBle(UI.state)) hubAsk({ t: 'media.albums' });
         render(UI.state);
       }
       function render(s) {
@@ -239,13 +248,13 @@ UI.tab({
         if (last >= 0) for (const x of items.slice(last + 1, last + 13)) if (!thumbs.has(x.id) && !ids.includes(x.id)) ids.push(x.id);
         for (const id of covers) if (!thumbs.get(id) && !ids.includes(id)) ids.push(id); // the albums' covers too, till they come
         for (const id of ids) if (!thumbs.has(id)) thumbs.set(id, '');
-        if (ids.length) UI.hubAsk({ t: 'media.thumb', ids });
+        if (ids.length) hubAsk({ t: 'media.thumb', ids });
       }, 120);
     }, { root: document.getElementById('content'), rootMargin: '200px 0px' });
     const askCovers = () => {
       if (UI.onBle(UI.state) || !covers.size) return;
       const ids = [...visible].filter((id) => !thumbs.get(id)).concat([...covers].filter((id) => !thumbs.get(id)));
-      if (ids.length) UI.hubAsk({ t: 'media.thumb', ids });
+      if (ids.length) hubAsk({ t: 'media.thumb', ids });
     };
 
     const end = new IntersectionObserver((entries) => {
@@ -256,7 +265,7 @@ UI.tab({
     function page1() {
       if (UI.onBle(UI.state)) return;
       asking = true;
-      UI.hubAsk({ t: 'media.list', kind, before: nextKey, n: 120, ...(album ? { album } : {}) });
+      hubAsk({ t: 'media.list', kind, before: nextKey, n: 120, ...(album ? { album } : {}) });
     }
 
     function reset() {
@@ -274,7 +283,7 @@ UI.tab({
 
     function save(ids) {
       if (!ids.length) return;
-      UI.hubAsk({ t: 'media.save', ids });
+      hubAsk({ t: 'media.save', ids });
       status.textContent = tr('Saving {count} to {me}’s {folder}…', { count: ids.length, me: UI.fill('{me}'), folder: UI.receivedName(UI.state) });
       if (selecting) { selecting = false; chosen.clear(); }
       paint();
@@ -283,7 +292,7 @@ UI.tab({
     // Off the phone: the ones gone leave the grid when it answers (media.delete).
     function remove(ids) {
       if (!ids.length || !canRemove()) return;
-      UI.hubAsk({ t: 'media.delete', ids });
+      hubAsk({ t: 'media.delete', ids });
       confirmRemove = false;
       if (selecting) { selecting = false; chosen.clear(); }
       paint();
@@ -325,7 +334,7 @@ UI.tab({
       if (thumbs.get(it.id)) bigImg.src = thumbs.get(it.id); else bigImg.removeAttribute('src');
       bigName.textContent = it.name;
       bigSub.textContent = [new Date(it.at).toLocaleString(), it.w && it.h ? `${it.w} × ${it.h}` : '', UI.bytes(it.size || 0), it.album].filter(Boolean).join(', ');
-      if (!UI.onBle(UI.state)) UI.hubAsk({ t: 'media.view', id: it.id });
+      if (!UI.onBle(UI.state)) hubAsk({ t: 'media.view', id: it.id });
       const i = items.indexOf(it);
       prev.disabled = i <= 0;
       next.disabled = i < 0 || i >= items.length - 1;
@@ -337,7 +346,7 @@ UI.tab({
       bigCopy.hidden = bigOpen.hidden = !photo;
       bigOpenWith.hidden = !photo || !winPc;
       bigOpen.disabled = bigOpenWith.disabled = !bigData;
-      bigShare.hidden = !photo || !(UI.state && UI.state.hub && UI.state.hub.shareSheet);
+      bigShare.hidden = !photo || !(Ph(UI.state) && Ph(UI.state).shareSheet);
       bigCopy.disabled = bigShare.disabled = !bigData;
     }
 
@@ -435,7 +444,7 @@ UI.tab({
       else if (e.key === 'ArrowRight') step(1);
     });
 
-    UI.hubOn('media.list', (m) => {
+    hubOn('media.list', (m) => {
       if (m.kind !== kind || (m.before || '') !== nextKey || (m.album || '') !== album) return; // an answer for an older filter or album
       asking = false;
       const fresh = (m.items || []).filter((x) => x && x.id && !tiles.has(x.id));
@@ -446,7 +455,7 @@ UI.tab({
       if (!items.length) grid.replaceChildren(el('div', { class: 'hub-empty', text: tr(kind === 'all' ? 'No photos or videos' : kind === 'videos' ? 'No videos' : kind === 'screenshots' ? 'No screenshots' : 'No photos') }));
       paint();
     });
-    UI.hubOn('media.thumb', (m) => {
+    hubOn('media.thumb', (m) => {
       if (!m.data) return;
       thumbs.set(m.id, m.data);
       if (covers.delete(m.id)) for (const p of albumList.querySelectorAll('[data-cover]')) if (p.dataset.cover === m.id) p.style.backgroundImage = `url("${m.data}")`;
@@ -454,7 +463,7 @@ UI.tab({
       if (t) t.querySelector('img').src = m.data;
       if (viewing && viewing.id === m.id && !bigImg.getAttribute('src')) bigImg.src = m.data;
     });
-    UI.hubOn('media.albums', (m) => {
+    hubOn('media.albums', (m) => {
       albums = (Array.isArray(m.items) ? m.items : []).filter((a) => a && typeof a.id === 'string' && typeof a.name === 'string')
         .map((a) => ({ id: a.id.slice(0, 80), name: a.name.slice(0, 100), n: Math.max(0, Number(a.n) || 0), cover: typeof a.cover === 'string' ? a.cover.slice(0, 40) : '' }));
       if (album && !albums.some((a) => a.id === album)) { album = ''; reset(); }
@@ -463,16 +472,16 @@ UI.tab({
       backup.render(UI.state);
       askCovers();
     });
-    UI.hubOn('media.delete', (m) => {
+    hubOn('media.delete', (m) => {
       drop(Array.isArray(m.ids) ? m.ids.filter((x) => typeof x === 'string') : []);
       paint();
       const notes = [];
       if (m.confirm > 0) notes.push(tr('Tap the notification on the phone to remove {count} more', { count: m.confirm }));
       if (m.failed > 0) notes.push(tr('{count} couldn’t be removed', { count: m.failed }));
       if (notes.length) status.textContent = notes.join(', ');
-      if (albums.length) UI.hubAsk({ t: 'media.albums' }); // their counts
+      if (albums.length) hubAsk({ t: 'media.albums' }); // their counts
     });
-    UI.hubOn('media.view', (m) => {
+    hubOn('media.view', (m) => {
       if (!viewing || viewing.id !== m.id || !m.data) return;
       bigImg.src = m.data;
       bigData = m.data;
@@ -482,7 +491,7 @@ UI.tab({
     let loaded = false;
     UI.onShown(page, (shown) => {
       if (!shown) view(null);
-      else if (UI.hubReady(UI.state, 'media') && !UI.onBle(UI.state) && !loaded) { loaded = true; reset(); UI.hubAsk({ t: 'media.albums' }); }
+      else if (UI.hubReady(UI.state, 'media') && !UI.onBle(UI.state) && !loaded) { loaded = true; reset(); hubAsk({ t: 'media.albums' }); }
     });
     paint();
     UI.onDeviceChange(() => { // another device: its photos, not the previous one's
@@ -492,7 +501,7 @@ UI.tab({
       albums = [];
       covers.clear();
       paintAlbums();
-      if (!page.hidden && UI.hubReady(UI.state, 'media') && !UI.onBle(UI.state)) { loaded = true; reset(); UI.hubAsk({ t: 'media.albums' }); }
+      if (!page.hidden && UI.hubReady(UI.state, 'media') && !UI.onBle(UI.state)) { loaded = true; reset(); hubAsk({ t: 'media.albums' }); }
     });
 
     return (s) => {
@@ -503,7 +512,7 @@ UI.tab({
       const ready = UI.hubReady(s, 'media') && !UI.onBle(s); // over Bluetooth: the Wi-Fi Direct note only
       wrap.hidden = !ready;
       if (!ready) { loaded = false; view(null); return; }
-      if (!loaded) { loaded = true; reset(); UI.hubAsk({ t: 'media.albums' }); }
+      if (!loaded) { loaded = true; reset(); hubAsk({ t: 'media.albums' }); }
     };
   },
 });
