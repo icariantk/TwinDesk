@@ -12,6 +12,7 @@
 //   callSound() → true where Call sound can be the phone's hands-free and Talk and listen here is on (hub.policy bt)
 //   callMute(on) → true when Call sound muted the call here (else the phone is asked to)
 //   callSoundView(), callSoundDo({a}) → Call sound's view and actions, for the call's small window (shared/callwin.js)
+//   phoneMessages() → true while the Messages plugin runs (hub.policy messages: the phone sends its texts)
 // Services (ctx.app): what only an app's main has, which a plugin asks for by name; the main serves it
 // once, as it would have handed it to the feature.
 //   iphones   {link (the iPhone's session: on, send, current), near {list(), invite(id)} (Bluetooth),

@@ -3777,5 +3777,6 @@
   "{name} turned on: {pages}": "{name} הופעל: {pages}",
   "{name} turned off: {pages}": "{name} כובה: {pages}",
   "Call sound": "צליל שיחות",
-  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "דברו והאזינו לשיחות הטלפון במחשב הזה: הוא מתחבר לטלפון ב-Bluetooth, כמו אוזניות."
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "דברו והאזינו לשיחות הטלפון במחשב הזה: הוא מתחבר לטלפון ב-Bluetooth, כמו אוזניות.",
+  "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "קראו ושלחו את הודעות הטלפון במחשב הזה, עם תמונות והודעות קבוצתיות, ואפליקציות צ׳אט לצידן.",
 });

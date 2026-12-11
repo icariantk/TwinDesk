@@ -2878,5 +2878,6 @@
   "{name} turned on: {pages}": "{name} activado: {pages}",
   "{name} turned off: {pages}": "{name} desactivado: {pages}",
   "Call sound": "Sonido de llamadas",
-  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Habla y escucha las llamadas de tu teléfono en este equipo: se conecta al teléfono por Bluetooth, como unos auriculares."
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Habla y escucha las llamadas de tu teléfono en este equipo: se conecta al teléfono por Bluetooth, como unos auriculares.",
+  "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "Lee y envía los mensajes de tu teléfono en este ordenador, con imágenes y mensajes de grupo, y las apps de chat al lado.",
 });

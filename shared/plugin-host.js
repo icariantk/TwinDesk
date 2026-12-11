@@ -571,6 +571,9 @@ class PluginHost {
       };
     }
     if (can('electron')) ctx.electron = this.services.electron || null; // a bundled plugin's own windows
+    // To its own window scripts (manifest ui, bundled only): m, a message, heard by TdPlugin(id).on(m.t, fn)
+    // (shared/plugin-ui.js); for what a page asked for and the answers that stream in (the phone's texts).
+    if (p.m.bundled && p.m.ui.length) ctx.toWindow = (m) => { if (p.live === live && m && typeof m === 'object' && this.services.toWindow) this._safe(p, this.services.toWindow, id, m); };
     if (can('hooks')) {
       // A named place in TwinDesk's own code (shared/app-hooks.js) answered by this plugin.
       ctx.hooks = { provide: (name, fn) => { if (typeof fn === 'function') live.stops.push(Hooks.provide(String(name), p.m.name, (...a) => this._safe(p, fn, ...a))); } };
@@ -1129,6 +1132,7 @@ function electronServices(getWin, o = {}) {
     ...(o.t ? { t: o.t } : {}), // the app's translations (ctx.t, bundled plugins)
     ...(o.retry ? { retry: o.retry } : {}), // reach paired devices again now (ctx.devices.retry)
     electron: require('electron'), // ctx.electron, for a bundled plugin's own windows
+    toWindow: (id, m) => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send('plugin-event', { id, m }); }, // ctx.toWindow
     ...(o.helper ? { helper: () => { try { return o.helper() || null; } catch (_) { return null; } } } : {}), // ctx.helper (ops the manifest lists)
     ...(o.helper ? (() => {
       const I = require('./plugin-input.js');

@@ -2880,5 +2880,6 @@
   "{name} turned on: {pages}": "{name} turned on: {pages}",
   "{name} turned off: {pages}": "{name} turned off: {pages}",
   "Call sound": "Call sound",
-  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset."
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.",
+  "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.",
 });

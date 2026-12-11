@@ -2878,5 +2878,6 @@
   "{name} turned on: {pages}": "{name} eingeschaltet: {pages}",
   "{name} turned off: {pages}": "{name} ausgeschaltet: {pages}",
   "Call sound": "Anruf-Ton",
-  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Sprich und höre die Anrufe deines Telefons an diesem Computer: Er verbindet sich per Bluetooth mit dem Telefon, wie ein Headset."
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Sprich und höre die Anrufe deines Telefons an diesem Computer: Er verbindet sich per Bluetooth mit dem Telefon, wie ein Headset.",
+  "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "Lies und sende die SMS deines Telefons auf diesem Computer, mit Bildern und Gruppennachrichten, und Chat-Apps daneben.",
 });
