@@ -2880,4 +2880,5 @@
   "Call sound": "Sonido de llamadas",
   "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Habla y escucha las llamadas de tu teléfono en este equipo: se conecta al teléfono por Bluetooth, como unos auriculares.",
   "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "Lee y envía los mensajes de tu teléfono en este ordenador, con imágenes y mensajes de grupo, y las apps de chat al lado.",
+  "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "Contesta y haz las llamadas de tu teléfono en este ordenador: quién llama en una ventana pequeña, el historial y llamar a un nombre o un número.",
 });

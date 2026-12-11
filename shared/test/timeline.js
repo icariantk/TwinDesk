@@ -69,10 +69,12 @@ const state = {
   },
   drop: { recent: [{ name: 'Report.PDF', path: '/Users/a/Report.PDF', at: 3500, ok: true }] },
   outbox: [{ id: 'ob1', state: 'paused', name: '', files: 2, peerName: 'MacBook', at: 100 }],
-  hub: {
-    calls: true,
+  plugins: { state: { calls: { // the call going on and the one just ended: the Calls plugin's
     call: { state: 'offhook', number: '+15551212', name: 'Ada', dir: 'out', since: 4500 },
     ended: { state: 'ringing', number: '+15550000', name: 'Bea', dir: 'in', missed: true, at: 500 },
+  } } },
+  hub: {
+    calls: true,
     callLog: [
       { number: '123', name: 'Cy', type: 'missed', at: 700, dur: 0 },
       { number: 404, type: 'out', at: 650 },
@@ -85,7 +87,7 @@ const boom = {};
 Object.defineProperty(boom, 'text', { get() { throw new Error('boom'); } });
 assert.doesNotThrow(() => TL.build({
   clipboard: { history: [boom] }, notifs: null, files: 'nope', drop: 4,
-  hub: { calls: true, call: 'nope', ended: [], callLog: 'x' }, calls: { no: true },
+  hub: { calls: true, callLog: 'x' }, plugins: { state: { calls: { call: 'nope', ended: [] } } }, calls: { no: true },
 }));
 
 const items = TL.build(state);
@@ -417,7 +419,8 @@ function harness(api, src = 'shared/ui-timeline.js', platform = 'MacIntel') {
       sent: [{ name: 'c.txt', path: '/tmp/c.txt', at: 48, ok: true, where: 'there' }],
       outbox: [{ id: 'w', state: 'queued', files: 3, peerName: 'Other', at: 47 }],
     },
-    hub: { calls: false, call: { state: 'ringing', dir: 'in', since: 60 }, ended: { state: 'idle', number: '+100', name: 'Ada', dir: 'out', at: 10 } },
+    hub: { calls: false },
+    plugins: { state: { calls: { call: { state: 'ringing', dir: 'in', since: 60 }, ended: { state: 'idle', number: '+100', name: 'Ada', dir: 'out', at: 10 } } } },
   };
   h.render(sample);
   assert.strictEqual(h.empty.hidden, true);

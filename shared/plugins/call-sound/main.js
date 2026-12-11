@@ -41,7 +41,7 @@ exports.activate = async (ctx, o = {}) => {
   let call = null; // the call under way, as the hub has it
 
   const phone = () => { const c = link.current; return isPhone(c) ? c : null; };
-  const refresh = () => { ctx.refresh(); Hooks.emit('callSound'); }; // the page, and the call's small window (shared/callwin.js)
+  const refresh = () => { ctx.refresh(); Hooks.emit('callSound'); }; // the page, and the call's small window (shared/plugins/calls/callwin.js)
 
   // The Bluetooth device the connected phone is (each phone its own: one paired before isn't this one), or set it.
   const device = (id) => {

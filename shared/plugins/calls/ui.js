@@ -1,10 +1,18 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Calls page (Mac, PC and Linux): the phone's calls here — the one going on, calling a name or a
-// number, the sound over Bluetooth (this computer as the phone's headset: the Call sound plugin,
-// shared/plugins/call-sound, its state and actions through TdPlugin) and the call history.
+// Calls page (Mac, PC and Linux): the Calls plugin's (manifest ui, ./main.js), the app's page as it was. The phone's
+// calls here — the one going on, calling a name or a number, the sound over Bluetooth (this computer as the phone's
+// headset: the Call sound plugin, shared/plugins/call-sound, its state and actions through TdPlugin) and the call
+// history. The call and its actions are the plugin's (TdPlugin('calls')); its switches and the phone's permissions
+// stay the Phone hub's (s.hub).
 'use strict';
 
 (() => {
+  if (!window.TdPlugin) return;
+  const Calls = window.TdPlugin('calls');
+  Calls.places(['calls']);
+  const C = (s) => Calls.state(s); // {call, ended, muted}, while the plugin runs
+  const hubAsk = (m) => Calls.call('ask', m);
+  const hubOn = (t, fn) => Calls.on(t, fn);
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars)
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
@@ -48,8 +56,9 @@ UI.tab({
   color: 'linear-gradient(#5ee07a, #30b94d)',
   desc: tr('Answer and make your phone’s calls here.'),
   for: ['android'], // iOS gives no app its calls or texts (shared/ui-kinds.js)
+  hidden: (s) => !C(s), // the plugin off (Plugins): gone
   master: { get: (s) => !!(s.hub && s.hub.calls), set: (v) => UI.api.hub({ do: 'set', what: 'calls', on: v }) },
-  badge: (s) => (s.hub && s.hub.call ? 'warn' : s.hub && s.hub.calls ? 'on' : ''),
+  badge: (s) => (C(s) && C(s).call ? 'warn' : s.hub && s.hub.calls ? 'on' : ''),
   build(body, page) {
     const { el, api } = UI;
     const top = UI.hubTop('calls');
@@ -58,16 +67,16 @@ UI.tab({
     const avatarSlot = el('span');
     const who = el('span', { class: 'label', attrs: { 'data-literal': '' } });
     const sub = el('span', { class: 'hint', attrs: { 'data-literal': '' } });
-    const act = (a, extra = {}) => api.hub({ do: 'call', a, ...extra });
+    const act = (a, extra = {}) => Calls.call('call', { a, ...extra });
     const answer = UI.button(tr('Answer'), () => act('answer'), 'primary');
     const decline = UI.button(tr('Decline'), () => act('end'), 'danger');
-    const mute = UI.button(tr('Mute'), () => act('mute', { on: !(UI.state.hub && UI.state.hub.muted) }));
+    const mute = UI.button(tr('Mute'), () => act('mute', { on: !(C(UI.state) && C(UI.state).muted) }));
     const where = UI.button(tr('Sound here'), () => soundDo({ a: sound(UI.state).audio && sound(UI.state).audio.here ? 'phone' : 'here' }));
     const end = UI.button(tr('End'), () => act('end'), 'danger');
     // What the phone app can do on the call (call.state can): Silence while it rings; Hold and the
     // keypad once the phone allowed TwinDesk the calls themselves (over wireless debugging, once).
     const silence = UI.button(tr('Silence'), () => act('silence'));
-    const hold = UI.button(tr('Hold'), () => act('hold', { on: !(UI.state.hub && UI.state.hub.call && UI.state.hub.call.held) }));
+    const hold = UI.button(tr('Hold'), () => act('hold', { on: !(C(UI.state) && C(UI.state).call && C(UI.state).call.held) }));
     const tonesBtn = UI.button(tr('Keypad'), () => { tones.hidden = !tones.hidden; tonesBtn.classList.toggle('on', !tones.hidden); });
     const KEYS = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
     const sent = el('div', { class: 'hint hub-tones-sent', attrs: { 'data-literal': '' } });
@@ -102,7 +111,7 @@ UI.tab({
     // A code (*#06#, call forwarding…) isn't dialed from here: the phone's dialer opens with it.
     const onPhone = el('div', { class: 'hint', hidden: true, text: tr('The code is in the phone’s dialer: tap Call there to run it.') });
     const dialCard = UI.card(tr('Call'), [el('div', { class: 'row hub-dial' }, [number, simPick.el, padBtn, callBtn]), onPhone, pad, matches]);
-    UI.hubOn('call.done', (m) => {
+    hubOn('call.done', (m) => {
       if (m.a !== 'dial') return;
       onPhone.hidden = !m.onPhone;
       if (m.onPhone) setTimeout(() => { onPhone.hidden = true; }, 15000);
@@ -141,7 +150,7 @@ UI.tab({
     const search = el('input', { type: 'search', class: 'hub-input hub-grow', placeholder: tr('Search contacts'), spellcheck: false, attrs: { 'aria-label': tr('Search contacts') } });
     const contactList = el('div', { class: 'hub-list hub-scroll' });
     const moreContacts = UI.button(tr('Show more'), () => { shownContacts += 100; showContacts(); }, 'small');
-    const loadContacts = () => { contactsLoaded = true; UI.hubAsk({ t: 'contacts', q: '' }); };
+    const loadContacts = () => { contactsLoaded = true; hubAsk({ t: 'contacts', q: '' }); };
     const contactsCard = UI.card(tr('Contacts'), [el('div', { class: 'row hub-dial' }, [search]), contactList, el('div', { class: 'hub-more' }, [moreContacts])],
       { actions: [UI.button(tr('Refresh'), loadContacts, 'small')] });
     // A contact with a Call button; with several numbers, which one (the one matching `d` first).
@@ -174,7 +183,7 @@ UI.tab({
       searchTimer = setTimeout(() => {
  shownContacts = 60; showContacts(); }, 120);
     };
-    UI.hubOn('contacts', (m) => {
+    hubOn('contacts', (m) => {
       if (m.q) return; // only the whole list is asked for
       contacts = (m.items || []).filter((p) => p && Array.isArray(p.numbers) && p.numbers.length)
         .map((p) => ({ name: String(p.name || p.numbers[0].n), starred: !!p.starred, numbers: p.numbers.filter((x) => x && x.n).map((x) => ({ n: String(x.n), label: String(x.label || '') })) }))
@@ -223,10 +232,10 @@ UI.tab({
 
     // The call history.
     const recent = el('div', { class: 'hub-list hub-scroll' });
-    const reload = UI.button(tr('Refresh'), () => UI.hubAsk({ t: 'call.log', n: 100 }), 'small');
+    const reload = UI.button(tr('Refresh'), () => hubAsk({ t: 'call.log', n: 100 }), 'small');
     const recentCard = UI.card(tr('Recent'), [recent], { actions: [reload] });
     const TYPE = { in: tr('Incoming'), out: tr('Outgoing'), missed: tr('Missed'), rejected: tr('Declined'), blocked: tr('Blocked'), voicemail: tr('Voicemail') };
-    UI.hubOn('call.log', (m) => {
+    hubOn('call.log', (m) => {
       recent.replaceChildren(...(m.items || []).map((c) => {
         const r = UI.row(c.name || c.number || tr('Unknown number'), `${TYPE[c.type] || ''}${c.dur && c.type !== 'missed' ? `, ${UI.duration(c.dur)}` : ''}, ${UI.clock(c.at)}`,
           c.number ? [UI.button(tr('Call'), () => dial(c.number), 'small')] : [], { literal: true });
@@ -255,7 +264,7 @@ UI.tab({
       loaded = true;
       if (Date.now() - loadedAt < 2000) return; // shown and rendered at once: asked once
       loadedAt = Date.now();
-      UI.hubAsk({ t: 'call.log', n: 100 });
+      hubAsk({ t: 'call.log', n: 100 });
       if (!contactsLoaded && canContacts(UI.state)) loadContacts();
     };
     UI.onShown(page, (shown) => { if (shown && UI.hubReady(UI.state, 'calls')) load(); });
@@ -271,6 +280,7 @@ UI.tab({
 
     return (s) => {
       const h = s.hub || {};
+      const cs = C(s) || {}; // the call, the plugin's
       const snd = sound(s);
       top.render(s);
       const ready = UI.hubReady(s, 'calls');
@@ -279,8 +289,8 @@ UI.tab({
         if (contactsLoaded || contacts.length) { contactsLoaded = false; contacts = []; showContacts(); typed(); } // another phone, or none: asked again
       } else if (!loaded && !page.hidden) load();
       else if (!contactsLoaded && !page.hidden && canContacts(s)) loadContacts(); // allowed since
-      const c = h.call;
-      if (hadCall && !c && ready) setTimeout(() => UI.hubAsk({ t: 'call.log', n: 100 }), 1500); // the call just ended is in the log now
+      const c = cs.call;
+      if (hadCall && !c && ready) setTimeout(() => hubAsk({ t: 'call.log', n: 100 }), 1500); // the call just ended is in the log now
       hadCall = !!c;
 
       nowCard.hidden = !c;
@@ -296,7 +306,7 @@ UI.tab({
         decline.hidden = !ringing;
         end.hidden = ringing;
         mute.hidden = ringing;
-        mute.textContent = h.muted ? tr('Unmute') : tr('Mute');
+        mute.textContent = cs.muted ? tr('Unmute') : tr('Mute');
         where.hidden = ringing || !bt || snd.audio.canMove === false;
         where.textContent = bt && snd.audio.here ? tr('Sound on the phone') : tr('Sound here');
         const can = c.can || [];

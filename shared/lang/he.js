@@ -3779,4 +3779,5 @@
   "Call sound": "צליל שיחות",
   "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "דברו והאזינו לשיחות הטלפון במחשב הזה: הוא מתחבר לטלפון ב-Bluetooth, כמו אוזניות.",
   "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "קראו ושלחו את הודעות הטלפון במחשב הזה, עם תמונות והודעות קבוצתיות, ואפליקציות צ׳אט לצידן.",
+  "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "ענו לשיחות הטלפון והתקשרו מהמחשב הזה: מי מתקשר בחלון קטן, ההיסטוריה, וחיוג לשם או למספר.",
 });

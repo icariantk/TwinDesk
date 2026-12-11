@@ -1041,25 +1041,29 @@ function cancelPhoneInvite() {
 
 // Calls, Messages, Photos and Files from a phone (shared/phonehub.js): loaded when a phone connects with
 // one of them on, or the first time a page uses it. Before that none of it exists: no module, no
-// listener, nothing sent to the phone. The call window (shared/callwin.js) only with a call.
+// listener, nothing sent to the phone. The calls and their window are the Calls plugin’s (shared/plugins/calls).
 let phoneHub = null;
 let hubLinkRef = null;
 // One phone at a time, the active one, kept while it has a call (shared/phonehub-link.js, step 4): made once, for
 // the Phone hub and the plugins alike (Phone internet), so both follow the same phone.
 function hubLinkOf() {
-  if (!hubLinkRef) hubLinkRef = require('../../shared/phonehub-link.js').hubLink({
-    phones: phoneLink, ctxOf: (id) => phoneLink.ctxOf(id), sendTo: (id, m) => hub.bus.send(id, m), held: () => !!(phoneHub && phoneHub.call),
-  });
+  if (!hubLinkRef) {
+    hubLinkRef = require('../../shared/phonehub-link.js').hubLink({
+      phones: phoneLink, ctxOf: (id) => phoneLink.ctxOf(id), sendTo: (id, m) => hub.bus.send(id, m), held: () => !!Hooks.call('phoneCallNow'), // a call going on (the Calls plugin)
+    });
+    Hooks.on('phoneCall', () => hubLinkRef.refresh()); // a call that ended lets it go to the active phone
+  }
   return hubLinkRef;
 }
 let phoneLink = null; // phone-link.js, the phone's session (startPhone)
-let callwin = null;
 function setupHub(pl) {
   phoneLink = pl;
   const anyOn = () => settings.hub.calls || settings.hub.messages || settings.hub.media || settings.hub.files;
   pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
   // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
+    // Calls (shared/plugins/calls): the window at a tab, where its call window goes, the language, what plays here.
+    calls: () => ({ open: goTab, corner: 'bottom', language: () => i18n.locale, media: () => pcNowRef && pcNowRef.media }),
     link: () => hubLinkOf(),
     adb: () => phone && phone.bridge.adb, // Internet over USB needs it
     cableSerial: (id) => wired && wired.cableSerial(id),
@@ -1114,17 +1118,6 @@ function loadHub() {
   phoneHub.on('asked', () => { if (fileRecv) fileRecv.askedSends(); }); // its files come back as a Send (#239)
   phoneHub.on('change', pushState);
   phoneHub.on('data', (m) => mainWin && !mainWin.isDestroyed() && mainWin.webContents.send('hub', m));
-  const popup = () => {
-    if (!callwin && !phoneHub.call) return;
-    callwin = callwin || require('../../shared/callwin.js');
-    callwin.update(phoneHub, { corner: 'bottom', open: goTab, getLanguage: () => i18n.locale });
-  };
-  phoneHub.on('call', popup);
-  // Calls › Pause what plays here: what plays on this computer pauses for a call (shared/callpause.js, #293).
-  const callPause = new (require('../../shared/callpause.js').CallPause)({ media: () => pcNowRef && pcNowRef.media, on: () => settings.hub.callPause === true });
-  phoneHub.on('call', (c) => callPause.onCall(c));
-  phoneHub.on('change', popup);
-  phoneHub.on('call', () => hubLink.refresh()); // a call that ended lets it go to the active phone
   hub.on('change', () => hubLink.refresh()); // a phone selected
   if (hubLink.current) phoneHub.started();
   return phoneHub;
@@ -2039,7 +2032,6 @@ app.on('before-quit', () => {
   if (chats) chats.stop();
   if (phoneDrive) phoneDrive.shutdown();
   if (phone) phone.bridge.adb.killServer();
-  if (callwin) callwin.close();
   if (kvm) kvm.shutdown(); // gives back any captured input and stops the helper
 });
 

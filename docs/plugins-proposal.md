@@ -73,6 +73,11 @@ passes its answers to the page through a new `ctx.toWindow` (a bundled plugin's 
 `TdPlugin(id).on`); the hub asks it (`phoneMessages`) whether the phone sends texts. Messages' switch and the phone's
 permissions stay the hub's; General › Modules' Messages became the plugin's on and off. Every plugin is now out of
 memory while it's off (`shared/test/plugins-off.js`).
+Then Calls: the call going on, its actions, the history and contacts, the small call window and Pause what plays
+here, out of the hub and the six mains. Each main serves only `calls()` (open a tab, the call window's corner, the
+language, what plays here); the plugin emits `phoneCall` as a call starts, changes and ends (Call sound, and
+Multi-device, which keeps the phone that has a call through `phoneCallNow`), and the Activity timeline reads the call
+from its state. Calls' switches and permissions stay the hub's; General › Modules' Calls became the plugin's on and off.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

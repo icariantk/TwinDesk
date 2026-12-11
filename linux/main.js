@@ -720,11 +720,10 @@ function startPhone(server, pairing) {
 
 // Calls, Messages, Photos and Files from a phone (shared/phonehub.js): loaded when a phone connects with
 // one of them on, or the first time a page uses it. Before that none of it exists: no module, no
-// listener, nothing sent to the phone. The call window (shared/callwin.js) only with a call.
+// listener, nothing sent to the phone. The calls and their window are the Calls plugin’s (shared/plugins/calls).
 let hub = null;
 let phoneLink = null; // phone-link.js, the phone's session (startPhone)
 let phonePhoto = null; // Camera › Take a photo with the phone (shared/phonephoto.js), made in startPhone
-let callwin = null;
 // Features loaded only while their switch is on: made (and applied) when it's first turned on.
 
 // Camera: the cameras of the two computers (the Camera sharing plugin, shared/plugins/cam-share; a phone’s is phoneview.js
@@ -793,6 +792,8 @@ function setupHub(pl) {
   pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && !hub && anyOn() && loadHub());
   // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
+    // Calls (shared/plugins/calls): the window at a tab, where its call window goes, the language, what plays here.
+    calls: () => ({ open: goTab, corner: 'top', language: () => i18n.locale, media: () => pcNowRef && pcNowRef.media }),
     link: () => pl,
     adb: () => phone && phone.bridge.adb, // Internet over USB needs it
     cableSerial: (id) => wired && wired.cableSerial(id),
@@ -841,16 +842,6 @@ function loadHub() {
   hub.on('asked', () => { if (fileRecv) fileRecv.askedSends(); }); // its files come back as a Send (#239)
   hub.on('change', pushState);
   hub.on('data', (m) => mainWin && !mainWin.isDestroyed() && mainWin.webContents.send('hub', m));
-  const popup = () => {
-    if (!callwin && !hub.call) return;
-    callwin = callwin || require('../shared/callwin.js');
-    callwin.update(hub, { corner: 'top', open: goTab, getLanguage: () => i18n.locale });
-  };
-  hub.on('call', popup);
-  // Calls › Pause what plays here: what plays on this computer pauses for a call (shared/callpause.js).
-  const callPause = new (require('../shared/callpause.js').CallPause)({ media: () => pcNowRef && pcNowRef.media, on: () => settings.hub.callPause === true });
-  hub.on('call', (c) => callPause.onCall(c));
-  hub.on('change', popup);
   if (phoneLink.current && P.isPhoneOs(phoneLink.current.os)) hub.started();
   return hub;
 }
@@ -1700,7 +1691,6 @@ app.on('before-quit', () => {
   if (wired) wired.stop();
   if (phoneDrive) phoneDrive.shutdown();
   if (phone) phone.bridge.adb.killServer();
-  if (callwin) callwin.close();
   if (kvm) kvm.shutdown(); // gives back any captured input and stops the helper
   loopback.shutdown();
 });

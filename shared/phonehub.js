@@ -5,9 +5,10 @@
 // the phone; the phone only hears which are on (hub.policy) as a session starts.
 //
 // server: the phone-facing session (mac/peer.js, or phone-link.js): on('client'|'closed'),
-// on('t:<type>'), sendToClient(), current. The calls' sound over Bluetooth is the Call sound plugin's
-// (shared/plugins/call-sound): hub.policy asks it (callSound), Mute asks it first (callMute), and it hears each call
-// ('phoneCall') and Calls' switches (the app's 'settings' event for 'hub').
+// on('t:<type>'), sendToClient(), current. The calls (call.*, contacts, the call window) are the Calls plugin's
+// (shared/plugins/calls): hub.policy asks it (phoneCalls) whether the phone sends them. The calls' sound over
+// Bluetooth is the Call sound plugin's (shared/plugins/call-sound): hub.policy asks it (callSound), and it hears
+// Calls' switches (the app's 'settings' event for 'hub'). Calls' switches and permissions stay here.
 // send(paths, batch): files to the phone (the file sender's sendBatch); choose(): files picked here.
 // Internet over USB and the phone's internet here are the Phone internet plugin's (shared/plugins/phone-internet);
 // shared folders with the phone, the Phone folders plugin's (shared/plugins/phone-folders).
@@ -18,7 +19,7 @@
 // whether the phone should watch its library. The texts (sms.*) are the Messages plugin's (shared/plugins/messages):
 // hub.policy asks it (phoneMessages) whether the phone sends them; Messages' switch and permissions stay here.
 //
-// Events: 'change' (view), 'data' (a reply for the window: forwarded as is), 'call' (call, before).
+// Events: 'change' (view), 'data' (a reply for the window: forwarded as is).
 'use strict';
 
 const crypto = require('crypto');
@@ -34,13 +35,11 @@ const picture = (v, max) => (typeof v === 'string' && /^data:image\/(jpeg|png|we
 
 // What the pages may ask the phone for, and which switch it needs.
 const ASKS = {
-  [T.CALL_DO]: 'calls', [T.CALL_LOG]: 'calls', [T.CONTACTS]: 'calls',
   [T.MEDIA_LIST]: 'media', [T.MEDIA_THUMB]: 'media', [T.MEDIA_VIEW]: 'media', [T.MEDIA_SAVE]: 'media', [T.MEDIA_DELETE]: 'media', [T.MEDIA_ALBUMS]: 'media',
   [T.FS_LIST]: 'files', [T.FS_DO]: 'files', [T.FS_SAVE]: 'files',
 };
 // The phone's answers, passed to the window.
 const ANSWERS = {
-  [T.CALL_DONE]: 'calls', [T.CALL_LOG]: 'calls', [T.CONTACTS]: 'calls',
   [T.MEDIA_LIST]: 'media', [T.MEDIA_THUMB]: 'media', [T.MEDIA_VIEW]: 'media', [T.MEDIA_DELETE]: 'media', [T.MEDIA_ALBUMS]: 'media',
   [T.FS_LIST]: 'files', [T.FS_DONE]: 'files',
 };
@@ -66,9 +65,6 @@ class PhoneHub extends EventEmitter {
     super();
     Object.assign(this, { server, getSettings, save, sendFiles: send || null, choose: choose || null, shareSheet: shareSheet || null });
     this.state = null; // hub.state: the phone's permissions (null: no phone, or one too old to know these)
-    this.call = null; // {state: 'ringing'|'offhook', number, name, photo, dir, since}
-    this.ended = null; // the call that just ended {..., missed, at}
-    this.muted = false;
 
     server.on('client', (ctx) => isPhone(ctx) && this.started());
     server.on('closed', (ctx) => isPhone(ctx) && this.stopped());
@@ -109,7 +105,6 @@ class PhoneHub extends EventEmitter {
     });
     // Forget on the phone: it forgot this computer (the Call sound plugin forgets it too); a Save's exception goes.
     on(T.HUB_BT, (m) => m.unpair && this.emit('unasked'));
-    on(T.CALL_STATE, (m) => this.onCall(m));
     for (const t of Object.keys(ANSWERS)) on(t, (m) => this.onAnswer(m));
   }
 
@@ -126,29 +121,25 @@ class PhoneHub extends EventEmitter {
   started() {
     this.emit('unasked'); // a new connection does not keep the previous Save
     this.state = null;
-    this.call = null;
     this.policy();
     this.emit('change');
   }
 
   stopped() {
     this.emit('unasked'); // Stop: the Save's files may no longer arrive on this session
-    const had = this.call;
     this.state = null;
-    this.call = null;
-    if (had) { this.emit('call', null, had); Hooks.emit('phoneCall', null, had); }
     this.emit('change');
   }
 
   policy() {
     const s = this.settings;
-    this.server.sendToClient({ t: T.HUB_POLICY, calls: !!s.calls, messages: !!(s.messages && Hooks.call('phoneMessages')), media: !!s.media, files: !!s.files, backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(s.calls && Hooks.call('callSound')) }); // bt: be this computer's hands-free (the Call sound plugin, where it can)
+    this.server.sendToClient({ t: T.HUB_POLICY, calls: !!(s.calls && Hooks.call('phoneCalls')), messages: !!(s.messages && Hooks.call('phoneMessages')), media: !!s.media, files: !!s.files, backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(s.calls && Hooks.call('callSound')) }); // bt: be this computer's hands-free (the Call sound plugin, where it can)
   }
 
   // ---- from the window ----
 
   // {do: 'set', what, on} | {do: 'opt', callAudio?, callPause?} | {do: 'ask', what}
-  // | {do: 'send', msg} | {do: 'call', a, number?, on?}
+  // | {do: 'send', msg}
   // | {do: 'upload', path, paths? (none: chosen here first)}
   // | {do: 'copyImage', data} | {do: 'shareImage', data, name}: Photos' viewer, its picture (a data: URL)
   act(r) {
@@ -164,7 +155,7 @@ class PhoneHub extends EventEmitter {
         return this.emit('change');
       case 'opt':
         if (typeof r.callAudio === 'boolean') s.callAudio = r.callAudio; // Calls › Talk and listen here (the Call sound plugin)
-        if (typeof r.callPause === 'boolean') s.callPause = r.callPause; // Calls › Pause what plays here (shared/callpause.js)
+        if (typeof r.callPause === 'boolean') s.callPause = r.callPause; // Calls › Pause what plays here (the Calls plugin, shared/plugins/calls/callpause.js)
         this.save();
         if (this.phone) this.policy();
         Hooks.emit('settings', 'hub');
@@ -176,8 +167,6 @@ class PhoneHub extends EventEmitter {
         return this.upload(r.path, r.paths);
       case 'send':
         return this.ask(r.msg);
-      case 'call':
-        return this.callAct(String(r.a || ''), r);
       case 'copyImage':
         return this.copyImage(r.data);
       case 'shareImage':
@@ -250,9 +239,6 @@ class PhoneHub extends EventEmitter {
     const ids = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && /^[a-z]?\d{1,18}$/.test(x)).slice(0, 300) : []);
     const out = { t: m.t };
     switch (m.t) {
-      case T.CALL_DO: return this.callAct(str(m.a, 20), m);
-      case T.CALL_LOG: out.n = n(m.n, 300, 100); break;
-      case T.CONTACTS: out.q = str(m.q, 80); break;
       case T.MEDIA_LIST: Object.assign(out, { kind: ['all', 'photos', 'videos', 'screenshots'].includes(m.kind) ? m.kind : 'all', before: str(m.before, 40), n: n(m.n, 500, 120), ...(/^[A-Za-z0-9/_:.\-]{1,80}$/.test(m.album || '') ? { album: m.album } : {}) }); break; // album: one album's (media.albums: Android's bucket number, the iPhone's album identifier)
       case T.MEDIA_ALBUMS: break;
       case T.MEDIA_THUMB: out.ids = ids(m.ids); break;
@@ -308,55 +294,7 @@ class PhoneHub extends EventEmitter {
     if (!this.sendFiles(paths, batch)) this.emit('data', { t: T.FS_DONE, ok: false, error: 'Nothing to send', path: p });
   }
 
-  // Answer, Decline, End, Call, Mute (the popup, the Calls page). Over Bluetooth the microphone
-  // muted is this computer's; otherwise the phone's.
-  callAct(a, m = {}) {
-    if (!this.settings.calls || !this.phone) return;
-    if (a === 'mute') {
-      this.muted = !!m.on;
-      if (!Hooks.call('callMute', this.muted)) this.server.sendToClient({ t: T.CALL_DO, a: 'mute', on: this.muted });
-      return this.emit('change');
-    }
-    if (a === 'dial') {
-      const number = str(m.number, 60).replace(/[^\d+*#,;]/g, '');
-      const sim = str(m.sim, 200);
-      if (number) this.server.sendToClient({ t: T.CALL_DO, a, number, ...(sim ? { sim } : {}) });
-      return;
-    }
-    if (a === 'answer' || a === 'end' || a === 'silence') this.server.sendToClient({ t: T.CALL_DO, a });
-    if (a === 'hold') this.server.sendToClient({ t: T.CALL_DO, a, on: !!m.on });
-    if (a === 'dtmf' && /^[0-9*#]$/.test(String(m.key))) this.server.sendToClient({ t: T.CALL_DO, a, key: String(m.key) });
-  }
-
   // ---- from the phone ----
-
-  onCall(m) {
-    if (!this.settings.calls) return;
-    const was = this.call;
-    const st = m.state === 'ringing' || m.state === 'offhook' ? m.state : 'idle';
-    if (st === 'idle') {
-      this.call = null;
-      this.muted = false;
-      if (was) this.ended = { ...was, missed: was.state === 'ringing' && was.dir === 'in', at: Date.now() };
-    } else {
-      const same = was && was.state === st;
-      this.call = {
-        state: st,
-        number: str(m.number, 40) || (was ? was.number : ''),
-        name: str(m.name, 100) || (was ? was.name : ''),
-        photo: picture(m.photo, 60000) || (was ? was.photo : ''),
-        dir: m.dir === 'out' ? 'out' : 'in',
-        since: same ? was.since : Date.now(), // this computer's clock: the timer counts from here
-        held: !!m.held,
-        silenced: !!m.silenced,
-        can: Array.isArray(m.can) ? m.can.filter((x) => ['hold', 'dtmf', 'silence'].includes(x)) : [], // an older phone app: none
-        app: str(m.app, 60), // a call in an app (WhatsApp, Instagram…): its name; '' for the phone line
-      };
-    }
-    this.emit('call', this.call, was);
-    Hooks.emit('phoneCall', this.call, was); // the Call sound plugin: the sound here as a call starts, the microphone back as it ends
-    this.emit('change');
-  }
 
   onAnswer(m) {
     if (!this.settings[ANSWERS[m.t]]) return;
@@ -370,7 +308,7 @@ class PhoneHub extends EventEmitter {
       calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callPause: !!s.callPause,
       connected: !!this.phone, name: this.phone ? this.phone.name : '',
       supported: !!this.state, // the phone app answered (an older one doesn't know these)
-      perm: this.state, call: this.call, ended: this.ended, muted: this.muted,
+      perm: this.state,
       shareSheet: !!this.shareSheet, // Photos' Share (none on Linux)
     };
   }

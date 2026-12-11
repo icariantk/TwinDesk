@@ -11,8 +11,10 @@
 //   hubBackup() → true while Photo backup wants the phone to watch its library (shared/phonehub.js, hub.policy)
 //   callSound() → true where Call sound can be the phone's hands-free and Talk and listen here is on (hub.policy bt)
 //   callMute(on) → true when Call sound muted the call here (else the phone is asked to)
-//   callSoundView(), callSoundDo({a}) → Call sound's view and actions, for the call's small window (shared/callwin.js)
+//   callSoundView(), callSoundDo({a}) → Call sound's view and actions, for the call's small window (shared/plugins/calls/callwin.js)
 //   phoneMessages() → true while the Messages plugin runs (hub.policy messages: the phone sends its texts)
+//   phoneCalls() → true while the Calls plugin runs (hub.policy calls: the phone sends its calls)
+//   phoneCallNow() → the call going on (the Calls plugin's), or null: Multi-device keeps that phone while it lasts
 // Services (ctx.app): what only an app's main has, which a plugin asks for by name; the main serves it
 // once, as it would have handed it to the feature.
 //   iphones   {link (the iPhone's session: on, send, current), near {list(), invite(id)} (Bluetooth),
@@ -33,7 +35,8 @@
 //                       its own page's switch that a plugin's feature hangs on; 'drive': the folders shared
 //                       with devices, which Phone folders offers the phone again)
 //   phoneUnit(unit)     Multi-device: a new phone's stack (PhoneSet's onUnit)
-//   phoneCall(now, was) a phone call started, changed or ended (shared/phonehub.js): Call sound moves its sound
+//   phoneCall(now, was) a phone call started, changed or ended (the Calls plugin): Call sound moves its sound,
+//                       Multi-device lets the phone it held go
 //   callSound()         Call sound's view changed: the call's small window draws it again
 //   forgotten(id?)      the device in session forgotten (Connection's Forget): what it was let in to goes
 //   termNames(ids)      Multi-device: those computers' nicknames changed (shared/term-names.js)

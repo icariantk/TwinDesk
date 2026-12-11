@@ -4,7 +4,7 @@
 // Linux MPRIS, else the Play/Pause key), and the call ending plays it again, only if it was this
 // that paused it (music you paused yourself stays paused).
 //   const cp = new CallPause({ media: () => PcMedia | null, on: () => boolean })
-//   hub.on('call', (call, was) => cp.onCall(call))
+//   cp.onCall(call) as a call starts, changes and ends (the Calls plugin, ./main.js)
 'use strict';
 
 const RESUME_MS = 1000; // after the call's sound has left the speakers
