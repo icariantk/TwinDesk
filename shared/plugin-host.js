@@ -101,6 +101,17 @@ function transportOf(o) {
 }
 
 const inside = (dir, p) => { const r = path.relative(dir, p); return !!r && !r.startsWith('..') && !path.isAbsolute(r); };
+// A plugin turned off leaves nothing of its code in memory: its files out of require's cache, and out of
+// the modules that required them (their children), so they can go. Turned on again: loaded afresh.
+// (What a main serves it, as callaudio.js or the controller driver, is the app's: loaded only when asked.)
+function unload(dir) {
+  const mine = Object.keys(require.cache).filter((f) => inside(dir, f));
+  if (!mine.length) return;
+  const gone = new Set(mine.map((f) => require.cache[f]));
+  for (const f of mine) delete require.cache[f];
+  for (const m of Object.values(require.cache)) if (m && m.children) m.children = m.children.filter((c) => !gone.has(c));
+  for (const m of gone) if (m && m.parent && m.parent.children) m.parent.children = m.parent.children.filter((c) => !gone.has(c));
+}
 const errText = (e) => String((e && e.message) || e || 'failed').slice(0, 300);
 
 class PluginHost {
@@ -398,7 +409,6 @@ class PluginHost {
     p.error = '';
     p.live = { stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], onDevices: [], onUp: [], onDown: [], wire: new Map(), page: null, actions: null, state: null, tray: null };
     try {
-      if (p.source === 'user') delete require.cache[file]; // switched off and on: its new code
       const mod = require(file);
       if (!mod || typeof mod.activate !== 'function') throw new Error(`${p.m.main} doesn’t export activate(ctx)`);
       if (this._migrate(p, mod) === false) { p.live = null; this.push(); return false; } // it was off as a module: stays off
@@ -449,6 +459,7 @@ class PluginHost {
     for (const t of live.timers) { clearTimeout(t); clearInterval(t); }
     for (const fn of live.stops.reverse()) { try { fn(); } catch (e) { this.log(`[plugins] ${p.m.id} stop: ${errText(e)}`); } }
     for (const [q, a] of this.asks) if (a.plugin === p.m.id) { this.asks.delete(q); clearTimeout(a.timer); a.reject(new Error('plugin stopped')); }
+    unload(p.dir);
   }
 
   _safe(p, fn, ...args) {
