@@ -234,8 +234,9 @@ So a plugin can't put HTML or script in the window, and the same page could late
 
 A plugin that comes with TwinDesk may bring window code of its own, when a page made of cards isn't
 enough (pictures, a now-playing card, a part of another page). Its manifest's `ui` lists the files;
-shared/plugin-ui.js writes them into every app window right after shared/ui-plugins.js, while the plugin is
-enabled (a change shows after the window restarts, as pages do). They use the window's own parts (`UI`),
+shared/plugin-ui.js writes them into every app window right after shared/ui-plugins.js, only while the plugin is
+on: turned on, the window loads again with them (and its tabs slide in); turned off, it loads again without them
+once its tabs have folded away, so a plugin that's off isn't in the window's memory either. They use the window's own parts (`UI`),
 fill the app's slots (`UI.airplayCard`, `UI.airplayPlaying` …: the pages draw without them otherwise), and
 talk to their plugin through `TdPlugin(id)`:
 

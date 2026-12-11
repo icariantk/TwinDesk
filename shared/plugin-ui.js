@@ -1,7 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // A bundled plugin's window scripts and styles (its manifest's ui, docs/plugins.md), loaded right after
-// shared/ui-plugins.js, on or off (the window's query, host.pageQuery()): what they add shows only while
-// the plugin runs, so turning it on or off on the Plugins page shows at once, without a restart:
+// shared/ui-plugins.js, only for a plugin that's on (the window's query, host.pageQuery(): each one's on). A plugin
+// that's off isn't in the window's memory either: turned on (the Plugins page, its page, another device), the window
+// loads again with it, and its tabs slide in then (shared/ui-plugin-moves.js); turned off, the window loads again
+// without it once its tabs have shown where it went (RELOAD_OFF_MS). The page stays where it was (settings.ui.tab).
 //   <script src="../shared/plugin-ui.js"></script>
 // document.write keeps the order, as shared/modload.js does: they run before the window starts, so
 // they can register pages and fill the app's slots (UI.airplayPlaying …). Only from shared/plugins/:
@@ -14,6 +16,10 @@
 'use strict';
 
 (function () {
+  const RELOAD_OFF_MS = 2600; // turned off: its tabs fold away first (shared/ui-plugin-moves.css)
+  const REPLAY = 'td.plugins.turnedOn'; // the plugins just turned on, for shared/ui-plugin-moves.js after the load
+  const withUi = new Set(); // plugins with window scripts, on or off
+  const loaded = new Set(); // the ones loaded in this window
   const me = document.currentScript;
   const base = me && me.src ? me.src.replace(/plugin-ui\.js(\?.*)?$/, 'plugins/') : '';
   const places = {};
@@ -48,6 +54,9 @@
   if (!base || !Array.isArray(pages)) return;
   for (const pg of pages.slice(0, 30)) {
     if (!pg || !/^[a-z][a-z0-9-]{1,39}$/.test(pg.id || '') || !Array.isArray(pg.ui)) continue;
+    withUi.add(pg.id);
+    if (pg.on === false) continue; // off: none of it loads
+    loaded.add(pg.id);
     for (const f of pg.ui.slice(0, 10)) {
       if (typeof f !== 'string' || !/^[\w-]+(\/[\w-]+)*\.(js|css)$/.test(f)) continue;
       const url = base + pg.id + '/' + f;
@@ -55,4 +64,37 @@
       else document.write(`<script src="${url}"></` + 'script>');
     }
   }
+  window.TdPlugin.loaded = loaded;
+
+  // Turned on or off since this window loaded: it loads again with the plugins that are on now. On: at once (the
+  // tabs it brings slide in after, as shared/ui-plugin-moves.js reads REPLAY); off: once its tabs have folded away.
+  const api = window.macshare;
+  if (!api || !api.onState || !window.location) return;
+  let timer = null;
+  let want = '';
+  const reload = (on) => {
+    timer = null;
+    const next = pages.map((pg) => (pg && withUi.has(pg.id) ? { ...pg, on: on.has(pg.id) } : pg));
+    try {
+      const q = new URLSearchParams(location.search);
+      q.set('plugins', JSON.stringify(next));
+      location.replace(location.pathname + '?' + q.toString() + (location.hash || ''));
+    } catch (_) { /* no window to load again: the next one loads them */ }
+  };
+  api.onState((st) => {
+    const list = st && st.plugins && Array.isArray(st.plugins.list) ? st.plugins.list : null;
+    if (!list) return;
+    const on = new Set(list.filter((p) => p && withUi.has(p.id) && p.on).map((p) => p.id));
+    const added = [...on].filter((id) => !loaded.has(id));
+    const removed = [...loaded].filter((id) => !on.has(id));
+    const key = [...on].sort().join(',');
+    if (!added.length && !removed.length) { clearTimeout(timer); timer = null; want = ''; return; } // as loaded (turned back)
+    if (key === want) return; // already going to
+    want = key;
+    clearTimeout(timer);
+    if (added.length) {
+      try { sessionStorage.setItem(REPLAY, JSON.stringify({ at: Date.now(), ids: added })); } catch (_) { /* no replay: it shows anyway */ }
+      timer = setTimeout(() => reload(on), 0);
+    } else timer = setTimeout(() => reload(on), RELOAD_OFF_MS);
+  });
 })();
