@@ -48,8 +48,13 @@ checks every bundled plugin):
 - Nothing of the app's own (the mains, `shared/*.js`, the platforms' files) may `require` a file under
   `shared/plugins/`. Something only a main can give a plugin (a native driver, `callaudio.js`) is served through
   `Hooks.serve(...)` and required inside that service's function, so it loads only when the plugin asks.
+- The window loads a bundled plugin's window scripts (manifest `ui`) only while it's on (`shared/plugin-ui.js`, the
+  host's `pageQuery()` says which): turned on, the window loads again with them and the tabs slide in after the load;
+  turned off, it loads again without them once the off animation has played. A plugin's window scripts must not
+  assume they stay loaded: anything the app's own pages need from them goes through `TdPlugin(id)` or a slot
+  (`UI.photoBackup`, `UI.phoneFoldersCard`) the page checks for.
 - `shared/test/plugins-off.js` checks all of this for every bundled plugin on every system: off at start, on,
-  off again, on again.
+  off again, on again; `shared/test/plugin-window-load.js` checks the window's side.
 
 ## Plugins: tests
 
