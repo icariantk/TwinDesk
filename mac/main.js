@@ -1524,7 +1524,7 @@ function setupHub() {
     receiver: () => svc.drop, // Photo backup's files come through it, straight into their album's folder
     hubState: () => phoneHub && phoneHub.state, // what the phone said it can (hub.state), once the Phone hub is loaded
     policy: () => phoneHub && phoneHub.policy(), // Photo backup turned on or off: the phone told again (the hubBackup hook)
-    unasked: () => phoneHub && phoneHub.emit('unasked'), // Call sound's Forget: a Save's exception goes, as the phone's Forget does
+    unasked: () => phoneHub && phoneHub.emit('unasked'), // Calls' sound's Forget: a Save's exception goes, as the phone's Forget does
     // Phone folders' options (shared/plugins/phone-folders): what only this main has (USB debugging is adb() above).
     folders: () => ({
       mounter: require('./phonedrive').mounter, serialOf: (id) => svc && svc.wired && svc.wired.serialOf(id),

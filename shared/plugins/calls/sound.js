@@ -1,11 +1,12 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Call sound (docs/plugins-proposal.md, 2.1, Wave 4: the Phone hub's fourth piece): the phone's calls talked and heard
-// on this computer, which connects to the phone over Bluetooth as its hands-free, like a headset. shared/phonehub.js
-// ran it; each system's callaudio.js (linux/, windows/, mac/) still does the Bluetooth part, made by the main, as its
-// native helper is found from where the app is installed. Its hub.bt messages stay as they are, and so do its
-// settings (settings.hub: callAudio, Calls › Talk and listen here, and btDevices, the phone's Bluetooth device).
-// It runs only while Calls and Talk and listen here are on with a phone connected.
-// What only the app has, served by each main (ctx.app 'phoneLink'):
+// The Calls plugin's sound (it was the Call sound plugin, merged into Calls so one plugin has the one tab): the phone's
+// calls talked and heard on this computer, which connects to the phone over Bluetooth as its hands-free, like a
+// headset. shared/phonehub.js ran it; each system's callaudio.js (linux/, windows/, mac/) still does the Bluetooth
+// part, made by the main, as its native helper is found from where the app is installed. Its hub.bt messages stay as
+// they are, and so do its settings (settings.hub: callAudio, Calls › Talk and listen here, and btDevices, the phone's
+// Bluetooth device). It runs only while Calls and Talk and listen here are on with a phone connected.
+// start(ctx, app, o) → {state() (Calls' state.sound), act(r) (Calls' 'sound' action), stop()}, from ./main.js.
+// What only the app has, served by each main (ctx.app 'phoneLink', passed as app):
 //   link()          the phone's session as Calls and Messages have it
 //   callSound()     {make(opts) (callaudio.js; none: this computer can't), btSettings()?, limit?, store?}
 //   policy()        hub.policy again: the phone told whether to be heard here (the callSound hook)
@@ -25,8 +26,7 @@ const PAIR_WATCH_MS = 5 * 60000; // looking for the phone's pairing this long af
 const PAIR_POLL_MS = 3000;
 const PULL_MS = 1200; // a call under way: its sound comes here this long after (the phone may keep it at first)
 
-exports.activate = async (ctx, o = {}) => {
-  const app = await ctx.app.ready('phoneLink');
+exports.start = (ctx, app, o = {}) => {
   const S = ctx.appSettings('hub');
   const g = gate();
   ctx.onStop(() => g.stop()); // closed even if starting fails part way (its listeners would keep the plugin in memory)
@@ -159,20 +159,22 @@ exports.activate = async (ctx, o = {}) => {
     audio.mute(!!muted);
     return true;
   });
-  apply();
-  if (phone() && app.policy) app.policy(); // turned on with a phone there: it's told
+  apply(); // the phone is told by Calls, once all of it has started (./main.js)
 
-  ctx.onStop(() => {
+  // Stopped (Calls turned off): the hands-free link down, so the phone gets its calls' sound back. Calls stops it
+  // before telling the phone (./main.js); here too, in case Calls' start failed part way.
+  const stop = () => {
+    if (stopped) return;
     stopped = true;
     g.stop();
-    apply(); // the hands-free link down: the phone gets its calls back
-    if (phone() && app.policy) app.policy();
-  });
+    apply();
+  };
+  ctx.onStop(stop);
   // Calls › Sound: what it does now, what this computer can.
-  ctx.state(() => ({
+  const state = () => ({
     audio: audio ? audio.view : null, can: !!make, limit: cs.limit || '', store: !!cs.store,
     btSettings: !!cs.btSettings, pairWatch: !!pairTimer, device: device(),
-  }));
+  });
   // {a: 'here'|'phone'|'connect'|'check'|'settings'|'forget'} | {a: 'device', id}; the call's small window too.
   const act = (r) => {
     const a = String((r && r.a) || '');
@@ -188,7 +190,7 @@ exports.activate = async (ctx, o = {}) => {
     else if (a === 'settings') pairHere();
     else if (a === 'forget') forget(false);
   };
-  ctx.handle('do', act);
   ctx.hooks.provide('callSoundDo', act);
   ctx.hooks.provide('callSoundView', () => (audio ? audio.view : null));
+  return { state, act, stop };
 };

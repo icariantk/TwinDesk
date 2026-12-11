@@ -11,17 +11,19 @@ says which tabs are its own, and the script does the rest.
 | Turned | Its tab is in the sidebar | Its tab is not in the sidebar (a phone's tab while a computer is picked, the Deck without tiles) |
 |---|---|---|
 | on | the tab slides in and glows in the accent colour (`td-move-in`), whether or not it was there before | a copy slides in where it would be, glows, and fades away (`td-move-peek`) |
-| off, the tab stays (another's or the app's: Call sound on Calls, Camera sharing on Camera) | the tab turns red with a line through its name (`td-move-strike`), with no copy | a red, struck copy shows where it would be and fades (`td-move-peek` + `td-move-strike`), never folding |
+| off, the tab stays (another's or the app's: OBS Studio on the Deck, Camera sharing on Camera) | the tab turns red with a line through its name (`td-move-strike`), with no copy | a red, struck copy shows where it would be and fades (`td-move-peek` + `td-move-strike`), never folding |
 | off, the tab goes (its own) | a red, struck copy folds away where it was (`td-move-out`) | the same, where it would be |
 
 - Each tab has at most one copy at a time. If a plugin is turned on and off quickly, the newer copy replaces the
   older one.
 - A tab belongs to the plugin whose window script made it (`TdPlugin.owners`, recorded by `shared/plugin-ui.js`
-  from `UI.tab`). While that plugin is off, its tab isn't there for a plugin that only adds to it (Call sound and
-  Calls, OBS and the Deck, Photo backup and Photos, Phone folders and Phone Files): that one lights up Plugins
+  from `UI.tab`). While that plugin is off, its tab isn't there for a plugin that only adds to it (OBS, Spotify
+  and Coding agents and builds with the Deck, Photo backup with Photos, Phone folders with Phone Files): that one lights up Plugins
   instead, with no copy of the tab.
+- Two plugins that are really one feature (Calls and its call sound) are one plugin with one tab, not one plugin adding
+  to another's tab: Call sound was merged into Calls (shared/plugins/calls/sound.js) for that.
 - Plugins that change together (one switch turning several, or quick toggles) light each tab once, with one note:
-  those with a place first ("Calls turned off: Calls · Call sound turned off"); Plugins glows only if nothing else
+  those with a place first ("Deck turned off: Deck · OBS Studio turned off"); Plugins glows only if nothing else
   lit. A newer look on a tab isn't cut short by an older one's end. A plugin turned on is shown at the next state (or 300 ms later), once it has said its state.
 - If a tab isn't in the sidebar, a note at the sidebar's foot also says "{name} turned on/off: {tabs}".
 - If none of a plugin's tabs is in the window at all, the Plugins tab glows instead, and the note appears.
@@ -34,7 +36,7 @@ checks every bundled plugin):
 2. **Its window script:** `TdPlugin('<id>').places(['media'])` (shared/plugin-ui.js), for the app's pages it adds to
    or takes from.
 3. **Its manifest:** `"places": ["deck"]`, for plugins without a window script (the Deck's: OBS, Spotify, Coding
-   agents and builds; Call sound's Calls).
+   agents and builds).
 4. **A core page that draws it:** that page calls `TdPlugin('<id>').places([...])` (as `shared/ui-camera.js` does
    for Camera sharing).
 

@@ -2879,8 +2879,6 @@
   "{name} turned off": "{name}: выключено",
   "{name} turned on: {pages}": "{name}: включено — {pages}",
   "{name} turned off: {pages}": "{name}: выключено — {pages}",
-  "Call sound": "Звук звонков",
-  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Разговаривайте по телефону через этот компьютер: он подключается к телефону по Bluetooth, как гарнитура.",
   "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "Читайте и отправляйте сообщения телефона на этом компьютере, с картинками и групповыми сообщениями, а рядом — мессенджеры.",
   "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "Отвечайте на звонки телефона и звоните с этого компьютера: кто звонит — в маленьком окне, история и звонок по имени или номеру.",
   "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.": "Фото и видео телефона на этом компьютере, по альбомам: смотрите, сохраняйте сюда, удаляйте, а также копируйте, отправляйте или открывайте картинку.",

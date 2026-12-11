@@ -72,10 +72,10 @@ function setup(ids) {
   };
   ctx.window = ctx;
   ctx.macshare = { onState: (fn) => { listener = fn; } };
-  ctx.TdPlugin = { places: { phonemedia: ['phone', 'audio'], pads: ['controller'], 'photo-backup': ['media'], calls: ['calls'] }, owners: { calls: 'calls' } };
+  ctx.TdPlugin = { places: { phonemedia: ['phone', 'audio'], pads: ['controller'], 'photo-backup': ['media'], deck: ['deck'] }, owners: { deck: 'deck' } };
   vm.runInNewContext(SRC, ctx);
   // A state: the window draws it (its own listener), then the frame.
-  const manifest = { 'photo-backup': { name: 'Photo backup' }, spotify: { name: 'Spotify', places: ['deck'] }, calls: { name: 'Calls' }, 'call-sound': { name: 'Call sound', places: ['calls'] } };
+  const manifest = { 'photo-backup': { name: 'Photo backup' }, spotify: { name: 'Spotify', places: ['deck'] }, deck: { name: 'Deck' }, obs: { name: 'OBS Studio', places: ['deck'] } };
   const push = (running, draw) => {
     listener({ plugins: { list: Object.entries(running).map(([id, on]) => ({ id, running: on, ...(manifest[id] || {}) })) } });
     if (draw) draw(bar);
@@ -168,141 +168,141 @@ function setup(ids) {
 }
 
 {
-  // A tab that shows only once its plugin has said its state (Calls: hidden(s) is !state), which comes in the state
+  // A tab that shows only once its plugin has said its state (the Deck's: hidden while it has no state), which comes in the state
   // after the one that says it runs: turned on, the tab itself slides in, with no copy and no note.
-  const { bar, push, wait } = setup(['overview', 'calls', 'plugins']);
-  bar.li('calls').text = 'Calls';
-  const calls = bar.li('calls');
-  push({ calls: true });
-  push({ calls: false }, (b) => { b.li('calls').hidden = true; });
+  const { bar, push, wait } = setup(['overview', 'deck', 'plugins']);
+  bar.li('deck').text = 'Deck';
+  const tab = bar.li('deck');
+  push({ deck: true });
+  push({ deck: false }, (b) => { b.li('deck').hidden = true; });
   const out = bar.lis.find((l) => l.ghost);
   assert.ok(out && out.classList.contains('td-move-out'), 'off: a copy folds away where it was');
   out.remove();
   const notes = bar.notes.length;
-  push({ calls: true }); // runs, but no state yet: still hidden
-  assert.ok(calls.hidden && !bar.lis.some((l) => l.ghost), 'not decided at the state that says it runs');
-  push({ calls: true }, (b) => { b.li('calls').hidden = false; }); // its state: the tab shows
-  assert.ok(calls.classList.contains('td-move-in'), 'the tab itself slides in');
+  push({ deck: true }); // runs, but no state yet: still hidden
+  assert.ok(tab.hidden && !bar.lis.some((l) => l.ghost), 'not decided at the state that says it runs');
+  push({ deck: true }, (b) => { b.li('deck').hidden = false; }); // its state: the tab shows
+  assert.ok(tab.classList.contains('td-move-in'), 'the tab itself slides in');
   assert.ok(!bar.lis.some((l) => l.ghost), 'no copy');
   assert.strictEqual(bar.notes.length, notes, 'no note: it shows in the sidebar');
   wait();
   assert.ok(!bar.lis.some((l) => l.ghost), 'the wait finds nothing left to do');
 
   // Negative: turned on and off again before the next state: only its off.
-  push({ calls: false }, (b) => { b.li('calls').hidden = true; });
+  push({ deck: false }, (b) => { b.li('deck').hidden = true; });
   bar.lis.filter((l) => l.ghost).forEach((g) => g.remove());
-  calls.classList.remove('td-move-in', 'td-move-strike');
-  push({ calls: true });
-  push({ calls: false });
+  tab.classList.remove('td-move-in', 'td-move-strike');
+  push({ deck: true });
+  push({ deck: false });
   wait();
-  assert.ok(!calls.classList.contains('td-move-in') && !bar.lis.some((l) => l.ghost && l.classList.contains('td-move-peek')), 'no slide-in for one that went again');
+  assert.ok(!tab.classList.contains('td-move-in') && !bar.lis.some((l) => l.ghost && l.classList.contains('td-move-peek')), 'no slide-in for one that went again');
 }
 
 {
-  // Call sound adds to Calls' tab, which is Calls' (TdPlugin.owners). With Calls off, the tab isn't there for Call
-  // sound at all: no copy of it, Plugins lights up, and the note doesn't name it.
-  const { bar, push, wait } = setup(['overview', 'calls', 'plugins']);
-  bar.li('calls').text = 'Calls';
+  // OBS Studio adds to the Deck's tab, which is the Deck plugin's (TdPlugin.owners). With the Deck off, the tab isn't there
+  // for OBS Studio at all: no copy of it, Plugins lights up, and the note doesn't name it.
+  const { bar, push, wait } = setup(['overview', 'deck', 'plugins']);
+  bar.li('deck').text = 'Deck';
   const ghosts = () => bar.lis.filter((l) => l.ghost);
   const clear = () => { ghosts().forEach((g) => g.remove()); for (const l of bar.lis) l.classList.remove('td-move-in', 'td-move-strike'); };
-  push({ calls: true, 'call-sound': true });
-  push({ calls: false, 'call-sound': true }, (b) => { b.li('calls').hidden = true; });
-  assert.strictEqual(ghosts().length, 1, 'Calls off: its tab folds away');
+  push({ deck: true, obs: true });
+  push({ deck: false, obs: true }, (b) => { b.li('deck').hidden = true; });
+  assert.strictEqual(ghosts().length, 1, 'Deck off: its tab folds away');
   clear();
-  push({ calls: false, 'call-sound': false });
-  assert.strictEqual(ghosts().length, 0, 'Call sound off with Calls off: no copy of Calls’ tab');
+  push({ deck: false, obs: false });
+  assert.strictEqual(ghosts().length, 0, 'OBS Studio off with Deck off: no copy of the Deck’s tab');
   assert.ok(bar.li('plugins').classList.contains('td-move-strike'), 'Plugins instead');
-  assert.strictEqual(bar.notes[bar.notes.length - 1].textContent, 'Call sound turned off', 'the note names no tab');
+  assert.strictEqual(bar.notes[bar.notes.length - 1].textContent, 'OBS Studio turned off', 'the note names no tab');
   clear();
-  push({ calls: false, 'call-sound': true });
+  push({ deck: false, obs: true });
   wait();
-  assert.strictEqual(ghosts().length, 0, 'Call sound on with Calls off: no glowing copy');
+  assert.strictEqual(ghosts().length, 0, 'OBS Studio on with Deck off: no glowing copy');
   assert.ok(bar.li('plugins').classList.contains('td-move-in'));
 
   // Both turned on together, the tab showing: it lights up once, and no note (it's in the sidebar).
-  push({ calls: false, 'call-sound': false });
+  push({ deck: false, obs: false });
   wait();
   clear();
   const n = bar.notes.length;
-  push({ calls: true, 'call-sound': true }); // running, no state yet: the tab still hidden
-  push({ calls: true, 'call-sound': true }, (b) => { b.li('calls').hidden = false; });
+  push({ deck: true, obs: true }); // running, no state yet: the tab still hidden
+  push({ deck: true, obs: true }, (b) => { b.li('deck').hidden = false; });
   wait();
-  assert.ok(bar.li('calls').classList.contains('td-move-in'));
+  assert.ok(bar.li('deck').classList.contains('td-move-in'));
   assert.strictEqual(ghosts().length, 0);
   assert.strictEqual(bar.notes.length, n);
   // Both off together: one copy folds away, not two.
   clear();
-  push({ calls: false, 'call-sound': false }, (b) => { b.li('calls').hidden = true; });
+  push({ deck: false, obs: false }, (b) => { b.li('deck').hidden = true; });
   assert.strictEqual(ghosts().length, 1, 'one copy for both');
 
-  // Negative: Calls itself, with Call sound off, its tab hidden by the device picked (a computer): Calls still gets
+  // Negative: Deck itself, with OBS Studio off, its tab hidden by the device picked (a computer): Deck still gets
   // its copy where its tab would be; one note names both when they change together.
   clear();
-  push({ calls: true, 'call-sound': true });
+  push({ deck: true, obs: true });
   wait();
-  assert.strictEqual(ghosts().length, 1, 'Calls’ own copy, though Call sound is off at first');
+  assert.strictEqual(ghosts().length, 1, 'the Deck’s own copy, though OBS Studio is off at first');
   assert.ok(ghosts()[0].classList.contains('td-move-peek'));
-  assert.strictEqual(bar.notes[bar.notes.length - 1].textContent, 'Calls, Call sound turned on: Calls', 'one note for both');
+  assert.strictEqual(bar.notes[bar.notes.length - 1].textContent, 'Deck, OBS Studio turned on: Deck', 'one note for both');
 }
 
 {
-  // Calls on, its tab hidden by the device picked: Call sound off leaves the tab (Calls') where it is: a struck copy
-  // that fades, never one that folds away as Calls' own does when Calls goes.
-  const { bar, push, wait } = setup(['overview', 'calls', 'plugins']);
-  bar.li('calls').hidden = true;
-  bar.li('calls').text = 'Calls';
+  // Deck on, its tab hidden by the device picked: OBS Studio off leaves the tab (the Deck's) where it is: a struck copy
+  // that fades, never one that folds away as the Deck's own does when the Deck goes.
+  const { bar, push, wait } = setup(['overview', 'deck', 'plugins']);
+  bar.li('deck').hidden = true;
+  bar.li('deck').text = 'Deck';
   const ghosts = () => bar.lis.filter((l) => l.ghost);
-  push({ calls: true, 'call-sound': true });
-  push({ calls: true, 'call-sound': false });
+  push({ deck: true, obs: true });
+  push({ deck: true, obs: false });
   assert.strictEqual(ghosts().length, 1);
-  assert.ok(ghosts()[0].classList.contains('td-move-peek') && ghosts()[0].classList.contains('td-move-strike'), 'Call sound off: struck, fades');
-  assert.ok(!ghosts()[0].classList.contains('td-move-out'), 'not folding: Calls stays');
+  assert.ok(ghosts()[0].classList.contains('td-move-peek') && ghosts()[0].classList.contains('td-move-strike'), 'OBS Studio off: struck, fades');
+  assert.ok(!ghosts()[0].classList.contains('td-move-out'), 'not folding: Deck stays');
   ghosts().forEach((g) => g.remove());
-  push({ calls: false, 'call-sound': false });
-  assert.ok(ghosts()[0].classList.contains('td-move-out'), 'Calls off: its own tab folds away');
+  push({ deck: false, obs: false });
+  assert.ok(ghosts()[0].classList.contains('td-move-out'), 'Deck off: its own tab folds away');
   ghosts().forEach((g) => g.remove());
 
-  // Both off in one go: Calls' copy folds; Call sound, with nothing of its own left, gets no Plugins glow on top, and
+  // Both off in one go: the Deck's copy folds; OBS Studio, with nothing of its own left, gets no Plugins glow on top, and
   // the note keeps them apart.
-  push({ calls: true, 'call-sound': true });
+  push({ deck: true, obs: true });
   wait();
   ghosts().forEach((g) => g.remove());
   bar.li('plugins').classList.remove('td-move-in', 'td-move-strike');
-  push({ calls: false, 'call-sound': false });
-  assert.strictEqual(ghosts().length, 1, 'one copy, Calls’');
+  push({ deck: false, obs: false });
+  assert.strictEqual(ghosts().length, 1, 'one copy, the Deck’s');
   assert.ok(ghosts()[0].classList.contains('td-move-out'));
   assert.ok(!bar.li('plugins').classList.contains('td-move-strike'), 'no Plugins glow besides it');
-  assert.strictEqual(bar.notes[bar.notes.length - 1].textContent, 'Calls turned off: Calls · Call sound turned off', 'apart: Call sound had no place left');
+  assert.strictEqual(bar.notes[bar.notes.length - 1].textContent, 'Deck turned off: Deck · OBS Studio turned off', 'apart: OBS Studio had no place left');
 }
 
 {
-  // A note keeps apart those with a place and those without: Call sound (Calls off) and Photo backup (Photos hidden).
-  const { bar, push } = setup(['overview', 'media', 'calls', 'plugins']);
+  // A note keeps apart those with a place and those without: OBS Studio (Deck off) and Photo backup (Photos hidden).
+  const { bar, push } = setup(['overview', 'media', 'deck', 'plugins']);
   bar.li('media').hidden = true;
   bar.li('media').text = 'Photos';
-  bar.li('calls').hidden = true;
-  push({ calls: false, 'call-sound': true, 'photo-backup': true });
-  push({ calls: false, 'call-sound': false, 'photo-backup': false });
-  assert.strictEqual(bar.notes[bar.notes.length - 1].textContent, 'Photo backup turned off: Photos · Call sound turned off', 'never as if Call sound were on Photos');
+  bar.li('deck').hidden = true;
+  push({ deck: false, obs: true, 'photo-backup': true });
+  push({ deck: false, obs: false, 'photo-backup': false });
+  assert.strictEqual(bar.notes[bar.notes.length - 1].textContent, 'Photo backup turned off: Photos · OBS Studio turned off', 'never as if OBS Studio were on Photos');
   assert.ok(!bar.li('plugins').classList.contains('td-move-strike'), 'something lit (Photos’ copy): no Plugins glow');
 }
 
 {
   // The same look again on a tab soon after: the newer isn't cut short when the older's time is up.
-  const { bar, push, wait, endOldest } = setup(['overview', 'calls', 'plugins']);
-  push({ calls: true, 'call-sound': false });
-  push({ calls: true, 'call-sound': true }); // in
+  const { bar, push, wait, endOldest } = setup(['overview', 'deck', 'plugins']);
+  push({ deck: true, obs: false });
+  push({ deck: true, obs: true }); // in
   wait();
-  push({ calls: true, 'call-sound': false }); // struck
-  push({ calls: true, 'call-sound': true }); // in again
+  push({ deck: true, obs: false }); // struck
+  push({ deck: true, obs: true }); // in again
   wait();
-  assert.ok(bar.li('calls').classList.contains('td-move-in'));
+  assert.ok(bar.li('deck').classList.contains('td-move-in'));
   assert.ok(endOldest(2400), 'the first slide-in’s time is up');
-  assert.ok(bar.li('calls').classList.contains('td-move-in'), 'the newer look stays until its own end');
+  assert.ok(bar.li('deck').classList.contains('td-move-in'), 'the newer look stays until its own end');
   endOldest(2400); // the strike's
-  assert.ok(bar.li('calls').classList.contains('td-move-in'), 'the newer look stays until its own end');
+  assert.ok(bar.li('deck').classList.contains('td-move-in'), 'the newer look stays until its own end');
   endOldest(2400);
-  assert.ok(!bar.li('calls').classList.contains('td-move-in'), 'then it goes');
+  assert.ok(!bar.li('deck').classList.contains('td-move-in'), 'then it goes');
 }
 
 {

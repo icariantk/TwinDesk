@@ -1005,7 +1005,7 @@ function setupHub(pl) {
   phoneLink = pl;
   const anyOn = () => settings.hub.calls || settings.hub.messages || settings.hub.media || settings.hub.files;
   pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
-  // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
+  // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Calls).
   Hooks.serve('phoneLink', {
     // Mount (shared/plugins/mount): the phone's storage as a drive here, made on this computer's phone.
     mount: () => ({ make: () => (driveMaker ? driveMaker() : null) }),
@@ -1026,7 +1026,7 @@ function setupHub(pl) {
     receiver: () => fileRecv, // Photo backup's files come through it, straight into their album's folder
     hubState: () => phoneHub && phoneHub.state, // what the phone said it can (hub.state), once the Phone hub is loaded
     policy: () => phoneHub && phoneHub.policy(), // Photo backup turned on or off: the phone told again (the hubBackup hook)
-    unasked: () => phoneHub && phoneHub.emit('unasked'), // Call sound's Forget: a Save's exception goes, as the phone's Forget does
+    unasked: () => phoneHub && phoneHub.emit('unasked'), // Calls' sound's Forget: a Save's exception goes, as the phone's Forget does
     // Phone folders' options (shared/plugins/phone-folders): what only this main has (USB debugging is adb() above).
     folders: () => ({
       mounter: require('../phonedrive').mounter, serialOf: (id) => wired && wired.serialOf(id),
@@ -1035,7 +1035,7 @@ function setupHub(pl) {
       tls: () => hostServer && hostServer.tls, // served with the session's certificate, which the phone pinned
       wifi: (on) => (!net ? Promise.resolve(false) : on ? net.need('folder') : Promise.resolve(net.release('folder'))), // through Bluetooth
     }),
-    // Call sound (shared/plugins/call-sound): this computer as the phone's hands-free over Bluetooth (callaudio.js), its
+    // Calls' sound (shared/plugins/calls/sound.js): this computer as the phone's hands-free over Bluetooth (callaudio.js), its
     // Bluetooth settings for pairing.
     callSound: () => ({
       make: (opts) => require('../callaudio.js').create({ helper, ...opts }),

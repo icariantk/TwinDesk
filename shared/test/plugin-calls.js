@@ -103,23 +103,16 @@ async function plugin() {
   // Negative: a key or a number that isn't one, an unknown action.
   for (const r of [{ a: 'dtmf', key: '12' }, { a: 'dial', number: 'abc' }, { a: 'explode' }, null]) assert.strictEqual(c.handlers.call(r), false);
   assert.strictEqual(link.sent.length, 0);
-  // Mute: Call sound's when it can, else the phone's.
+  // Mute: its sound's here when that's on (plugin-calls-sound.js), else the phone's: none here (no Talk and listen here).
   c.handlers.call({ a: 'mute', on: true });
-  assert.deepStrictEqual(link.sent.pop(), { t: T.CALL_DO, a: 'mute', on: true }, 'no Call sound: the phone mutes');
-  const offMute = Hooks.provide('callMute', 'Call sound', () => true);
-  c.handlers.call({ a: 'mute', on: false });
-  assert.strictEqual(link.sent.length, 0, 'Call sound muted it here');
-  assert.strictEqual(c.page().muted, false);
-  offMute();
-  // The call window's: a call action, and Sound here (Call sound's).
-  let sound = null;
-  const offDo = Hooks.provide('callSoundDo', 'Call sound', (r) => { sound = r; return true; });
+  assert.deepStrictEqual(link.sent.pop(), { t: T.CALL_DO, a: 'mute', on: true }, 'no sound here: the phone mutes');
+  assert.strictEqual(Hooks.has('callMute'), true, 'Calls has its sound’s Mute itself');
+  // The call window's: a call action, and Sound here (its own sound's, which has nothing to move here).
   w.o.act({ do: 'call', a: 'end' });
   assert.deepStrictEqual(link.sent.pop(), { t: T.CALL_DO, a: 'end' });
-  w.o.act({ do: 'audio', a: 'here' });
-  assert.deepStrictEqual(sound, { a: 'here' });
+  assert.doesNotThrow(() => w.o.act({ do: 'audio', a: 'here' }));
+  assert.strictEqual(link.sent.length, 0, 'no sound here: nothing sent');
   assert.strictEqual(w.o.act('nope'), false);
-  offDo();
   w.o.open('calls');
   assert.deepStrictEqual(opened, ['calls']);
   // It ends.
