@@ -178,11 +178,14 @@
     const ui = bundled ? [...new Set(Array.isArray(raw.ui) ? raw.ui.slice(0, 10) : [])].filter((x) => typeof x === 'string' && /^[\w-]+(\/[\w-]+)*\.(js|css)$/.test(x)) : [];
     // schemes: links of these kinds ctx.open may open too (spotify: …), for a bundled plugin; else web pages only.
     const schemes = bundled ? [...new Set(Array.isArray(raw.schemes) ? raw.schemes.slice(0, 10) : [])].filter((x) => typeof x === 'string' && /^[a-z][a-z0-9+.-]{1,30}$/.test(x) && !['file', 'javascript', 'data', 'vbscript'].includes(x)) : [];
+    // places: the app's pages it adds to or takes from (their ids: 'deck', 'media' …), which light up in the
+    // sidebar when it's turned on or off (shared/ui-plugin-moves.js); its own page lights up anyway.
+    const places = [...new Set(Array.isArray(raw.places) ? raw.places.slice(0, 12) : [])].filter((x) => typeof x === 'string' && /^[a-z][\w-]{0,40}$/.test(x));
     return {
       ok: true,
       why: '',
       m: {
-        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools, messages, helper, schemes, ui,
+        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools, messages, helper, schemes, ui, places,
         description: str(raw.description, 300), author: str(raw.author, 100), homepage: /^https:\/\//.test(raw.homepage || '') ? str(raw.homepage, 300) : '',
         twindesk: str(eng.twindesk, 40), api: API,
         default: bundled && raw.default === true,

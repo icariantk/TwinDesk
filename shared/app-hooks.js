@@ -19,12 +19,14 @@
 //   gamepad   the virtual controller driver, Multi-device's input lanes (shared/plugins/pad-share)
 //   camera    Camera's switch, the link or the mesh (shared/plugins/cam-share)
 //   phoneLink the phone's session as Calls and Messages have it, USB debugging, the cable (shared/plugins/phone-internet),
-//             the file receiver, what the phone said it can, hub.policy (shared/plugins/photo-backup)
+//             the file receiver, what the phone said it can, hub.policy (shared/plugins/photo-backup), the shared
+//             folders' mounter, chooser, default folder, certificate and Wi-Fi Direct (shared/plugins/phone-folders)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
 //             Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.
 //   settings(section)   the app's settings changed there by something else (a pair's sync, a pair switch,
-//                       its own page's switch that a plugin's feature hangs on)
+//                       its own page's switch that a plugin's feature hangs on; 'drive': the folders shared
+//                       with devices, which Phone folders offers the phone again)
 //   phoneUnit(unit)     Multi-device: a new phone's stack (PhoneSet's onUnit)
 //   forgotten(id?)      the device in session forgotten (Connection's Forget): what it was let in to goes
 //   termNames(ids)      Multi-device: those computers' nicknames changed (shared/term-names.js)

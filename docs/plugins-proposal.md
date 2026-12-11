@@ -58,7 +58,12 @@ hub (its session, its phone, `settings.hub`, save), on the `phoneLink` service: 
 Multi-device the one phone the Phone pages show (`phonehub-link.js`), now made once and shared by the hub and the
 plugin so both follow the same phone. Then Photo backup (`photo-backup.js` and its cards in Photos › settings): the
 same `phoneLink` serves it the file receiver, what the phone said it can and `hub.policy`, and the hub asks it
-(the `hubBackup` hook) whether the phone should watch its library. `photo-backup.json` stays where it was.
+(the `hubBackup` hook) whether the phone should watch its library. `photo-backup.json` stays where it was. Then Phone
+folders (`foldershare.js` and Phone Files' Shared folders card): `phoneLink` serves its options (`folders()`), the
+folders shared with the phone reach it as the app's `settings` event for `drive`, and the hub is no longer loaded for
+them. Every plugin now says where it shows (`places`, in its window script or its manifest), so turning it on or off
+lights that up; when none of those pages is in the sidebar (a phone's, while a computer is picked), Plugins glows and
+a note names them.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

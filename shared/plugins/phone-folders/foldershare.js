@@ -32,7 +32,7 @@ const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
-const P = require('./protocol.js');
+const P = require('../../protocol.js');
 
 const op = (url) => String(url).replace(/^\/[^/?]+/, '/…'); // a request, for the log: never the token
 const isLoopback = (a) => a === '127.0.0.1' || a === '::1' || a === 'localhost';
@@ -78,7 +78,7 @@ class FolderShare extends EventEmitter {
   _extra() {
     const c = this.hub.phone;
     if (!c || !c.deviceId || !this.hub.getSettings) return [];
-    return require('./drive-folders.js').forDevice(this.hub.getSettings(), c.deviceId);
+    return require('../../drive-folders.js').forDevice(this.hub.getSettings(), c.deviceId);
   }
 
   // What the phone sees at its top: [{name, path}] when there are shared folders, else null (the folder itself).

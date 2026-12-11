@@ -4,8 +4,8 @@
 // file manager, through ADB. Open a folder, Save files and folders here (into Downloads, as Send
 // does), Upload into the folder that's open (or drop files on it), New folder, Rename, Delete.
 // On USB, Wi-Fi or Wi-Fi Direct; over Bluetooth it says so, with Connect with Wi-Fi Direct.
-// Shared folders (shared/foldershare.js), both ways: the folder the phone shares opens here in the
-// file manager, and a folder here shows in the phone's Files app.
+// Shared folders, both ways (the Phone folders plugin's card, UI.phoneFoldersCard): the folder the phone shares opens
+// here in the file manager, and a folder here shows in the phone's Files app.
 'use strict';
 
 (() => {
@@ -74,17 +74,8 @@ UI.tab({
     const status = el('div', { class: 'hint hub-fs-status', attrs: { 'data-literal': '' } });
     const listCard = UI.card('', [list]);
     const wrap = el('div', { class: 'hub-fs' }, [bar, selBar, newRow, listCard, status]);
-    // Shared folders, both ways (not behind the switch above: they need no All files access here).
-    const fm = navigator.platform.startsWith('Mac') ? 'Finder' : navigator.platform.startsWith('Win') ? tr('Explorer') : tr('the file manager');
-    const openBtn = UI.button(tr('Open'), () => api.hub({ do: 'share', a: 'open' }), 'small primary');
-    const ejectBtn = UI.button(tr('Eject'), () => api.hub({ do: 'share', a: 'unmount' }), 'small');
-    const autoSw = UI.switch((v) => api.hub({ do: 'share', a: 'auto', on: v }), { label: tr('Open the phone’s shared folder when it shares one') });
-    const phoneRow = UI.row(tr('The phone’s shared folder'), '', [openBtn, ejectBtn, autoSw], { literal: true });
-    const chooseBtn = UI.button(tr('Choose…'), () => api.hub({ do: 'share', a: 'choose' }), 'small');
-    const defaultBtn = UI.button(tr('Default'), () => api.hub({ do: 'share', a: 'default' }), 'small');
-    const serveSw = UI.switch((v) => api.hub({ do: 'share', a: 'serve', on: v }), { label: tr('Share a folder with the phone') });
-    const mineRow = UI.row(tr('Share a folder with the phone'), '', [chooseBtn, defaultBtn, serveSw], { literal: true });
-    const shareCard = UI.card(tr('Shared folders'), [phoneRow, mineRow]);
+    // Shared folders, both ways: the Phone folders plugin's card (shared/plugins/phone-folders), there while it runs.
+    const share = UI.phoneFoldersCard ? UI.phoneFoldersCard() : null;
     const saveCard = UI.card(tr('Saving'), [folderRow]);
     // Explorer's Import from phone (Windows: right-click a folder › TwinDesk): Save goes there.
     const importRow = UI.row('', tr('Choose files on the phone, then Import. They go into this folder.'), [UI.button(tr('Cancel'), () => api.importCancel && api.importCancel(), 'small')]);
@@ -96,33 +87,9 @@ UI.tab({
     const gear = UI.gearButton(() => showSettings(true));
     bar.append(gear);
     const main = el('div', { class: 'gear-main' }, [top.el, importCard, wrap]);
-    const settings = el('div', { class: 'gear-settings', hidden: true }, [el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => showSettings(false), 'small')]), saveCard, shareCard]);
+    const settings = el('div', { class: 'gear-settings', hidden: true }, [el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => showSettings(false), 'small')]), saveCard, ...(share ? [share.el] : [])]);
     function showSettings(on) { settings.hidden = !on; main.hidden = on; }
     body.append(main, settings);
-    const tilde = (p) => String(p || '').replace(/^(\/Users\/[^/]+|\/home\/[^/]+|[A-Z]:\\Users\\[^\\]+)/, '~');
-    function renderShare(s) {
-      const sh = s.hub && s.hub.share;
-      shareCard.hidden = !sh; // over Bluetooth too: Open moves the session onto Wi-Fi Direct first
-      if (shareCard.hidden) return;
-      const ph = UI.phoneName(s);
-      const p = sh.phone;
-      phoneRow.label.textContent = tr('{phone}’s shared folder', { phone: ph });
-      autoSw.set(p.auto);
-      openBtn.hidden = !p.offered;
-      openBtn.disabled = !!p.busy;
-      openBtn.textContent = p.mounted ? tr('Show in {manager}', { manager: fm === tr('the file manager') ? tr('Files') : tr(fm) }) : tr('Open');
-      ejectBtn.hidden = !p.mounted;
-      phoneRow.setHint(tr(p.message || '') || (p.busy === 'mounting' ? tr('Opening…') : p.busy === 'wifi' ? tr('Connecting with Wi-Fi Direct…')
-        : p.wifi ? tr('“{folder}”: Open connects with Wi-Fi Direct and shows it in {manager}', { folder: p.name, manager: tr(fm) })
-        : !p.offered ? tr('None shared: on {phone}, TwinDesk › File access › Share a folder', { phone: ph })
-          : p.mounted ? tr(fm === 'Finder' ? '“{folder}”, in {manager} under Locations' : '“{folder}”, in {manager}', { folder: p.name, manager: tr(fm) }) : tr('“{folder}”: Open shows it in {manager}', { folder: p.name, manager: tr(fm) })));
-      phoneRow.hint.classList.toggle('bad', !!p.message);
-      const m = sh.mine;
-      mineRow.label.textContent = tr('Share a folder with {phone}', { phone: ph });
-      serveSw.set(m.on);
-      mineRow.setHint(m.error ? tr('Couldn’t share: {error}', { error: m.error }) : m.on ? tr(UI.onBle(s) ? '{folder}: in {phone}’s Files app and file pickers, over Wi-Fi Direct (Open on the phone connects it)' : '{folder}: in {phone}’s Files app and file pickers', { folder: tilde(m.folder), phone: ph }) : tilde(m.folder));
-      mineRow.hint.classList.toggle('bad', !!m.error);
-    }
 
     const join = (name) => (cwd ? `${cwd}/${name}` : name);
     const ref = () => `fs${++refs}`;
@@ -292,7 +259,7 @@ UI.tab({
 
     return (s) => {
       top.render(s);
-      renderShare(s);
+      if (share) share.update(s);
       const imp = (s.files && s.files.importTo) || null;
       importCard.hidden = !imp;
       if (imp && !importTo) showSettings(false); // Import from phone: back to the files

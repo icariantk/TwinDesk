@@ -2873,5 +2873,11 @@
   "Read which of your devices allow its feature, each pair’s own switch": "读取你的哪些设备允许它的功能，即每一对设备自己的开关",
   "Phone internet": "手机网络",
   "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "通过 USB 连接的手机使用这台电脑的网络，这台电脑也可以使用手机的网络：移动数据、Wi-Fi 或 VPN。",
-  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "你在手机上选择的相册，会在手机通过 USB 或 Wi-Fi 连接时复制到这台电脑上的文件夹中。"
+  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "你在手机上选择的相册，会在手机通过 USB 或 Wi-Fi 连接时复制到这台电脑上的文件夹中。",
+  "Phone folders": "手机文件夹",
+  "The folder your phone shares opens here in the file manager, and folders here show in the phone's Files app.": "手机共享的文件夹会在这里的文件管理器中打开，这里的文件夹也会出现在手机的“文件”应用中。",
+  "{name} turned on": "已开启{name}",
+  "{name} turned off": "已关闭{name}",
+  "{name} turned on: {pages}": "已开启{name}：{pages}",
+  "{name} turned off: {pages}": "已关闭{name}：{pages}"
 });

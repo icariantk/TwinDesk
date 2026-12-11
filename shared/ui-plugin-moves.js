@@ -2,8 +2,10 @@
 // A plugin turned on or off (the Plugins page, its page's switch, another device): the sidebar shows where it
 // happened. A page it brings slides in and glows; a page it takes away folds up and fades; a page it adds to
 // or takes from (Camera for Camera sharing, Phone, Audio and General for Phone media) glows, green on and grey
-// off. The sidebar scrolls to the first one. Its pages: TdPlugin(id).places([...]) (shared/plugin-ui.js), and its
-// own page in the sidebar ('plugin-<id>', shared/ui-plugins.js). With less motion asked for, only the glow.
+// off. The sidebar scrolls to the first one. Its pages: TdPlugin(id).places([...]) (shared/plugin-ui.js), its
+// manifest's places (plugins without a window script: the Deck's), and its own page in the sidebar ('plugin-<id>',
+// shared/ui-plugins.js). None of them in the sidebar now (Photos while a computer is picked): Plugins glows instead,
+// and a note says what changed and on which pages. With less motion asked for, only the glow.
 // Every window (Mac, PC and Linux, both modes): it reads the sidebar's buttons (.nav-item, aria-controls
 // "page-<id>"), whoever drew them, on the frame after the state that changed it.
 'use strict';
@@ -11,14 +13,17 @@
 (function () {
   const api = window.macshare;
   if (!api || !api.onState) return;
+  const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars) : text.replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m));
   let was = null; // plugin id → running, at the last state
+  let info = new Map(); // plugin id → {name, places} (its manifest's)
   let seen = new Map(); // page id → in the sidebar, at the last frame
   const items = () => [...document.querySelectorAll('.nav-item[aria-controls^="page-"]')];
   const pageOf = (b) => b.getAttribute('aria-controls').slice(5);
   const button = (id) => items().find((b) => pageOf(b) === id) || null;
   const shown = (b) => !!b && !b.closest('[hidden]') && b.getClientRects().length > 0;
   const look = () => { seen = new Map(items().map((b) => [pageOf(b), shown(b)])); };
-  const places = (id) => [...new Set([...((window.TdPlugin && window.TdPlugin.places && window.TdPlugin.places[id]) || []), 'plugin-' + id])];
+  const places = (id) => [...new Set([...((window.TdPlugin && window.TdPlugin.places && window.TdPlugin.places[id]) || []), ...((info.get(id) || {}).places || []), 'plugin-' + id])];
+  const label = (b) => String((b && b.textContent) || '').replace(/\s+/g, ' ').trim();
 
   const play = (el, cls) => {
     el.classList.remove('td-move-in', 'td-move-on', 'td-move-off');
@@ -40,11 +45,28 @@
     return g;
   };
 
+  // Nothing of it in the sidebar now: a note by the sidebar, for a few seconds.
+  let noteEl = null;
+  const note = (text, on) => {
+    if (!document.body) return;
+    if (noteEl) noteEl.remove();
+    const n = document.createElement('div');
+    n.className = 'td-move-note ' + (on ? 'td-move-note-on' : 'td-move-note-off');
+    n.setAttribute('role', 'status');
+    n.textContent = text;
+    document.body.append(n);
+    noteEl = n;
+    setTimeout(() => { if (noteEl === n) noteEl = null; n.remove(); }, 5000);
+  };
+
   function moved(changes) {
     let first = null;
     for (const { id, on } of changes) {
+      let lit = false;
+      const elsewhere = []; // its pages not in the sidebar now: their names
       for (const page of places(id)) {
         const b = button(page);
+        if (b && !shown(b) && !seen.get(page) && label(b)) elsewhere.push(label(b));
         if (!b || !b.parentElement) continue;
         const li = b.parentElement;
         const before = !!seen.get(page);
@@ -53,8 +75,16 @@
         if (!before && after) { play(li, 'td-move-in'); el = li; }
         else if (before && !after) el = ghost(li);
         else if (after) { play(li, on ? 'td-move-on' : 'td-move-off'); el = li; }
+        if (el) lit = true;
         if (el && !first) first = el;
       }
+      if (lit) continue;
+      // None of it here now: Plugins glows (where it's switched), and the note says where it shows.
+      const pb = button('plugins');
+      if (pb && pb.parentElement && shown(pb)) { play(pb.parentElement, on ? 'td-move-on' : 'td-move-off'); if (!first) first = pb.parentElement; }
+      const name = (info.get(id) || {}).name || id;
+      const pages = [...new Set(elsewhere)].join(', ');
+      note(pages ? tr(on ? '{name} turned on: {pages}' : '{name} turned off: {pages}', { name, pages }) : tr(on ? '{name} turned on' : '{name} turned off', { name }), on);
     }
     if (first && first.scrollIntoView) first.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
@@ -62,6 +92,7 @@
   api.onState((s) => {
     const list = (s && s.plugins && s.plugins.list) || [];
     const now = new Map(list.map((p) => [p.id, !!p.running]));
+    info = new Map(list.map((p) => [p.id, { name: p.name, places: Array.isArray(p.places) ? p.places : [] }]));
     const changes = was ? [...now].filter(([id, on]) => was.has(id) && was.get(id) !== on).map(([id, on]) => ({ id, on })) : [];
     was = now;
     // After the window has drawn this state (its own listener, before or after this one).

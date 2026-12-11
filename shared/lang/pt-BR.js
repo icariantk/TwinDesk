@@ -3459,5 +3459,11 @@
   "Read which of your devices allow its feature, each pair’s own switch": "Ler quais dos seus dispositivos permitem o recurso, o próprio interruptor de cada par",
   "Phone internet": "Internet do telefone",
   "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "O telefone no cabo USB usa a internet deste computador, e este computador pode usar a do telefone: dados móveis, Wi-Fi ou VPN.",
-  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "Os álbuns que você escolher no celular, copiados para uma pasta neste computador sempre que o celular estiver conectado por USB ou Wi-Fi."
+  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "Os álbuns que você escolher no celular, copiados para uma pasta neste computador sempre que o celular estiver conectado por USB ou Wi-Fi.",
+  "Phone folders": "Pastas do celular",
+  "The folder your phone shares opens here in the file manager, and folders here show in the phone's Files app.": "A pasta que o celular compartilha abre aqui no gerenciador de arquivos, e as pastas daqui aparecem no app Arquivos do celular.",
+  "{name} turned on": "{name} ativado",
+  "{name} turned off": "{name} desativado",
+  "{name} turned on: {pages}": "{name} ativado: {pages}",
+  "{name} turned off: {pages}": "{name} desativado: {pages}"
 });

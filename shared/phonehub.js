@@ -9,8 +9,8 @@
 // (callaudio.js), made only while Calls and its Bluetooth option are on with a phone connected.
 // btSettings(): opens this computer's Bluetooth settings, where the phone is paired for that.
 // send(paths, batch): files to the phone (the file sender's sendBatch); choose(): files picked here.
-// share: shared folders' options (foldershare.js), when this computer has them.
-// Internet over USB and the phone's internet here are the Phone internet plugin's (shared/plugins/phone-internet).
+// Internet over USB and the phone's internet here are the Phone internet plugin's (shared/plugins/phone-internet);
+// shared folders with the phone, the Phone folders plugin's (shared/plugins/phone-folders).
 // shareSheet(paths, title): the system's Share for files here (the Mac's share menu, Windows' Share
 // through the helper); none on Linux. Photos' Copy and Share use the picture the viewer shows.
 //
@@ -67,15 +67,10 @@ const PAIR_POLL_MS = 3000;
 class PhoneHub extends EventEmitter {
   // audioLimit: what this computer can't do with the calls' sound, said under its switch (Windows).
   // audioStore: the Microsoft Store's build, which has no calls' sound (Calls says so instead).
-  constructor({ server, getSettings, save, audio, audioLimit, audioStore, btSettings, send, choose, share, shareSheet }) {
+  constructor({ server, getSettings, save, audio, audioLimit, audioStore, btSettings, send, choose, shareSheet }) {
     super();
     Object.assign(this, { server, getSettings, save, makeAudio: audio || null, audioLimit: audioLimit || '', audioStore: !!audioStore, btSettings: btSettings || null, sendFiles: send || null, choose: choose || null, shareSheet: shareSheet || null });
     this.pairTimer = null; // looking for the phone's pairing (watchPair)
-    this.share = null;
-    if (share) {
-      this.share = new (require('./foldershare.js').FolderShare)(this, share);
-      this.share.on('change', () => this.emit('change'));
-    }
     this.state = null; // hub.state: the phone's permissions (null: no phone, or one too old to know these)
     this.call = null; // {state: 'ringing'|'offhook', number, name, photo, dir, since}
     this.ended = null; // the call that just ended {..., missed, at}
@@ -128,8 +123,6 @@ class PhoneHub extends EventEmitter {
     // Forget on the phone: it forgot this computer, and this computer forgets it too.
     on(T.HUB_BT, (m) => m.unpair && this.forget(true));
     on(T.CALL_STATE, (m) => this.onCall(m));
-    on(T.SHARE_OFFER, (m) => { if (this.share) { this.share.onOffer(m); this.share.host(); } });
-    on(T.SHARE_SET, (m) => this.share && this.share.act('serve', { on: !!m.serve })); // switched on the phone
     for (const t of Object.keys(ANSWERS)) on(t, (m) => this.onAnswer(m));
   }
 
@@ -150,13 +143,11 @@ class PhoneHub extends EventEmitter {
     this.unread = 0;
     this.policy();
     this.applyAudio();
-    if (this.share) this.share.started();
     this.emit('change');
   }
 
   stopped() {
     this.emit('unasked'); // Stop: the Save's files may no longer arrive on this session
-    if (this.share) this.share.stopped();
     const had = this.call;
     this.state = null;
     this.call = null;
@@ -174,7 +165,7 @@ class PhoneHub extends EventEmitter {
 
   // {do: 'set', what, on} | {do: 'opt', callAudio?, btDevice?} | {do: 'ask', what} | {do: 'seen'}
   // | {do: 'send', msg} | {do: 'audio', a: 'here'|'phone'|'connect'|'check'|'settings'|'forget'} | {do: 'call', a, number?, on?}
-  // | {do: 'upload', path, paths? (none: chosen here first)} | {do: 'share', a: 'mount'|'unmount'|'auto'|'serve'|'choose'|'default', on?}
+  // | {do: 'upload', path, paths? (none: chosen here first)}
   // | {do: 'copyImage', data} | {do: 'shareImage', data, name}: Photos' viewer, its picture (a data: URL)
   act(r) {
     if (!r || typeof r !== 'object') return;
@@ -211,8 +202,6 @@ class PhoneHub extends EventEmitter {
         return this.audioAct(String(r.a || ''));
       case 'call':
         return this.callAct(String(r.a || ''), r);
-      case 'share':
-        return this.share && this.share.act(String(r.a || ''), r);
       case 'copyImage':
         return this.copyImage(r.data);
       case 'shareImage':
@@ -522,7 +511,6 @@ class PhoneHub extends EventEmitter {
       perm: this.state, call: this.call, ended: this.ended, unread: this.unread, muted: this.muted,
       audio: this.audio ? this.audio.view : null, canAudio: !!this.makeAudio, audioLimit: this.audioLimit, audioStore: this.audioStore,
       btSettings: !!this.btSettings, pairWatch: !!this.pairTimer, // pairing for the calls' sound: Open Bluetooth settings, looking for the phone
-      share: this.share ? this.share.view : null,
       shareSheet: !!this.shareSheet, // Photos' Share (none on Linux)
     };
   }

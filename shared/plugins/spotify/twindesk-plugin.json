@@ -6,6 +6,7 @@
   "author": "TwinDesk",
   "engines": { "api": 1, "twindesk": ">=3.3.0" },
   "platforms": ["mac", "win", "linux"],
+  "places": ["deck"],
   "main": "main.js",
   "default": true,
   "needs": ["deck", "open"],

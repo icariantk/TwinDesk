@@ -2,7 +2,8 @@
 // shared/ui-plugin-moves.js with a stand-in sidebar: a plugin turned off folds its own page away (a copy fades
 // where it was) and greys the pages it took from; turned on, its page slides in and the pages it adds to glow
 // green; the sidebar scrolls to the first; nothing moves for the first state, or for a state that changes no
-// plugin. Run with: node shared/test/ui-plugin-moves.js
+// plugin. None of its pages in the sidebar (Photos while a computer is picked): Plugins glows and a note names
+// them; a plugin's manifest places (the Deck's) light up like a window script's. Run with: node shared/test/ui-plugin-moves.js
 'use strict';
 
 const assert = require('assert');
@@ -23,9 +24,9 @@ function sidebar(ids) {
   const scrolled = [];
   const make = (id) => {
     const attrs = id ? { 'aria-controls': 'page-' + id } : {};
-    const li = { hidden: false, classList: classList(), offsetWidth: 1, children: [], ghost: false };
+    const li = { hidden: false, text: '', classList: classList(), offsetWidth: 1, children: [], ghost: false };
     const b = {
-      parentElement: li, attrs,
+      parentElement: li, attrs, get textContent() { return li.text || id; },
       getAttribute: (k) => attrs[k],
       removeAttribute: (k) => { delete attrs[k]; },
       closest: () => (li.hidden ? li : null),
@@ -44,10 +45,13 @@ function sidebar(ids) {
     return li;
   };
   for (const id of ids) lis.push(make(id));
+  const notes = [];
   const doc = {
+    body: { append: (n) => notes.push(n) },
+    createElement: () => ({ setAttribute() {}, remove() {} }),
     querySelectorAll: (sel) => (sel.startsWith('.nav-item') ? lis.map((l) => l.button).filter((b) => b.attrs['aria-controls']) : []),
   };
-  return { lis, doc, scrolled, li: (id) => lis.find((l) => !l.ghost && l.button.attrs['aria-controls'] === 'page-' + id) };
+  return { lis, doc, scrolled, notes, li: (id) => lis.find((l) => !l.ghost && l.button.attrs['aria-controls'] === 'page-' + id) };
 }
 
 function setup(ids) {
@@ -64,11 +68,12 @@ function setup(ids) {
   };
   ctx.window = ctx;
   ctx.macshare = { onState: (fn) => { listener = fn; } };
-  ctx.TdPlugin = { places: { phonemedia: ['phone', 'audio'], pads: ['controller'] } };
+  ctx.TdPlugin = { places: { phonemedia: ['phone', 'audio'], pads: ['controller'], 'photo-backup': ['media'] } };
   vm.runInNewContext(SRC, ctx);
   // A state: the window draws it (its own listener), then the frame.
+  const manifest = { 'photo-backup': { name: 'Photo backup' }, spotify: { name: 'Spotify', places: ['deck'] } };
   const push = (running, draw) => {
-    listener({ plugins: { list: Object.entries(running).map(([id, on]) => ({ id, running: on })) } });
+    listener({ plugins: { list: Object.entries(running).map(([id, on]) => ({ id, running: on, ...(manifest[id] || {}) })) } });
     if (draw) draw(bar);
     while (frames.length) frames.shift()();
   };
@@ -109,6 +114,38 @@ function setup(ids) {
   const before = bar.lis.map((l) => l.classList.list.join());
   push({ phonemedia: true, pads: true, power: false });
   assert.deepStrictEqual(bar.lis.map((l) => l.classList.list.join()), before);
+}
+
+{
+  // Photos is a phone's page: not in the sidebar while a computer is picked.
+  const { bar, push } = setup(['overview', 'media', 'deck', 'plugins']);
+  bar.li('media').hidden = true;
+  bar.li('media').text = 'Photos';
+  push({ 'photo-backup': true, spotify: true });
+  push({ 'photo-backup': false, spotify: true });
+  assert.ok(bar.li('plugins').classList.contains('td-move-off'), 'Plugins glows instead');
+  assert.ok(!bar.li('media').classList.list.length);
+  assert.strictEqual(bar.notes.length, 1);
+  assert.strictEqual(bar.notes[0].textContent, 'Photo backup turned off: Photos', 'the note names where');
+  // A manifest's places: the Deck lights up for Spotify.
+  push({ 'photo-backup': false, spotify: false });
+  assert.ok(bar.li('deck').classList.contains('td-move-off'));
+  assert.strictEqual(bar.notes.length, 1, 'shown in the sidebar: no note');
+}
+
+// Every bundled plugin says where it shows, so turning it on or off lights something up: its own page, its manifest's
+// places, or TdPlugin(id).places in its window script (or the app's page that draws it, as Camera does Camera sharing).
+{
+  const root = path.join(__dirname, '..', 'plugins');
+  const core = fs.readdirSync(path.join(__dirname, '..')).filter((f) => /^ui-.*\.js$/.test(f)).map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
+  for (const id of fs.readdirSync(root)) {
+    const file = path.join(root, id, 'twindesk-plugin.json');
+    if (!fs.existsSync(file)) continue;
+    const m = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const scripts = (m.ui || []).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(root, id, f), 'utf8')).join('\n');
+    const where = !!m.page || (Array.isArray(m.places) && m.places.length > 0) || /\.places\(\[/.test(scripts) || core.includes(`TdPlugin('${m.id}').places(`);
+    assert.ok(where, `${m.id}: no place in the sidebar lights up when it's turned on or off (manifest places, or TdPlugin(id).places)`);
+  }
 }
 
 console.log('ui-plugin-moves: ok');

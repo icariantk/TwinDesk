@@ -29,7 +29,19 @@
   to { max-height: 0; opacity: 0; transform: translateX(-14px); margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
 }
 
+/* None of its pages in the sidebar now: a note at the sidebar's foot says what changed and where. */
+.td-move-note {
+  position: fixed; left: 12px; bottom: 14px; z-index: 1000; max-width: min(320px, calc(100vw - 24px));
+  padding: 8px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.35; pointer-events: none;
+  color: var(--text, #fff); background: var(--card, rgba(40, 40, 44, 0.96)); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+  border-left: 3px solid var(--td-move); animation: td-move-note 5s ease both;
+}
+.td-move-note-on { --td-move: #30d158; }
+.td-move-note-off { --td-move: #8e8e93; }
+@keyframes td-move-note { 0% { opacity: 0; transform: translateY(8px); } 8%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
+  .td-move-note { animation: none; }
   .td-move-in, .td-move-out { animation: none; }
   .td-move-out { display: none; }
 }

@@ -2872,5 +2872,11 @@
   "Read which of your devices allow its feature, each pair’s own switch": "Cihazlarınızdan hangilerinin özelliğine izin verdiğini, her çiftin kendi anahtarını okumak",
   "Phone internet": "Telefon interneti",
   "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "USB kablosundaki telefon bu bilgisayarın internetini kullanır, bu bilgisayar da telefonunkini kullanabilir: mobil verisi, Wi-Fi'ı veya VPN'i.",
-  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "Telefonunuzda seçtiğiniz albümler, telefon USB veya Wi-Fi ile bağlandığında bu bilgisayardaki bir klasöre kopyalanır."
+  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "Telefonunuzda seçtiğiniz albümler, telefon USB veya Wi-Fi ile bağlandığında bu bilgisayardaki bir klasöre kopyalanır.",
+  "Phone folders": "Telefon klasörleri",
+  "The folder your phone shares opens here in the file manager, and folders here show in the phone's Files app.": "Telefonunuzun paylaştığı klasör burada dosya yöneticisinde açılır, buradaki klasörler de telefonun Dosyalar uygulamasında görünür.",
+  "{name} turned on": "{name} açıldı",
+  "{name} turned off": "{name} kapatıldı",
+  "{name} turned on: {pages}": "{name} açıldı: {pages}",
+  "{name} turned off: {pages}": "{name} kapatıldı: {pages}"
 });
