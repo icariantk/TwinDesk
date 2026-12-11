@@ -74,10 +74,15 @@ class CamShare {
     this._ipc = ipcMain;
   }
 
-  // The plugin stopped: its listeners on Electron's app and ipcMain go too (what it heard on the link is gated).
+  // The plugin stopped: its listeners on Electron's app and ipcMain go too (what it heard on the link is gated), and
+  // its windows (the hidden one that lists this computer's cameras stays otherwise): each would keep it in memory.
   dispose() {
     this._app.removeListener('before-quit', this._onQuit);
     this._ipc.removeListener('cam:out', this._onOut);
+    this.quitting = true;
+    for (const who of [this.sender, this.viewer]) if (who && who.win && !who.win.isDestroyed()) who.win.destroy();
+    this.sender = null;
+    this.viewer = null;
   }
 
   get share() {
