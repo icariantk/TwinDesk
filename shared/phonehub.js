@@ -367,7 +367,7 @@ class PhoneHub extends EventEmitter {
   get view() {
     const s = this.settings;
     return {
-      calls: !!s.calls, messages: !!(s.messages && Hooks.call('phoneMessages')), media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callPause: !!s.callPause,
+      calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callPause: !!s.callPause,
       connected: !!this.phone, name: this.phone ? this.phone.name : '',
       supported: !!this.state, // the phone app answered (an older one doesn't know these)
       perm: this.state, call: this.call, ended: this.ended, muted: this.muted,

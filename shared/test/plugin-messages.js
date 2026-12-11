@@ -142,6 +142,7 @@ function hub() {
   assert.strictEqual(server.sent.length, 0, 'the hub asks for no texts');
   assert.strictEqual('unread' in h.view, false);
   off();
+  assert.strictEqual(h.view.messages, true, 'the view shows the switch, plugin or not');
 }
 
 function manifest() {
