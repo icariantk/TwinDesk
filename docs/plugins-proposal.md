@@ -101,6 +101,10 @@ TwinDesk Web, the sound and the Power plugin use its parts, made through each ma
 plugin asks; turned off, every Deck takes its listeners off, so TwinDesk Web says its Deck is off. The Deck plugins
 (OBS Studio, Spotify, Coding agents and builds) still add to it through `ctx.deck`, the host's. The phones' Deck
 catalogs are still generated from `shared/deck-catalog.js` and `deck-icons.js`, which the windows load as the app's.
+Then Phone apps (an Android phone's Apps page and Install Apps, .apk files over ADB): the plugin holds the page and the
+installer (`shared/plugins/phone-apps/install.js`, was `shared/apkinstall.js`) and what it shows; each main serves only
+the phone's bridge now (`phoneLink.apps()`). The phone's windows, its app list with icons and the right-click menu stay
+the app's, as the Phone page opens apps with them too. General › Modules' Phone apps became the plugin's on and off.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

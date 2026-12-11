@@ -3783,4 +3783,5 @@
   "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "האחסון של טלפון Android ככונן במחשב הזה, דרך הכבל (ניפוי באגים ב-USB) או ניפוי באגים אלחוטי.",
   "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "לוח, התראות, קבצים ושיחות בעמוד אחד, החדשים קודם, ממה שכבר יש בחלון הזה.",
   "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "אריחים בטלפון או במכשיר TwinDesk Web שמפעילים קיצורי דרך, מדיה, צליל, חלונות ועוד במחשב הזה.",
+  "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.": "האפליקציות של טלפון Android במחשב הזה, כל אחת נפתחת בחלון משלה, ואפליקציות Android ‏(.apk) שמותקנות בטלפון מכאן.",
 });
