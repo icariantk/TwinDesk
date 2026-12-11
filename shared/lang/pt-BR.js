@@ -3469,4 +3469,5 @@
   "Call sound": "Som das chamadas",
   "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Fale e ouça as chamadas do celular neste computador: ele se conecta ao celular por Bluetooth, como um fone de ouvido.",
   "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "Leia e envie as mensagens do seu telefone neste computador, com imagens e mensagens em grupo, e apps de chat ao lado.",
+  "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "Atenda e faça as ligações do seu telefone neste computador: quem está ligando numa janela pequena, o histórico e ligar para um nome ou número.",
 });

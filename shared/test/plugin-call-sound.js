@@ -2,7 +2,7 @@
 // Call sound as a plugin (shared/plugins/call-sound, the Phone hub's fourth piece) with a stand-in callaudio: made
 // only while Calls and Talk and listen here are on with a phone connected; Calls switched (the app's 'settings'
 // event for 'hub') starts or stops it; the phone's Bluetooth name and its forget; hub.policy's bt (callSound) and
-// Mute (callMute) through hooks; a call under way pulls its sound here, its end gives the microphone back; the page's
+// the Calls plugin's Mute (callMute) through hooks; a call under way pulls its sound here, its end gives the microphone back; the page's
 // and the call window's actions; Forget here and on the phone; turned off: stopped, the phone told again. The hub
 // asks the hooks. A computer that can't (the Mac one-to-one): nothing made. Run with: node shared/test/plugin-call-sound.js
 'use strict';
@@ -152,7 +152,7 @@ async function cannot() {
   c.stop();
 }
 
-// The hub: bt and Mute ask the hooks; each call heard; Calls' switches emitted.
+// The hub: bt asks the hook; Calls' switches emitted (a call's Mute and each call are the Calls plugin's: plugin-calls.js).
 function hub() {
   Hooks._reset();
   const { PhoneHub } = require('../phonehub.js');
@@ -164,18 +164,11 @@ function hub() {
   const h = new PhoneHub({ server, getSettings: () => settings, save() {} });
   h.policy();
   assert.strictEqual(sent.pop().bt, false, 'no plugin: the phone keeps its calls’ sound');
-  const offs = [Hooks.provide('callSound', 'x', () => true), Hooks.provide('callMute', 'x', () => true)];
+  const offs = [Hooks.provide('callSound', 'x', () => true)];
   h.policy();
   assert.strictEqual(sent.pop().bt, true);
-  const heard = [];
-  Hooks.on('phoneCall', (now, was) => heard.push([now && now.state, was && was.state]));
   const sections = [];
   Hooks.on('settings', (s) => sections.push(s));
-  server.emit(`t:${T.CALL_STATE}`, { state: 'offhook' }, server.current);
-  h.act({ do: 'call', a: 'mute', on: true });
-  assert.ok(!sent.some((m) => m.t === T.CALL_DO), 'muted here: the phone isn’t asked');
-  server.emit(`t:${T.CALL_STATE}`, { state: 'idle' }, server.current);
-  assert.deepStrictEqual(heard, [['offhook', null], [null, 'offhook']]);
   h.act({ do: 'opt', callAudio: false });
   assert.deepStrictEqual(sections, ['hub']);
   let unasked = 0;

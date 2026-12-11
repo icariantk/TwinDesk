@@ -2882,4 +2882,5 @@
   "Call sound": "Call sound",
   "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.",
   "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.",
+  "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.",
 });

@@ -211,12 +211,14 @@
     take(drop.outbox, (r, i) => fromFile(r, 'out', i, true), out);
     for (const list of callLists(hub)) take(list, (c, i) => fromCall(c, i, false), out);
     if (Array.isArray(s.calls)) take(s.calls, (c, i) => fromCall(c, i, false), out);
-    if (hub.call && typeof hub.call === 'object') {
-      const it = fromCall(hub.call, 0, true);
+    // The call going on and the one just ended: the Calls plugin's (shared/plugins/calls).
+    const calls = (s.plugins && s.plugins.state && s.plugins.state.calls && typeof s.plugins.state.calls === 'object') ? s.plugins.state.calls : {};
+    if (calls.call && typeof calls.call === 'object') {
+      const it = fromCall(calls.call, 0, true);
       if (useful(it)) out.push(it);
     }
-    if (hub.ended && typeof hub.ended === 'object') {
-      const it = fromCall(hub.ended, 0, false);
+    if (calls.ended && typeof calls.ended === 'object') {
+      const it = fromCall(calls.ended, 0, false);
       if (useful(it)) out.push(it);
     }
     return out;

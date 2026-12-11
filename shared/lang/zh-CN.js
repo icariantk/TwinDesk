@@ -2883,4 +2883,5 @@
   "Call sound": "通话声音",
   "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "在这台电脑上接听和通话：它像耳机一样通过蓝牙连接到手机。",
   "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "在这台电脑上读取和发送手机短信，支持图片和群发短信，聊天应用也在旁边。",
+  "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "在这台电脑上接听和拨打手机电话：小窗口显示来电者，还有通话记录，以及按姓名或号码拨号。",
 });

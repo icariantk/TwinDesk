@@ -29,7 +29,6 @@
     { id: 'mount', label: 'Mount', pages: ['mount'] },
     { id: 'audio', label: 'Audio', pages: ['audio'] },
     { id: 'camera', label: 'Camera', pages: ['camera'] },
-    { id: 'calls', label: 'Calls', pages: ['calls'] },
     { id: 'media', label: 'Media', pages: ['media'] },
     { id: 'pfiles', label: 'Phone files', pages: ['pfiles'] },
     { id: 'papps', label: 'Phone apps', pages: ['papps'] },
@@ -53,14 +52,14 @@
     'ui-mic.js': ['audio'], 'ui-audio.js': ['audio'], 'ui-camera.js': ['camera'], 'ui-remote.js': ['remote'],
     'ui-files.js': ['files'], 'ui-drive.js': ['files'], 'ui-mount.js': ['mount'], 'ui-apps.js': ['apps'],
     'ui-mirror.js': ['mirror', 'papps'], 'ui-ios-screen.js': ['mirror'], 'ui-multi.js': ['multi'],
-    'ui-calls.js': ['calls'], 'ui-media.js': ['media'], 'ui-pfiles.js': ['pfiles'],
+    'ui-media.js': ['media'], 'ui-pfiles.js': ['pfiles'],
     'ui-deck.js': ['deck'], 'deck-model.js': ['deck'], 'deck-catalog.js': ['deck'], 'deck-icons.js': ['deck'],
     'ui-debug.js': ['debug'],
   };
   const IDS = LIST.map((m) => m.id);
   // Modules that became plugins (Plugins): kept in settings.modules as they were, so each plugin's migrate sees
   // it was off and stays off (shared/plugin-host.js); never listed here again.
-  const MOVED = ['drop', 'rezume', 'iossign', 'terminal', 'messages'];
+  const MOVED = ['drop', 'rezume', 'iossign', 'terminal', 'messages', 'calls'];
   const byPage = {};
   for (const m of LIST) for (const p of m.pages) byPage[p] = m.id;
 

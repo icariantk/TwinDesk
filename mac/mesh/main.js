@@ -124,9 +124,12 @@ let hubLinkRef = null;
 // One phone at a time, the active one, kept while it has a call (shared/phonehub-link.js, step 4): made once, for
 // the Phone hub and the plugins alike (Phone internet), so both follow the same phone.
 function hubLinkOf() {
-  if (!hubLinkRef) hubLinkRef = require('../../shared/phonehub-link.js').hubLink({
-    phones: phonesLink, ctxOf: (id) => svc.phoneDir.ctxOf(id), sendTo: (id, m) => svc.phoneDir.hub.bus.send(id, m), held: () => !!(phoneHub && phoneHub.call),
-  });
+  if (!hubLinkRef) {
+    hubLinkRef = require('../../shared/phonehub-link.js').hubLink({
+      phones: phonesLink, ctxOf: (id) => svc.phoneDir.ctxOf(id), sendTo: (id, m) => svc.phoneDir.hub.bus.send(id, m), held: () => !!Hooks.call('phoneCallNow'), // a call going on (the Calls plugin)
+    });
+    Hooks.on('phoneCall', () => hubLinkRef.refresh()); // a call that ended lets it go to the active phone
+  }
   return hubLinkRef;
 }
 let consent = null; // each device's own two-way switches (shared/consent.js)
@@ -1637,7 +1640,7 @@ function setupNet() {
 
 // Calls, Messages, Photos and Files from a phone (shared/phonehub.js): loaded when a phone connects with
 // one of them on, or the first time a page uses it. Before that none of it exists: no module, no
-// listener, nothing sent to the phone. The call window (shared/callwin.js) only with a call.
+// listener, nothing sent to the phone. The calls and their window are the Calls plugin’s (shared/plugins/calls).
 // The phones' side of Calls, Messages and Media (shared/phonehub.js): what any phone says (PhoneDir), and
 // what's sent goes to the active phone (the Phone pages' one), as Windows' and Linux's phone-link.js do.
 // On the selected device's peer, a phone that wasn't selected rang, texted and played unheard (#313).
@@ -1652,6 +1655,8 @@ function setupHub() {
   phonesLink.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
   // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
+    // Calls (shared/plugins/calls): the window at a tab, where its call window goes, the language, what plays here.
+    calls: () => ({ open: goTab, corner: 'top', language: () => i18n.locale, media: () => pcNowRef && pcNowRef.media }),
     link: () => hubLinkOf(),
     adb: () => svc && svc.phone.bridge.adb, // Internet over USB needs it
     cableSerial: (id) => svc && svc.wired && svc.wired.cableSerial(id),
@@ -1675,7 +1680,6 @@ function setupHub() {
   });
 }
 
-let callwin = null;
 // Share this folder from Finder's Quick Action (shared/foldermenu.js, mac/finder.js): macshare://share-folder?h=….
 function shareFolder(dir) {
   if (folders) folders.ask(dir); // the sheet: which devices (shared/folders-host.js)
@@ -1700,17 +1704,6 @@ function loadHub() {
   require('../../shared/asked-send.js').wireAsked(hub, svc.drop); // Photos/Files › Save comes back as one Send (#239)
   hub.on('change', pushState);
   hub.on('data', (m) => win && !win.isDestroyed() && win.webContents.send('hub', m));
-  const popup = () => {
-    if (!callwin && !hub.call) return;
-    callwin = callwin || require('../../shared/callwin.js');
-    callwin.update(hub, { corner: 'top', open: goTab, getLanguage: () => i18n.locale });
-  };
-  hub.on('call', popup);
-  // Calls › Pause what plays here: what plays on this computer pauses for a call (shared/callpause.js, #293).
-  const callPause = new (require('../../shared/callpause.js').CallPause)({ media: () => pcNowRef && pcNowRef.media, on: () => settings.hub.callPause === true });
-  hub.on('call', (c) => callPause.onCall(c));
-  hub.on('change', popup);
-  hub.on('call', () => hubLink.refresh()); // a call that ended lets it go to the active phone
   if (svc.phone) svc.phone.on('change', () => hubLink.refresh()); // another phone active
   if (hubLink.current) hub.started();
   return hub;

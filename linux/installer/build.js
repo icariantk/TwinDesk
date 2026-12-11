@@ -73,7 +73,7 @@ async function main() {
   fs.rmSync(STAGE, { recursive: true, force: true });
   copy(LIN, path.join(STAGE, 'linux'), (name) => !SKIP.has(name));
   // Every shared module (a list missed new ones: the app then failed on its first require), and the
-  // pages' styles and the call window (phonehub.css, callpop.html).
+  // pages' styles (phonehub.css; the call window's, shared/plugins/calls/callpop.html, comes with the plugins).
   for (const name of fs.readdirSync(path.join(ROOT, 'shared'))) {
     if (name === 'lang' || name === 'web' || name === 'plugins' || name === 'ocr' || (FULL_KVM && name === 'fullkvm') || /\.(js|css|html)$/.test(name)) copy(path.join(ROOT, 'shared', name), path.join(STAGE, 'shared', name));
   }
