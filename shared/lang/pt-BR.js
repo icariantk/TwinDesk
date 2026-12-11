@@ -3465,5 +3465,7 @@
   "{name} turned on": "{name} ativado",
   "{name} turned off": "{name} desativado",
   "{name} turned on: {pages}": "{name} ativado: {pages}",
-  "{name} turned off: {pages}": "{name} desativado: {pages}"
+  "{name} turned off: {pages}": "{name} desativado: {pages}",
+  "Call sound": "Som das chamadas",
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Fale e ouça as chamadas do celular neste computador: ele se conecta ao celular por Bluetooth, como um fone de ouvido."
 });

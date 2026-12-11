@@ -822,7 +822,7 @@ function setupHub(pl) {
   phoneLink = pl;
   const anyOn = () => settings.hub.calls || settings.hub.messages || settings.hub.media || settings.hub.files;
   pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && !hub && anyOn() && loadHub());
-  // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders).
+  // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
     link: () => pl,
     adb: () => phone && phone.bridge.adb, // Internet over USB needs it
@@ -831,6 +831,7 @@ function setupHub(pl) {
     receiver: () => fileRecv, // Photo backup's files come through it, straight into their album's folder
     hubState: () => hub && hub.state, // what the phone said it can (hub.state), once the Phone hub is loaded
     policy: () => hub && hub.policy(), // Photo backup turned on or off: the phone told again (the hubBackup hook)
+    unasked: () => hub && hub.emit('unasked'), // Call sound's Forget: a Save's exception goes, as the phone's Forget does
     // Phone folders' options (shared/plugins/phone-folders): what only this main has (USB debugging is adb() above).
     folders: () => ({
       mounter: require('./phonedrive').mounter, serialOf: (id) => wired && wired.serialOf(id),
@@ -838,6 +839,14 @@ function setupHub(pl) {
       defaultFolder: path.join(os.homedir(), 'MacShare'),
       tls: () => hostServer && hostServer.tls, // served with the session's certificate, which the phone pinned
       wifi: (on) => (!net ? Promise.resolve(false) : on ? net.need('folder') : Promise.resolve(net.release('folder'))), // through Bluetooth
+    }),
+    // Call sound (shared/plugins/call-sound): this computer as the phone's hands-free over Bluetooth (callaudio.js), its
+    // Bluetooth settings for pairing, what it can't do and the Microsoft Store's build (none there).
+    callSound: () => ({
+      make: Store.STORE ? null : (opts) => require('./callaudio.js').create({ helper, ...opts }),
+      btSettings: () => shell.openExternal('ms-settings:bluetooth').catch(() => {}),
+      limit: Store.STORE ? '' : require('./callaudio.js').LIMIT,
+      store: Store.STORE,
     }),
   });
 }
@@ -860,10 +869,6 @@ function loadHub() {
   hub = new PhoneHub({
     server: phoneLink, getSettings: () => settings, save: saveSettings,
     // The calls' sound over Bluetooth; not in the Store's MSIX (Partner Center doesn't grant its phone line capabilities).
-    audio: Store.STORE ? null : (opts) => require('./callaudio.js').create({ helper, ...opts }),
-    audioLimit: Store.STORE ? '' : require('./callaudio.js').LIMIT,
-    audioStore: Store.STORE,
-    btSettings: () => shell.openExternal('ms-settings:bluetooth').catch(() => {}), // pairing the phone for the calls' sound
     shareSheet: (paths, title) => helper && helper.send('share', { paths, title }), // Photos › Share: Windows' Share (Share.cs)
     send: (paths, batch) => !!(fileDrop && fileDrop.sendBatch(paths, 'send', batch)), // Files: into a folder on the phone
     choose: () => require('electron').dialog.showOpenDialog(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, { properties: ['openFile', 'multiSelections'] }) // files only: with folders too it picks only folders here
@@ -1704,7 +1709,6 @@ app.on('before-quit', () => {
   if (chats) chats.stop();
   if (phoneDrive) phoneDrive.shutdown();
   if (phone) phone.bridge.adb.killServer();
-  if (hub && hub.audio) hub.audio.stop(); // the phone's calls go back to it
   if (callwin) callwin.close();
   if (kvm) kvm.shutdown(); // gives back any captured input and stops the helper
 });

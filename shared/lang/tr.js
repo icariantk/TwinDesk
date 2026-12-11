@@ -2878,5 +2878,7 @@
   "{name} turned on": "{name} açıldı",
   "{name} turned off": "{name} kapatıldı",
   "{name} turned on: {pages}": "{name} açıldı: {pages}",
-  "{name} turned off: {pages}": "{name} kapatıldı: {pages}"
+  "{name} turned off: {pages}": "{name} kapatıldı: {pages}",
+  "Call sound": "Arama sesi",
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Telefonunuzun aramalarını bu bilgisayarda konuşup dinleyin: telefona bir kulaklık gibi Bluetooth ile bağlanır."
 });

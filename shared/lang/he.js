@@ -3775,5 +3775,7 @@
   "{name} turned on": "{name} הופעל",
   "{name} turned off": "{name} כובה",
   "{name} turned on: {pages}": "{name} הופעל: {pages}",
-  "{name} turned off: {pages}": "{name} כובה: {pages}"
+  "{name} turned off: {pages}": "{name} כובה: {pages}",
+  "Call sound": "צליל שיחות",
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "דברו והאזינו לשיחות הטלפון במחשב הזה: הוא מתחבר לטלפון ב-Bluetooth, כמו אוזניות."
 });

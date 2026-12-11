@@ -1650,7 +1650,7 @@ const phonesLink = {
 function setupHub() {
   const anyOn = () => settings.hub.calls || settings.hub.messages || settings.hub.media || settings.hub.files;
   phonesLink.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
-  // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders).
+  // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
     link: () => hubLinkOf(),
     adb: () => svc && svc.phone.bridge.adb, // Internet over USB needs it
@@ -1658,6 +1658,7 @@ function setupHub() {
     receiver: () => svc.drop, // Photo backup's files come through it, straight into their album's folder
     hubState: () => phoneHub && phoneHub.state, // what the phone said it can (hub.state), once the Phone hub is loaded
     policy: () => phoneHub && phoneHub.policy(), // Photo backup turned on or off: the phone told again (the hubBackup hook)
+    unasked: () => phoneHub && phoneHub.emit('unasked'), // Call sound's Forget: a Save's exception goes, as the phone's Forget does
     // Phone folders' options (shared/plugins/phone-folders): what only this main has (USB debugging is adb() above).
     folders: () => ({
       mounter: require('../phonedrive').mounter, serialOf: (id) => svc && svc.wired && svc.wired.serialOf(id),
@@ -1665,6 +1666,11 @@ function setupHub() {
       defaultFolder: path.join(require('os').homedir(), 'MacShare'),
       tls: () => server && server.tls, // served with the session's certificate, which the phone pinned
       wifi: (on) => (!svc.net ? Promise.resolve(false) : on ? svc.net.need('folder') : Promise.resolve(svc.net.release('folder'))), // through Bluetooth
+    }),
+    // Call sound (shared/plugins/call-sound): this computer as the phone's hands-free over Bluetooth (callaudio.js), its
+    // Bluetooth settings for pairing.
+    callSound: () => ({
+      make: (opts) => require('../callaudio.js').create({ helper: svc.helper, ...opts }),
     }),
   });
 }
@@ -1681,7 +1687,6 @@ function loadHub() {
   const hubLink = hubLinkOf();
   const hub = new PhoneHub({
     server: hubLink, getSettings: () => settings, save: () => store.saveSettings(settings),
-    audio: (opts) => require('../callaudio.js').create({ helper: svc.helper, ...opts }), // the calls' sound over Bluetooth
     send: (paths, batch) => { // Files: into a folder on the phone (the one the page shows, not the selected device)
       const c = phonesLink.current;
       const f = svc.fileSend && c && svc.fileSend.unit(c.deviceId);

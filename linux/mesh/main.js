@@ -1006,7 +1006,7 @@ function setupHub(pl) {
   phoneLink = pl;
   const anyOn = () => settings.hub.calls || settings.hub.messages || settings.hub.media || settings.hub.files;
   pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
-  // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders).
+  // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
     link: () => hubLinkOf(),
     adb: () => phone && phone.bridge && phone.bridge.adb, // Internet over USB needs it
@@ -1014,6 +1014,7 @@ function setupHub(pl) {
     receiver: () => fileRecv, // Photo backup's files come through it, straight into their album's folder
     hubState: () => phoneHub && phoneHub.state, // what the phone said it can (hub.state), once the Phone hub is loaded
     policy: () => phoneHub && phoneHub.policy(), // Photo backup turned on or off: the phone told again (the hubBackup hook)
+    unasked: () => phoneHub && phoneHub.emit('unasked'), // Call sound's Forget: a Save's exception goes, as the phone's Forget does
     // Phone folders' options (shared/plugins/phone-folders): what only this main has (USB debugging is adb() above).
     folders: () => ({
       mounter: require('../phonedrive').mounter, serialOf: (id) => wired && wired.serialOf(id),
@@ -1021,6 +1022,12 @@ function setupHub(pl) {
       defaultFolder: path.join(os.homedir(), 'MacShare'),
       tls: () => hostServer && hostServer.tls, // served with the session's certificate, which the phone pinned
       wifi: (on) => (!net ? Promise.resolve(false) : on ? net.need('folder') : Promise.resolve(net.release('folder'))), // through Bluetooth
+    }),
+    // Call sound (shared/plugins/call-sound): this computer as the phone's hands-free over Bluetooth (callaudio.js), its
+    // Bluetooth settings for pairing.
+    callSound: () => ({
+      make: (opts) => require('../callaudio.js').create({ helper, ...opts }),
+      btSettings: openBluetoothSettings,
     }),
   });
 }
@@ -1043,8 +1050,6 @@ function loadHub() {
   const hubLink = hubLinkOf();
   phoneHub = new PhoneHub({
     server: hubLink, getSettings: () => settings, save: saveSettings,
-    audio: (opts) => require('../callaudio.js').create({ helper, ...opts }), // the calls' sound over Bluetooth
-    btSettings: openBluetoothSettings, // pairing the phone for the calls' sound
     send: (paths, batch) => !!(fileDrop && fileDrop.sendBatch(paths, 'send', batch)), // Files: into a folder on the phone
     choose: () => require('electron').dialog.showOpenDialog(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, { properties: ['openFile', 'multiSelections'] }) // files only: with folders too it picks only folders here
       .then((r) => (r.canceled ? [] : r.filePaths)),
@@ -1996,7 +2001,6 @@ app.on('before-quit', () => {
   if (chats) chats.stop();
   if (phoneDrive) phoneDrive.shutdown();
   if (phone && phone.bridge) phone.bridge.adb.killServer();
-  if (phoneHub && phoneHub.audio) phoneHub.audio.stop(); // the phone's calls go back to it
   if (callwin) callwin.close();
   if (kvm) kvm.shutdown(); // gives back any captured input and stops the helper
   loopback.shutdown();

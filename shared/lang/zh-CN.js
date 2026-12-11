@@ -2879,5 +2879,7 @@
   "{name} turned on": "已开启{name}",
   "{name} turned off": "已关闭{name}",
   "{name} turned on: {pages}": "已开启{name}：{pages}",
-  "{name} turned off: {pages}": "已关闭{name}：{pages}"
+  "{name} turned off: {pages}": "已关闭{name}：{pages}",
+  "Call sound": "通话声音",
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "在这台电脑上接听和通话：它像耳机一样通过蓝牙连接到手机。"
 });

@@ -2878,5 +2878,7 @@
   "{name} turned on": "{name}: включено",
   "{name} turned off": "{name}: выключено",
   "{name} turned on: {pages}": "{name}: включено — {pages}",
-  "{name} turned off: {pages}": "{name}: выключено — {pages}"
+  "{name} turned off: {pages}": "{name}: выключено — {pages}",
+  "Call sound": "Звук звонков",
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Разговаривайте по телефону через этот компьютер: он подключается к телефону по Bluetooth, как гарнитура."
 });
