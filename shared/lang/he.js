@@ -3783,4 +3783,5 @@
   "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.": "התמונות והסרטונים של הטלפון במחשב הזה, לפי אלבום: צפו בהם, שמרו אותם כאן, מחקו אותם, והעתיקו, שתפו או פתחו תמונה.",
   "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "עיינו באחסון של הטלפון במחשב הזה והעתיקו קבצים לשני הכיוונים, בלי ניפוי באגים אלחוטי.",
   "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "האחסון של טלפון Android ככונן במחשב הזה, דרך הכבל (ניפוי באגים ב-USB) או ניפוי באגים אלחוטי.",
+  "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "לוח, התראות, קבצים ושיחות בעמוד אחד, החדשים קודם, ממה שכבר יש בחלון הזה.",
 });
