@@ -38,7 +38,9 @@
     el.classList.remove(...LOOKS);
     void el.offsetWidth; // the same one again: from the start
     el.classList.add(cls);
-    setTimeout(() => el.classList.remove(cls), 2400);
+    const mine = {};
+    el.tdMove = mine; // a newer look on it isn't cut short when this one's time is up
+    setTimeout(() => { if (el.tdMove === mine) el.classList.remove(cls); }, 2400);
   };
   // A copy of a tab, before `at` (the tab, or its outermost hidden group): one per page, the newer replacing
   // the older; gone when its animation ends.
@@ -82,17 +84,15 @@
     setTimeout(() => { if (noteEl === n) noteEl = null; n.remove(); }, 5000);
   };
 
-  // A tab another plugin made (Calls' tab, which Call sound adds to: TdPlugin.owners), while that plugin is off: gone,
-  // so the one that only adds to it has no tab there then, not even a copy.
-  const ownerOff = (id, page) => {
-    const owner = (window.TdPlugin && window.TdPlugin.owners && window.TdPlugin.owners[page]) || (page.startsWith('plugin-') ? page.slice(7) : '');
-    return !!owner && owner !== id && !!was && was.has(owner) && !was.get(owner);
-  };
+  // Whose tab a page is: the plugin whose window script made it (TdPlugin.owners) or its own page ('plugin-<id>');
+  // none: the app's (Camera, Audio).
+  const ownerOf = (page) => (window.TdPlugin && window.TdPlugin.owners && window.TdPlugin.owners[page]) || (page.startsWith('plugin-') ? page.slice(7) : '');
 
   function moved(changes) {
     let first = null;
     const lit = new Set(); // pages lit in this go: one look each (Calls and Call sound changing together)
     const notes = []; // {name, pages, on}: one note for this go
+    const bare = []; // turned on or off with nothing of theirs lit: Plugins lights up for them (once)
     for (const { id, on } of changes) {
       let here = false; // a tab of it in the sidebar lit up
       let any = false; // or a copy of one
@@ -103,15 +103,20 @@
         const li = b.parentElement;
         const before = !!seen.get(page);
         const after = shown(b);
-        if (!after && ownerOff(id, page)) continue; // not there for it at all
+        const owner = ownerOf(page);
+        // Another plugin's tab while that one is off (Calls' tab for Call sound): not there for this one at all.
+        if (!after && owner && owner !== id && was && was.has(owner) && !was.get(owner)) continue;
         if (lit.has(page)) { any = true; if (before || after) here = true; else if (label(b)) elsewhere.push(label(b)); continue; }
         let el = null;
         if (on && after) { dropCopy(page); play(li, 'td-move-in'); el = li; } // brought, or added to
         else if (!on && after) { dropCopy(page); play(li, 'td-move-strike'); el = li; } // taken from: it stays
         else if (!on && before) el = copy(page, li, li, ['td-move-out']); // taken away
         else {
-          const top = hiddenTop(b); // not in the sidebar: a copy where it would be
-          if (top) el = copy(page, li, top, on ? ['td-move-peek'] : ['td-move-out']);
+          // Not in the sidebar (a phone's tab while a computer is picked): a copy where it would be. Off, a tab that
+          // stays (it's another's, or the app's) shows struck and fades; only its own tab folds away.
+          const top = hiddenTop(b);
+          const goes = owner === id;
+          if (top) el = copy(page, li, top, on ? ['td-move-peek'] : goes ? ['td-move-out'] : ['td-move-peek', 'td-move-strike']);
           if (label(b)) elsewhere.push(label(b));
         }
         if (!el) continue;
@@ -121,21 +126,24 @@
         if (!first) first = el;
       }
       if (here) continue;
-      // None of it here now: the note says where; nothing at all lit: Plugins glows (where it's switched).
-      const pb = button('plugins');
-      if (!any && pb && pb.parentElement && shown(pb) && !lit.has('plugins')) { play(pb.parentElement, on ? 'td-move-in' : 'td-move-strike'); lit.add('plugins'); if (!first) first = pb.parentElement; }
+      if (!any) bare.push(on);
       notes.push({ name: (info.get(id) || {}).name || id, pages: [...new Set(elsewhere)].join(', '), on });
     }
-    // One note for all of them: those turned on, then those turned off (each with where, if it's somewhere).
-    const say = (on) => {
-      const mine = notes.filter((x) => x.on === on);
-      if (!mine.length) return '';
-      const name = mine.map((x) => x.name).join(', ');
-      const pages = [...new Set(mine.map((x) => x.pages).filter(Boolean))].join(', ');
-      return pages ? tr(on ? '{name} turned on: {pages}' : '{name} turned off: {pages}', { name, pages }) : tr(on ? '{name} turned on' : '{name} turned off', { name });
-    };
-    const text = [say(true), say(false)].filter(Boolean).join(' · ');
-    if (text) note(text, notes.some((x) => x.on));
+    // Nothing of theirs lit at all, and nothing else in this go: Plugins (where they're switched) lights up, once.
+    const pb = button('plugins');
+    if (bare.length && !lit.size && pb && pb.parentElement && shown(pb)) { play(pb.parentElement, bare[0] ? 'td-move-in' : 'td-move-strike'); if (!first) first = pb.parentElement; }
+    // One note: on, then off; each group with where it is, those with nowhere apart ("Calls turned off: Calls ·
+    // Call sound turned off", never as if Call sound were on Calls).
+    const parts = [];
+    for (const on of [true, false]) {
+      const groups = new Map(); // pages → names
+      for (const x of notes.filter((n) => n.on === on)) { if (!groups.has(x.pages)) groups.set(x.pages, []); groups.get(x.pages).push(x.name); }
+      for (const [pages, names] of [...groups].sort((x, y) => (x[0] ? 0 : 1) - (y[0] ? 0 : 1))) { // those with a place first
+        const name = names.join(', ');
+        parts.push(pages ? tr(on ? '{name} turned on: {pages}' : '{name} turned off: {pages}', { name, pages }) : tr(on ? '{name} turned on' : '{name} turned off', { name }));
+      }
+    }
+    if (parts.length) note(parts.join(' · '), notes.some((x) => x.on));
     if (first && first.scrollIntoView) first.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 

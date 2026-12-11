@@ -86,7 +86,9 @@ function setup(ids) {
     for (const [k, t] of [...timers]) if (t.ms <= 300) { timers.delete(k); t.fn(); }
     while (frames.length) frames.shift()();
   };
-  return { bar, push, wait };
+  // The oldest timer of that length (a look's end, 2400 ms) runs now.
+  const endOldest = (ms) => { for (const [k, t] of timers) if (t.ms === ms) { timers.delete(k); t.fn(); return true; } return false; };
+  return { bar, push, wait, endOldest };
 }
 
 {
@@ -137,7 +139,8 @@ function setup(ids) {
   push({ 'photo-backup': true, spotify: true });
   push({ 'photo-backup': false, spotify: true });
   const peek = bar.lis.find((l) => l.ghost);
-  assert.ok(peek && peek.classList.contains('td-move-out'), 'a copy of its tab, struck, folds away');
+  assert.ok(peek && peek.classList.contains('td-move-peek') && peek.classList.contains('td-move-strike') && !peek.classList.contains('td-move-out'),
+    'Photos’ tab stays (Photo backup only adds to it): a struck copy that fades, not one that folds away');
   assert.strictEqual(bar.lis.indexOf(peek) + 1, bar.lis.indexOf(bar.li('media')), 'where it would be');
   assert.strictEqual(peek.hidden, false);
   assert.ok(bar.li('media').hidden && !bar.li('media').classList.list.length, 'the tab itself stays hidden');
@@ -161,7 +164,7 @@ function setup(ids) {
   wait();
   const copies = bar.lis.filter((l) => l.ghost);
   assert.strictEqual(copies.length, 1, 'one copy of Photos');
-  assert.ok(copies[0].classList.contains('td-move-out'));
+  assert.ok(copies[0].classList.contains('td-move-strike'), 'the newest: off');
 }
 
 {
@@ -240,6 +243,66 @@ function setup(ids) {
   assert.strictEqual(ghosts().length, 1, 'Calls’ own copy, though Call sound is off at first');
   assert.ok(ghosts()[0].classList.contains('td-move-peek'));
   assert.strictEqual(bar.notes[bar.notes.length - 1].textContent, 'Calls, Call sound turned on: Calls', 'one note for both');
+}
+
+{
+  // Calls on, its tab hidden by the device picked: Call sound off leaves the tab (Calls') where it is: a struck copy
+  // that fades, never one that folds away as Calls' own does when Calls goes.
+  const { bar, push, wait } = setup(['overview', 'calls', 'plugins']);
+  bar.li('calls').hidden = true;
+  bar.li('calls').text = 'Calls';
+  const ghosts = () => bar.lis.filter((l) => l.ghost);
+  push({ calls: true, 'call-sound': true });
+  push({ calls: true, 'call-sound': false });
+  assert.strictEqual(ghosts().length, 1);
+  assert.ok(ghosts()[0].classList.contains('td-move-peek') && ghosts()[0].classList.contains('td-move-strike'), 'Call sound off: struck, fades');
+  assert.ok(!ghosts()[0].classList.contains('td-move-out'), 'not folding: Calls stays');
+  ghosts().forEach((g) => g.remove());
+  push({ calls: false, 'call-sound': false });
+  assert.ok(ghosts()[0].classList.contains('td-move-out'), 'Calls off: its own tab folds away');
+  ghosts().forEach((g) => g.remove());
+
+  // Both off in one go: Calls' copy folds; Call sound, with nothing of its own left, gets no Plugins glow on top, and
+  // the note keeps them apart.
+  push({ calls: true, 'call-sound': true });
+  wait();
+  ghosts().forEach((g) => g.remove());
+  bar.li('plugins').classList.remove('td-move-in', 'td-move-strike');
+  push({ calls: false, 'call-sound': false });
+  assert.strictEqual(ghosts().length, 1, 'one copy, Calls’');
+  assert.ok(ghosts()[0].classList.contains('td-move-out'));
+  assert.ok(!bar.li('plugins').classList.contains('td-move-strike'), 'no Plugins glow besides it');
+  assert.strictEqual(bar.notes[bar.notes.length - 1].textContent, 'Calls turned off: Calls · Call sound turned off', 'apart: Call sound had no place left');
+}
+
+{
+  // A note keeps apart those with a place and those without: Call sound (Calls off) and Photo backup (Photos hidden).
+  const { bar, push } = setup(['overview', 'media', 'calls', 'plugins']);
+  bar.li('media').hidden = true;
+  bar.li('media').text = 'Photos';
+  bar.li('calls').hidden = true;
+  push({ calls: false, 'call-sound': true, 'photo-backup': true });
+  push({ calls: false, 'call-sound': false, 'photo-backup': false });
+  assert.strictEqual(bar.notes[bar.notes.length - 1].textContent, 'Photo backup turned off: Photos · Call sound turned off', 'never as if Call sound were on Photos');
+  assert.ok(!bar.li('plugins').classList.contains('td-move-strike'), 'something lit (Photos’ copy): no Plugins glow');
+}
+
+{
+  // The same look again on a tab soon after: the newer isn't cut short when the older's time is up.
+  const { bar, push, wait, endOldest } = setup(['overview', 'calls', 'plugins']);
+  push({ calls: true, 'call-sound': false });
+  push({ calls: true, 'call-sound': true }); // in
+  wait();
+  push({ calls: true, 'call-sound': false }); // struck
+  push({ calls: true, 'call-sound': true }); // in again
+  wait();
+  assert.ok(bar.li('calls').classList.contains('td-move-in'));
+  assert.ok(endOldest(2400), 'the first slide-in’s time is up');
+  assert.ok(bar.li('calls').classList.contains('td-move-in'), 'the newer look stays until its own end');
+  endOldest(2400); // the strike's
+  assert.ok(bar.li('calls').classList.contains('td-move-in'), 'the newer look stays until its own end');
+  endOldest(2400);
+  assert.ok(!bar.li('calls').classList.contains('td-move-in'), 'then it goes');
 }
 
 {

@@ -11,8 +11,8 @@ says which tabs are its own, and the script does the rest.
 | Turned | Its tab is in the sidebar | Its tab is not in the sidebar (a phone's tab while a computer is picked, the Deck without tiles) |
 |---|---|---|
 | on | the tab slides in and glows in the accent colour (`td-move-in`), whether or not it was there before | a copy slides in where it would be, glows, and fades away (`td-move-peek`) |
-| off, the tab stays | the tab turns red with a line through its name (`td-move-strike`), with no copy | a red, struck copy folds away where it would be (`td-move-out`) |
-| off, the tab goes | a red, struck copy folds away where it was (`td-move-out`) | the same |
+| off, the tab stays (another's or the app's: Call sound on Calls, Camera sharing on Camera) | the tab turns red with a line through its name (`td-move-strike`), with no copy | a red, struck copy shows where it would be and fades (`td-move-peek` + `td-move-strike`), never folding |
+| off, the tab goes (its own) | a red, struck copy folds away where it was (`td-move-out`) | the same, where it would be |
 
 - Each tab has at most one copy at a time. If a plugin is turned on and off quickly, the newer copy replaces the
   older one.
@@ -20,8 +20,9 @@ says which tabs are its own, and the script does the rest.
   from `UI.tab`). While that plugin is off, its tab isn't there for a plugin that only adds to it (Call sound and
   Calls, OBS and the Deck, Photo backup and Photos, Phone folders and Phone Files): that one lights up Plugins
   instead, with no copy of the tab.
-- Plugins that change together (one switch turning several, or quick toggles) light each tab once, with one note
-  naming them all. A plugin turned on is shown at the next state (or 300 ms later), once it has said its state.
+- Plugins that change together (one switch turning several, or quick toggles) light each tab once, with one note:
+  those with a place first ("Calls turned off: Calls · Call sound turned off"); Plugins glows only if nothing else
+  lit. A newer look on a tab isn't cut short by an older one's end. A plugin turned on is shown at the next state (or 300 ms later), once it has said its state.
 - If a tab isn't in the sidebar, a note at the sidebar's foot also says "{name} turned on/off: {tabs}".
 - If none of a plugin's tabs is in the window at all, the Plugins tab glows instead, and the note appears.
 - When the person asks for less motion, the glow and the red stay, but nothing slides or folds.
