@@ -68,6 +68,11 @@ without tiles) as a copy where it would be, with a note naming it; Plugins glows
 plugin runs it, its pairing watch and Forget, moves a call's sound here as it starts (the app's `phoneCall` event),
 and answers hub.policy's `bt` and Mute through hooks. Each system's `callaudio.js` stays where it is (its native
 helper is found from where the app is installed); the main serves only its maker, as it does the controller driver.
+Then Messages (the phone's texts, and its page with them): the plugin asks the phone for its conversations and
+passes its answers to the page through a new `ctx.toWindow` (a bundled plugin's messages to its window scripts,
+`TdPlugin(id).on`); the hub asks it (`phoneMessages`) whether the phone sends texts. Messages' switch and the phone's
+permissions stay the hub's; General › Modules' Messages became the plugin's on and off. Every plugin is now out of
+memory while it's off (`shared/test/plugins-off.js`).
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

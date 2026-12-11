@@ -3467,5 +3467,6 @@
   "{name} turned on: {pages}": "{name} ativado: {pages}",
   "{name} turned off: {pages}": "{name} desativado: {pages}",
   "Call sound": "Som das chamadas",
-  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Fale e ouça as chamadas do celular neste computador: ele se conecta ao celular por Bluetooth, como um fone de ouvido."
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Fale e ouça as chamadas do celular neste computador: ele se conecta ao celular por Bluetooth, como um fone de ouvido.",
+  "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "Leia e envie as mensagens do seu telefone neste computador, com imagens e mensagens em grupo, e apps de chat ao lado.",
 });

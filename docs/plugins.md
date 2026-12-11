@@ -173,6 +173,7 @@ functions, clears its timers and forgets its handlers.
 | `ctx.handle(op, fn(args) → value)` | an action: the page's buttons, `/v1/plugins/<id>/<op>` with `localApi` |
 | `ctx.page(fn() → cards)`, `ctx.refresh()` | its page, read again with every state push; refresh() pushes now |
 | `ctx.state(fn() → value)` | its part of the window's state, `state.plugins.state[id]`, read with every push: what its window scripts draw |
+| `ctx.toWindow(m)` | a bundled plugin with window scripts: a message (`{t, …}`) to them, heard with `TdPlugin(id).on(t, fn)`; for answers that stream in (the phone's texts), not state |
 | `ctx.t(text, vars)` | in the app's language (a bundled plugin's words are in shared/lang; another's are only filled in) |
 | `ctx.every(ms, fn)`, `ctx.after(ms, fn)` → cancel | timers stopped with it (every: at least 250 ms) |
 | `ctx.onStop(fn)` | run when it's switched off or TwinDesk quits |
@@ -242,6 +243,7 @@ talk to their plugin through `TdPlugin(id)`:
 const P = TdPlugin('airplay');
 const a = P.state(s);              // ctx.state()'s value, in the window's state
 P.call('set', { on: true });       // ctx.handle('set')
+P.on('sms.new', (m) => {});        // each ctx.toWindow({t: 'sms.new', …})
 ```
 
 A plugin added by hand never has window code: its page is data (above).

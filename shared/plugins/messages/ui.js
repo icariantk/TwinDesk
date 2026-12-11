@@ -1,12 +1,21 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Messages page (Mac, PC and Linux): the phone's conversations on the left, one on the right with
-// its texts and pictures, and a box to answer (the phone sends it). New messages come as they
-// arrive while Messages is on; their alerts are the phone's own notifications (Notifications).
-// A picture goes with a text (Attach, dropped or pasted): an MMS from phones that say
-// messages.mms, which also answer group conversations; in a chat app, through the phone (chat.pic).
+// Messages page (Mac, PC and Linux): the Messages plugin's (manifest ui, ./main.js), the app's page as it was. The
+// phone's conversations on the left, one on the right with its texts and pictures, and a box to answer (the phone
+// sends it). New messages come as they arrive while Messages is on; their alerts are the phone's own notifications
+// (Notifications). A picture goes with a text (Attach, dropped or pasted): an MMS from phones that say
+// messages.mms, which also answer group conversations; in a chat app, through the phone (chat.pic). It asks the
+// phone through the plugin (TdPlugin('messages').call('ask')) and hears its answers (.on); its switch and the
+// phone's permissions stay the Phone hub's (s.hub).
 'use strict';
 
 (() => {
+  if (!window.TdPlugin) return;
+  const Msg = window.TdPlugin('messages');
+  Msg.places(['messages']);
+  const M = (s) => Msg.state(s); // {unread}, while the plugin runs
+  const hubAsk = (m) => Msg.call('ask', m);
+  const hubOn = (t, fn) => Msg.on(t, fn);
+  const seen = () => Msg.call('seen');
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars)
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
@@ -82,8 +91,9 @@ UI.tab({
   color: 'linear-gradient(#64d2ff, #0a84ff)',
   desc: tr('Read and send your phone’s texts here.'),
   for: ['android'], // iOS gives no app its calls or texts (shared/ui-kinds.js)
+  hidden: (s) => !M(s), // the plugin off (Plugins): gone
   master: { get: (s) => !!(s.hub && s.hub.messages), set: (v) => UI.api.hub({ do: 'set', what: 'messages', on: v }) },
-  badge: (s) => (s.hub && s.hub.messages ? (s.hub.unread ? String(s.hub.unread) : 'on') : ''),
+  badge: (s) => (s.hub && s.hub.messages ? (M(s) && M(s).unread ? String(M(s).unread) : 'on') : ''),
   build(body, page) {
     const { el, api } = UI;
     const top = UI.hubTop('messages');
@@ -394,7 +404,7 @@ UI.tab({
         const pics = m.image ? [el('img', { class: 'hub-pic', alt: '', src: m.image })] : (m.parts || []).map((p) => {
           const img = el('img', { class: 'hub-pic', alt: '' });
           if (parts.has(p.id)) img.src = parts.get(p.id);
-          else { parts.set(p.id, ''); UI.hubAsk({ t: 'sms.part', id: p.id }); }
+          else { parts.set(p.id, ''); hubAsk({ t: 'sms.part', id: p.id }); }
           img.dataset.part = p.id;
           return img;
         });
@@ -434,7 +444,7 @@ UI.tab({
 
     function loadThread(id, earlier) {
       if (!id) return;
-      UI.hubAsk({ t: 'sms.thread', id, before: earlier && items.length ? items[0].at : 0, n: 50 });
+      hubAsk({ t: 'sms.thread', id, before: earlier && items.length ? items[0].at : 0, n: 50 });
     }
 
     function sendNow() {
@@ -450,7 +460,7 @@ UI.tab({
       const ref = `r${Date.now()}-${refCount++}`;
       pending.push({ ref, body: text, at: Date.now(), status: 'sending', thread: openId, to: dest, image });
       const sim = simPick.el.hidden || simPick.el.value === '' ? undefined : Number(simPick.el.value);
-      UI.hubAsk({ t: 'sms.send', to: dest, body: text, ref, sim, ...(addrs.length > 1 ? { addrs: addrs.slice(0, 20) } : {}), ...(image ? { image } : {}) });
+      hubAsk({ t: 'sms.send', to: dest, body: text, ref, sim, ...(addrs.length > 1 ? { addrs: addrs.slice(0, 20) } : {}), ...(image ? { image } : {}) });
       box.value = '';
       pic.clear();
       autosize();
@@ -464,12 +474,12 @@ UI.tab({
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendNow(); }
     };
 
-    UI.hubOn('sms.threads', (m) => {
+    hubOn('sms.threads', (m) => {
       threads = (m.items || []).filter((t) => t && t.id);
       renderList();
       if (openId) renderConv();
     });
-    UI.hubOn('sms.thread', (m) => {
+    hubOn('sms.thread', (m) => {
       if (m.id !== openId) return;
       const older = (m.items || []).slice().reverse();
       const before = Number(m.before) || 0;
@@ -486,24 +496,24 @@ UI.tab({
         renderConv();
       }
     });
-    UI.hubOn('sms.part', (m) => {
+    hubOn('sms.part', (m) => {
       if (!m.data) return;
       parts.set(m.id, m.data);
       for (const img of bubbles.querySelectorAll('img[data-part]')) if (img.dataset.part === m.id) img.src = m.data;
     });
-    UI.hubOn('sms.sent', (m) => {
+    hubOn('sms.sent', (m) => {
       const p = pending.find((x) => x.ref === m.ref);
       if (!p) return;
       if (m.ok) p.status = 'sent';
       else { p.status = 'failed'; p.error = m.error || ''; }
       // A new conversation: the phone's store has it now.
-      if (p.thread === '' && m.ok) setTimeout(() => UI.hubAsk({ t: 'sms.threads', n: 80 }), 800);
+      if (p.thread === '' && m.ok) setTimeout(() => hubAsk({ t: 'sms.threads', n: 80 }), 800);
       if (openId === p.thread) renderConv();
     });
     let threadsTimer = 0;
     // The phone's copy of one sent from here: the same text, and a picture if it had one.
     const sameAs = (p, msg) => p.body.trim() === String(msg.body || '').trim() && !!p.image === !!(msg.parts && msg.parts.length);
-    UI.hubOn('sms.new', (m) => {
+    hubOn('sms.new', (m) => {
       const msg = m.msg || {};
       if (m.thread === openId && !items.some((x) => x.id === msg.id)) {
         if (msg.out) {
@@ -518,8 +528,8 @@ UI.tab({
         if (p) { pending = pending.filter((x) => x !== p); openId = m.thread; loadThread(openId, false); }
       }
       clearTimeout(threadsTimer);
-      threadsTimer = setTimeout(() => UI.hubAsk({ t: 'sms.threads', n: 80 }), 400);
-      if (!page.hidden) api.hub({ do: 'seen' });
+      threadsTimer = setTimeout(() => hubAsk({ t: 'sms.threads', n: 80 }), 400);
+      if (!page.hidden) seen();
     });
 
     let loaded = false;
@@ -528,12 +538,12 @@ UI.tab({
       loaded = true;
       if (Date.now() - loadedAt < 2000) return; // shown and rendered at once: asked once
       loadedAt = Date.now();
-      UI.hubAsk({ t: 'sms.threads', n: 80 });
+      hubAsk({ t: 'sms.threads', n: 80 });
       if (openId) loadThread(openId, false);
     };
     UI.onShown(page, (shown) => {
       if (!shown) return;
-      api.hub({ do: 'seen' });
+      seen();
       if (UI.hubReady(UI.state, 'messages')) load();
     });
     renderList();

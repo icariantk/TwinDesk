@@ -15,7 +15,8 @@
 // through the helper); none on Linux. Photos' Copy and Share use the picture the viewer shows.
 //
 // Photo backup is the Photo backup plugin's (shared/plugins/photo-backup): hub.policy asks it (the hubBackup hook)
-// whether the phone should watch its library.
+// whether the phone should watch its library. The texts (sms.*) are the Messages plugin's (shared/plugins/messages):
+// hub.policy asks it (phoneMessages) whether the phone sends them; Messages' switch and permissions stay here.
 //
 // Events: 'change' (view), 'data' (a reply for the window: forwarded as is), 'call' (call, before).
 'use strict';
@@ -34,14 +35,12 @@ const picture = (v, max) => (typeof v === 'string' && /^data:image\/(jpeg|png|we
 // What the pages may ask the phone for, and which switch it needs.
 const ASKS = {
   [T.CALL_DO]: 'calls', [T.CALL_LOG]: 'calls', [T.CONTACTS]: 'calls',
-  [T.SMS_THREADS]: 'messages', [T.SMS_THREAD]: 'messages', [T.SMS_PART]: 'messages', [T.SMS_SEND]: 'messages',
   [T.MEDIA_LIST]: 'media', [T.MEDIA_THUMB]: 'media', [T.MEDIA_VIEW]: 'media', [T.MEDIA_SAVE]: 'media', [T.MEDIA_DELETE]: 'media', [T.MEDIA_ALBUMS]: 'media',
   [T.FS_LIST]: 'files', [T.FS_DO]: 'files', [T.FS_SAVE]: 'files',
 };
 // The phone's answers, passed to the window.
 const ANSWERS = {
   [T.CALL_DONE]: 'calls', [T.CALL_LOG]: 'calls', [T.CONTACTS]: 'calls',
-  [T.SMS_THREADS]: 'messages', [T.SMS_THREAD]: 'messages', [T.SMS_PART]: 'messages', [T.SMS_SENT]: 'messages', [T.SMS_NEW]: 'messages',
   [T.MEDIA_LIST]: 'media', [T.MEDIA_THUMB]: 'media', [T.MEDIA_VIEW]: 'media', [T.MEDIA_DELETE]: 'media', [T.MEDIA_ALBUMS]: 'media',
   [T.FS_LIST]: 'files', [T.FS_DONE]: 'files',
 };
@@ -69,7 +68,6 @@ class PhoneHub extends EventEmitter {
     this.state = null; // hub.state: the phone's permissions (null: no phone, or one too old to know these)
     this.call = null; // {state: 'ringing'|'offhook', number, name, photo, dir, since}
     this.ended = null; // the call that just ended {..., missed, at}
-    this.unread = 0; // texts that came in since the Messages page was last looked at
     this.muted = false;
 
     server.on('client', (ctx) => isPhone(ctx) && this.started());
@@ -129,7 +127,6 @@ class PhoneHub extends EventEmitter {
     this.emit('unasked'); // a new connection does not keep the previous Save
     this.state = null;
     this.call = null;
-    this.unread = 0;
     this.policy();
     this.emit('change');
   }
@@ -145,12 +142,12 @@ class PhoneHub extends EventEmitter {
 
   policy() {
     const s = this.settings;
-    this.server.sendToClient({ t: T.HUB_POLICY, calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(s.calls && Hooks.call('callSound')) }); // bt: be this computer's hands-free (the Call sound plugin, where it can)
+    this.server.sendToClient({ t: T.HUB_POLICY, calls: !!s.calls, messages: !!(s.messages && Hooks.call('phoneMessages')), media: !!s.media, files: !!s.files, backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(s.calls && Hooks.call('callSound')) }); // bt: be this computer's hands-free (the Call sound plugin, where it can)
   }
 
   // ---- from the window ----
 
-  // {do: 'set', what, on} | {do: 'opt', callAudio?, callPause?} | {do: 'ask', what} | {do: 'seen'}
+  // {do: 'set', what, on} | {do: 'opt', callAudio?, callPause?} | {do: 'ask', what}
   // | {do: 'send', msg} | {do: 'call', a, number?, on?}
   // | {do: 'upload', path, paths? (none: chosen here first)}
   // | {do: 'copyImage', data} | {do: 'shareImage', data, name}: Photos' viewer, its picture (a data: URL)
@@ -177,10 +174,6 @@ class PhoneHub extends EventEmitter {
         return;
       case 'upload':
         return this.upload(r.path, r.paths);
-      case 'seen':
-        if (!this.unread) return;
-        this.unread = 0;
-        return this.emit('change');
       case 'send':
         return this.ask(r.msg);
       case 'call':
@@ -260,18 +253,6 @@ class PhoneHub extends EventEmitter {
       case T.CALL_DO: return this.callAct(str(m.a, 20), m);
       case T.CALL_LOG: out.n = n(m.n, 300, 100); break;
       case T.CONTACTS: out.q = str(m.q, 80); break;
-      case T.SMS_THREADS: out.n = n(m.n, 300, 60); break;
-      case T.SMS_THREAD: Object.assign(out, { id: str(m.id, 20), before: Number(m.before) || 0, n: n(m.n, 200, 50) }); break;
-      case T.SMS_PART: out.id = str(m.id, 40); break;
-      case T.SMS_SEND: {
-        Object.assign(out, { to: str(m.to, 60), body: str(m.body, 5000), ref: str(m.ref, 60), ...(Number.isInteger(m.sim) && m.sim >= 0 ? { sim: m.sim } : {}) });
-        // An MMS (phones that say messages.mms): a picture, and/or everyone in a group.
-        const addrs = Array.isArray(m.addrs) ? m.addrs.map((a) => str(a, 60).trim()).filter(Boolean).slice(0, 20) : [];
-        if (addrs.length > 1) out.addrs = addrs;
-        const image = picture(m.image, 6000000);
-        if (image) out.image = image;
-        break;
-      }
       case T.MEDIA_LIST: Object.assign(out, { kind: ['all', 'photos', 'videos', 'screenshots'].includes(m.kind) ? m.kind : 'all', before: str(m.before, 40), n: n(m.n, 500, 120), ...(/^[A-Za-z0-9/_:.\-]{1,80}$/.test(m.album || '') ? { album: m.album } : {}) }); break; // album: one album's (media.albums: Android's bucket number, the iPhone's album identifier)
       case T.MEDIA_ALBUMS: break;
       case T.MEDIA_THUMB: out.ids = ids(m.ids); break;
@@ -379,21 +360,17 @@ class PhoneHub extends EventEmitter {
 
   onAnswer(m) {
     if (!this.settings[ANSWERS[m.t]]) return;
-    if ('data' in m) m = { ...m, data: picture(m.data, 12e6) }; // pictures only (thumbnails, previews, MMS)
-    if (m.t === T.SMS_NEW && m.msg && !m.msg.out) {
-      this.unread++;
-      this.emit('change');
-    }
+    if ('data' in m) m = { ...m, data: picture(m.data, 12e6) }; // pictures only (thumbnails, previews)
     this.emit('data', m);
   }
 
   get view() {
     const s = this.settings;
     return {
-      calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callPause: !!s.callPause,
+      calls: !!s.calls, messages: !!(s.messages && Hooks.call('phoneMessages')), media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callPause: !!s.callPause,
       connected: !!this.phone, name: this.phone ? this.phone.name : '',
       supported: !!this.state, // the phone app answered (an older one doesn't know these)
-      perm: this.state, call: this.call, ended: this.ended, unread: this.unread, muted: this.muted,
+      perm: this.state, call: this.call, ended: this.ended, muted: this.muted,
       shareSheet: !!this.shareSheet, // Photos' Share (none on Linux)
     };
   }

@@ -2880,5 +2880,6 @@
   "{name} turned on: {pages}": "{name} açıldı: {pages}",
   "{name} turned off: {pages}": "{name} kapatıldı: {pages}",
   "Call sound": "Arama sesi",
-  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Telefonunuzun aramalarını bu bilgisayarda konuşup dinleyin: telefona bir kulaklık gibi Bluetooth ile bağlanır."
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Telefonunuzun aramalarını bu bilgisayarda konuşup dinleyin: telefona bir kulaklık gibi Bluetooth ile bağlanır.",
+  "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "Telefonunuzun mesajlarını bu bilgisayarda okuyun ve gönderin; resimler ve grup mesajlarıyla, yanında sohbet uygulamalarıyla.",
 });
