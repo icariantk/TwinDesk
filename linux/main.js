@@ -471,7 +471,8 @@ function start() {
   });
   updates.start();
   // TwinDesk Web (web.js): an iPhone's (or any browser's) own pages here, beside the one session.
-  web = require('./web').setupWeb({ deck: (bus) => { deckWebBus = bus; Hooks.emit('deckWeb', bus); }, // the Deck plugin (shared/plugins/deck) joins TwinDesk Web's Deck bus settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip, vdd, pcScreen,
+  // The Deck plugin (shared/plugins/deck) joins TwinDesk Web's Deck bus (deck).
+  web = require('./web').setupWeb({ deck: (bus) => { deckWebBus = bus; Hooks.emit('deckWeb', bus); }, settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip, vdd, pcScreen,
     kvm: () => kvm, devctl: () => devctl, loadVcam });
   const ipc = setupIpc({
     ownSound: () => ownSound, // This device's extra speakers

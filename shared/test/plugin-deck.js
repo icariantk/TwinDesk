@@ -363,6 +363,12 @@ async function deckPluginTest() {
     const src = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(!/loadDeck|svc\.deck\b|\bdeck\.(add|attach|web|view)\(/.test(src), `${f} holds no Deck`);
     assert.ok(/Hooks\.serve\('deck'/.test(src), `${f} serves the Deck's maker`);
+    // TwinDesk Web still gets its settings beside the Deck's bus (a comment once hid them: startWeb threw at start).
+    // The Mac's mains call startWeb themselves, one key a line.
+    if (!src.includes('setupWeb({')) continue;
+    const call = src.slice(src.indexOf('setupWeb({'), src.indexOf('});', src.indexOf('setupWeb({')));
+    const code = call.split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+    for (const k of ['deck:', 'settings:', 'save:', 'pushState']) assert.ok(code.includes(k), `${f}: setupWeb gets ${k}`);
   }
   Hooks._reset();
 }
