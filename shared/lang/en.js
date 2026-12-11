@@ -2885,4 +2885,5 @@
   "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.",
   "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.": "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.",
   "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.",
+  "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.",
 });

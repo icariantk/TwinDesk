@@ -1,8 +1,16 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Mount tab: the phone's storage as a drive in the file manager (phonedrive.js). Off, TwinDesk doesn't look
-// for the phone or touch its files at all; on, only Mount does, and only while it's mounted.
-// Port of mac/ui-mount.js.
+// Mount tab, Windows' and Linux's (./ui-mac.js is the Mac's): the phone's storage as a drive in Explorer or the file
+// manager (shared/phonedrive.js). The Mount plugin's window part (./main.js): there while it runs, its drive's state
+// and actions through TdPlugin('mount'); its switch is the app's setting (settings.mount.on). Off, TwinDesk doesn't
+// look for the phone or touch its files at all; on, only Mount does, and only while it's mounted.
 'use strict';
+
+(function () {
+if (/^Mac/.test(navigator.platform)) return; // the Mac's: ./ui-mac.js
+const P = window.TdPlugin('mount');
+P.places(['mount']);
+const WIN = /^Win/.test(navigator.platform);
+const D = (s) => P.state(s); // {...the drive's view, on}, while the plugin runs
 
 UI.tab({
   id: 'mount',
@@ -12,15 +20,16 @@ UI.tab({
   title: I18n.t('Mount'),
   icon: 'drive',
   color: 'linear-gradient(#ffd60a, #ff9f0a)',
-  desc: I18n.t('The phone’s storage as a drive in the file manager, through ADB: the cable (USB debugging) or wireless debugging.'),
-  master: { get: (s) => !!(s.mount && s.mount.on), set: (v) => UI.api.setMount({ on: v }) },
-  badge: (s) => (s.mount && s.mount.mounted ? 'on' : ''),
+  desc: WIN ? I18n.t('The phone’s storage as a drive in Explorer, through ADB: the cable (USB debugging) or wireless debugging.')
+    : I18n.t('The phone’s storage as a drive in the file manager, through ADB: the cable (USB debugging) or wireless debugging.'),
+  hidden: (s) => !D(s), // the plugin off (Plugins): gone
+  master: { get: (s) => !!(D(s) && D(s).on), set: (v) => P.call('set', { on: v }) },
+  badge: (s) => (D(s) && D(s).mounted ? 'on' : ''),
   build(body) {
-    const { api } = UI;
-    const mountBtn = UI.button(I18n.t('Mount'), () => api.phoneMount(), 'small primary');
-    const showBtn = UI.button(I18n.t('Show'), () => api.phoneMount(), 'small');
-    const unmountBtn = UI.button(I18n.t('Unmount'), () => api.phoneUnmount(), 'small');
-    const driveRow = UI.row(I18n.t('Show the phone in the file manager'), '', [mountBtn, showBtn, unmountBtn]);
+    const mountBtn = UI.button(I18n.t('Mount'), () => P.call('mount'), 'small primary');
+    const showBtn = UI.button(I18n.t('Show'), () => P.call('mount'), 'small');
+    const unmountBtn = UI.button(I18n.t('Unmount'), () => P.call('unmount'), 'small');
+    const driveRow = UI.row(WIN ? I18n.t('Show the phone in Explorer') : I18n.t('Show the phone in the file manager'), '', [mountBtn, showBtn, unmountBtn]);
     const offRow = UI.row(I18n.t('Off'), I18n.t('Switch it on to mount the phone'));
     // Mount is ADB: with the phone's debugging off it can't, and says so (Phone Files needs none).
     const adbText = UI.el('div', { class: 'hub-top-text' });
@@ -30,7 +39,7 @@ UI.tab({
     body.append(UI.card(I18n.t('Drive'), [offRow, driveRow]));
 
     return (s) => {
-      const d = s.mount || {};
+      const d = D(s) || {};
       const ph = s.phone || {};
       const adb = ph.adb || {};
       const adbOff = !!ph.connected && !ph.connected.usb && !d.mounted && (adb.wifi === false || (ph.bridge && ph.bridge.state === 'waitingWifi'));
@@ -45,8 +54,11 @@ UI.tab({
       mountBtn.disabled = !!d.busy;
       showBtn.hidden = unmountBtn.hidden = !d.mounted;
       unmountBtn.disabled = !!d.busy;
-      driveRow.setHint(d.message ? I18n.t(d.message) : (d.mounted ? I18n.t('In the file manager’s sidebar, {connection}.', { connection: d.via === 'usb' ? I18n.t('through the cable') : I18n.t('over wireless debugging') })
+      const connection = d.via === 'usb' ? I18n.t('through the cable') : I18n.t('over wireless debugging');
+      driveRow.setHint(d.message ? I18n.t(d.message) : (d.mounted ? (WIN ? I18n.t('As a drive in This PC{drive}, {connection}.', { drive: /^[A-Z]:$/.test(d.mounted) ? ' (' + d.mounted + ')' : '', connection })
+        : I18n.t('In the file manager’s sidebar, {connection}.', { connection }))
         : I18n.t('Plug the phone in with USB debugging on, or connect it with wireless debugging, then Mount.')));
     };
   },
 });
+})();

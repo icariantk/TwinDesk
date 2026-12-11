@@ -328,11 +328,6 @@ function setupIpc(ctx) {
     if (partial && 'controls' in partial && ctx.phone) for (const u of ctx.phone.all || []) if (u.views) u.views.applyControls();
     if (partial && ('enterSends' in partial || 'arrowSwipe' in partial) && ctx.phone) for (const u of ctx.phone.all || []) if (u.views) u.views.applyOpts();
   }));
-  // The phone as a drive (phonedrive.js). The Mount page's switch: off unmounts and stops
-  // everything (nothing runs until Mount anyway).
-  phone('phoneMount', () => settings.mount.on && ctx.phoneDrive.mount());
-  phone('phoneUnmount', () => ctx.phoneDrive.unmount());
-  handle('setMount', (partial) => change('mount', partial, () => !settings.mount.on && ctx.phoneDrive && ctx.phoneDrive.stop()));
   phone('phonePair', (arg) => arg && typeof arg === 'object' && ctx.phone.bridge.pair(arg.code, arg.where));
   phone('phoneScreen', (open) => {
     if (open === false) {

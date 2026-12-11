@@ -2886,4 +2886,5 @@
   "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "在这台电脑上接听和拨打手机电话：小窗口显示来电者，还有通话记录，以及按姓名或号码拨号。",
   "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.": "在这台电脑上按相册查看手机的照片和视频：查看、保存到这里、删除，以及复制、分享或打开图片。",
   "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "在这台电脑上浏览手机存储并双向复制文件，无需无线调试。",
+  "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "把 Android 手机的存储作为这台电脑上的驱动器，通过数据线（USB 调试）或无线调试。",
 });

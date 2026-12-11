@@ -77,7 +77,6 @@ const autostart = require('../autostart');
 const { FEATURES: PAIR_FEATURES } = require('../pairsync');
 const { PhoneLink } = require('./phone-link');
 const { Wired } = require('./wired');
-const { PhoneDrive } = require('../phonedrive');
 const { Phone } = require('./phone');
 const { PhoneBridge } = require('./phone-bridge');
 const { PhoneViews } = require('../phoneview');
@@ -181,7 +180,7 @@ let phone = null; // A phone as the peer: phone.js (its .bridge: phone-bridge.js
 let phonePhoto = null; // Camera › Take a photo / Scan document (shared/phonephoto.js), made in startPhone
 let ios = null; // shared/ios-mesh.js: an iPhone through a USB cable (ours or another computer's)
 let android = null; // shared/android-relay.js: an Android phone's screen through the computer it's connected to
-let phoneDrive = null; // its storage as a drive here (phonedrive.js), the first phone's
+let driveMaker = null; // Mount's drive on this computer's phone (phonedrive.js), made by the Mount plugin
 // (the screen and apps of a phone in windows here: phoneview.js, per phone, phone.views for the active one)
 let bleHost = null; // Bluetooth, for devices not on this network: we host (blepipe.js, the helper's ble.c)
 let bleGuest = null; // never set: with Multi-device, computers connect over the network only
@@ -683,7 +682,7 @@ function start() {
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     scanDocument: () => !!phonePhoto && phonePhoto.scan(), getDrive: () => drive, folders: () => folders, history: (r) => historyKeeper && historyKeeper.act(r), get fileRecv() { return fileRecv; }, clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, ownSound: () => ownSound, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, hub, link, discovery, screen, clip, kvm, layoutSync, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs, apps, pcApps, peerApps, updates, settings, save: saveSettings, push: pushState, buildState,
-    get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get vcam() { return vcam; }, setCamera, setCameraFrom, get phoneDrive() { return phoneDrive; }, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
+    get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get vcam() { return vcam; }, setCamera, setCameraFrom, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
     applyMesh: () => autoJoin && autoJoin.schedule(),
     get proximityLock() { return proximityLock; },
     get net() { return net; }, get wifi() { return wifi; }, applyNet, joinHotspot, openBluetoothSettings,
@@ -958,8 +957,7 @@ function startPhone(server, pairing) {
     pl.on('closed', () => { if (phonePhoto && !phoneOn()) phonePhoto.ended(); }); // a phone left, and no Android remains
   }
   // Mount: the active phone's storage as a drive here (it was never made, so Mount did nothing, #259).
-  phoneDrive = new PhoneDrive({ adb, bridge: phone.bridgeProxy, phone });
-  phoneDrive.on('change', pushState);
+  driveMaker = () => new (require('../phonedrive').PhoneDrive)({ adb, bridge: phone.bridgeProxy, phone }); // made by the Mount plugin (shared/plugins/mount)
   kvm.local = phone; // driving a phone goes through adb, by the partner: phone.drives(id) / handle(msg, id)
   kvm.blockEdge = (side) => phone.blocksEdge(side); // moving inside the phone window never crosses
   // An iPhone with the app on a USB cable (shared/ios-mesh.js): linked to its app once, known to the
@@ -1010,6 +1008,8 @@ function setupHub(pl) {
   pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
   // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
+    // Mount (shared/plugins/mount): the phone's storage as a drive here, made on this computer's phone.
+    mount: () => ({ make: () => (driveMaker ? driveMaker() : null) }),
     // Phone Files (shared/plugins/phone-files): Upload's files to the phone, and picking them here.
     files: () => ({
       send: (paths, batch) => !!(fileDrop && fileDrop.sendBatch(paths, 'send', batch)), // Files: into a folder on the phone
@@ -1645,7 +1645,6 @@ function buildState() {
     setup: { missing: miss, show: setupShows(miss) },
     phone: phone ? { ...phone.view, settings: settings.phone, ...meshPhoneCtl() } : null,
     peerCtl: devctl && !selectedIsPhone() ? devctl.view : null, // a computer's controls on Overview
-    mount: { ...(phoneDrive ? phoneDrive.view : {}), on: settings.mount.on },
     drive: drive ? drive.view() : { on: false, folder: settings.drive.folder || path.join(os.homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder }, // File Sharing › TwinDesk Drive
     folders: folders ? folders.view() : null, // File Sharing › Shared folders, and the Share folder sheet
     plugins: plugins ? plugins.view() : null, // Plugins (shared/plugin-host.js)
@@ -1997,7 +1996,6 @@ app.on('before-quit', () => {
   if (wired) wired.stop();
   if (devctl) devctl.stop();
   if (chats) chats.stop();
-  if (phoneDrive) phoneDrive.shutdown();
   if (phone && phone.bridge) phone.bridge.adb.killServer();
   if (kvm) kvm.shutdown(); // gives back any captured input and stops the helper
   loopback.shutdown();

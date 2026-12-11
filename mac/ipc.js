@@ -224,18 +224,6 @@ function setupIpc(ctx) {
     phoneRetry() {
       ctx.phone.bridge.retry(); // also Set Up, when nothing used wireless debugging
     },
-    // The phone in Finder (phonedrive.js).
-    phoneMount() {
-      if (settings.mount.on) ctx.phoneDrive.mount();
-    },
-    // The Mount page's switch: off unmounts and stops everything (nothing runs until Mount anyway).
-    setMount(partial) {
-      setGroup('mount', partial);
-      if (!settings.mount.on) ctx.phoneDrive.stop();
-    },
-    phoneUnmount() {
-      ctx.phoneDrive.unmount();
-    },
     pairWith(deviceId) {
       const dev = ctx.discovery.get(String(deviceId));
       if (dev) connectTo(dev);
