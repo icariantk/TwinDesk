@@ -53,8 +53,14 @@ checks every bundled plugin):
   turned off, it loads again without them once the off animation has played. A plugin's window scripts must not
   assume they stay loaded: anything the app's own pages need from them goes through `TdPlugin(id)` or a slot
   (`UI.photoBackup`, `UI.phoneFoldersCard`) the page checks for.
+- Out of require's cache isn't out of memory: anything of the app's that still holds one of the plugin's functions
+  keeps all of its code. A plugin hands a listener to the app's long-lived objects (a link, the hub, its bus,
+  Electron's `app`, `ipcMain`) only through `shared/plugin-gate.js` (`const g = gate(); ctx.onStop(() => g.stop());`
+  right where it's made, then `g.link(link)` / `g.hub(hub)` / `g.wrap(fn)`), or takes it off itself in `ctx.onStop`,
+  before anything else there that could throw. Engines written for the app get the gated link, not the raw one.
 - `shared/test/plugins-off.js` checks all of this for every bundled plugin on every system: off at start, on,
-  off again, on again; `shared/test/plugin-window-load.js` checks the window's side.
+  off again, on again; `shared/test/plugins-freed.js` that each one is garbage collected once off (with stand-ins
+  of the app that keep every listener for good); `shared/test/plugin-window-load.js` checks the window's side.
 
 ## Plugins: tests
 

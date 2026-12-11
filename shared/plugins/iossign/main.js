@@ -14,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const host = require('./host.js');
+const { gate } = require('../../plugin-gate.js');
 
 const FILES = ['ios-signing.json', 'ios-signing.bin', 'ios-signing-seed.json'];
 
@@ -32,9 +33,11 @@ exports.migrate = (old, { dataDir, appDir } = {}) => {
 exports.activate = async (ctx, { create = host.create } = {}) => {
   const phones = await ctx.app.ready('iphones'); // the main serves them after the plugins start
   const { dialog, safeStorage } = ctx.electron;
+  const g = gate(); // the engine listens on the app's link for good: turned off, those listeners go
+  ctx.onStop(() => g.stop()); // closed even if starting fails part way (its listeners would keep the plugin in memory)
   const sign = create({
     app: { getPath: () => ctx.dataDir() }, safeStorage,
-    link: phones.link, near: phones.near, usbSerials: phones.usbSerials,
+    link: g.link(phones.link), near: phones.near, usbSerials: phones.usbSerials,
     onChange: () => ctx.refresh(),
   });
   ctx.onStop(() => sign.close());

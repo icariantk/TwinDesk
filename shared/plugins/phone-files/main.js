@@ -68,6 +68,7 @@ exports.activate = async (ctx) => {
   const app = await ctx.app.ready('phoneLink');
   const S = ctx.appSettings('hub');
   const g = gate();
+  ctx.onStop(() => g.stop()); // closed even if starting fails part way (its listeners would keep the plugin in memory)
   const link = g.link(app.link());
   const svc = (app.files && app.files()) || {};
   let stopped = false;

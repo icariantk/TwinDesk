@@ -20,6 +20,7 @@
 
 const path = require('path');
 const P = require('../../protocol.js');
+const { gate } = require('../../plugin-gate.js');
 
 // The phone through wireless debugging: its app in front, and a tab opened there at once.
 function phoneAdb(b) {
@@ -64,9 +65,13 @@ exports.activate = async (ctx, o = {}) => {
   let act = null;
   let stopped = false;
 
+  // The app's link outlives this: what it hears goes through a gate, closed (and let go of) when this stops.
+  const g = gate();
+  ctx.onStop(() => g.stop());
+  const link = g.link(app.link);
   // Off here (not loaded): the other side's policy is still answered, so it shows ReZume as off here,
   // not missing, and offers nothing.
-  app.link.on(P.T.RZ_POLICY, () => { if (!rz && app.link.peer()) app.link.send(OFF); });
+  link.on(P.T.RZ_POLICY, () => { if (!rz && app.link.peer()) app.link.send(OFF); });
 
   // Loaded only once it's turned on: until then nothing of ReZume is (shared/test/lazy-features.js).
   function loadNow() {
@@ -74,7 +79,7 @@ exports.activate = async (ctx, o = {}) => {
     const Shelf = o.shelf || require('./shelf.js').ReZumeShelf;
     act = app.activity();
     rz = new Engine({
-      link: app.link,
+      link,
       cfg: () => S.get(),
       save: () => S.save(),
       detect: () => act.detect(),

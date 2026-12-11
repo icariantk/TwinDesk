@@ -99,7 +99,7 @@ async function pluginTest() {
   assert.deepStrictEqual(handlers.__acted, { a: 'refresh' });
   handlers.act({ a: 'set', on: true });
   assert.deepStrictEqual(handlers.__acted, { a: 'refresh' }, 'turning it on only through its dialog');
-  stops[0]();
+  for (const fn of stops.filter((f) => typeof f === 'function')) fn();
   assert.ok(stops.includes('closed'));
 
   const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'plugins', 'iossign', 'twindesk-plugin.json'), 'utf8'));

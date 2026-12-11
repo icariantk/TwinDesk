@@ -28,6 +28,7 @@ exports.activate = async (ctx, o = {}) => {
   const app = await ctx.app.ready('terminal');
   const S = ctx.appSettings('terminal');
   const g = gate();
+  ctx.onStop(() => g.stop()); // closed even if starting fails part way (its listeners would keep the plugin in memory)
   let quitting = false;
   if (ctx.electron && ctx.electron.app) {
     const q = () => { quitting = true; };

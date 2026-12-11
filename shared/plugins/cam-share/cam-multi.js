@@ -86,6 +86,7 @@ class CamMulti {
   }
 
   _all() { return [...this.shares.values()].map((e) => e.cam); }
+  dispose() { for (const c of [this.local.cam, ...this._all()]) c.dispose(); }
   _from() { const id = this.cfg().from || ''; return id && this.shares.has(id) ? this.shares.get(id).cam : null; }
 
   // ---- receiving: the one picked at the top ----

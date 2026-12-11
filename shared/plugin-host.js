@@ -112,6 +112,30 @@ function unload(dir) {
   for (const m of Object.values(require.cache)) if (m && m.children) m.children = m.children.filter((c) => !gone.has(c));
   for (const m of gone) if (m && m.parent && m.parent.children) m.parent.children = m.parent.children.filter((c) => !gone.has(c));
 }
+
+// Node keeps, for good, the module that first required a file (its first parent), and nothing can clear it: an app
+// file a plugin was the first to require (plugin-gate.js, protocol.js, …) would hold that plugin in memory after it
+// stopped. So an app file a plugin's file requires, not loaded yet, is loaded here first, with the host as its parent.
+const pluginDirs = new Set();
+function homeAppFiles(dir) {
+  if (pluginDirs.has(dir)) return;
+  pluginDirs.add(dir);
+  if (pluginDirs.size > 1) return; // hooked already
+  const Module = require('module');
+  const load = Module._load;
+  Module._load = function (request, parent, ...rest) {
+    if (parent && parent.filename && typeof request === 'string' && (request.startsWith('.') || path.isAbsolute(request))) {
+      let home = null;
+      for (const d of pluginDirs) if (inside(d, parent.filename)) home = d;
+      if (home) {
+        let file = null;
+        try { file = Module._resolveFilename(request, parent); } catch { /* the plugin's own require says why */ }
+        if (file && !inside(home, file) && !require.cache[file]) load.call(this, file, module, false);
+      }
+    }
+    return load.call(this, request, parent, ...rest);
+  };
+}
 const errText = (e) => String((e && e.message) || e || 'failed').slice(0, 300);
 
 class PluginHost {
@@ -409,6 +433,7 @@ class PluginHost {
     p.error = '';
     p.live = { stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], onDevices: [], onUp: [], onDown: [], wire: new Map(), page: null, actions: null, state: null, tray: null };
     try {
+      homeAppFiles(p.dir);
       const mod = require(file);
       if (!mod || typeof mod.activate !== 'function') throw new Error(`${p.m.main} doesn’t export activate(ctx)`);
       if (this._migrate(p, mod) === false) { p.live = null; this.push(); return false; } // it was off as a module: stays off

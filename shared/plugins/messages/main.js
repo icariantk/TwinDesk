@@ -52,6 +52,7 @@ exports.activate = async (ctx) => {
   const app = await ctx.app.ready('phoneLink');
   const S = ctx.appSettings('hub');
   const g = gate();
+  ctx.onStop(() => g.stop()); // closed even if starting fails part way (its listeners would keep the plugin in memory)
   const link = g.link(app.link());
   let unread = 0; // texts that came in since the page was last looked at
   let stopped = false;

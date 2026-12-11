@@ -82,6 +82,7 @@ exports.activate = async (ctx, o = {}) => {
   const app = await ctx.app.ready('phoneLink');
   const S = ctx.appSettings('hub');
   const g = gate();
+  ctx.onStop(() => g.stop()); // closed even if starting fails part way (its listeners would keep the plugin in memory)
   const link = g.link(app.link());
   const svc = (app.photos && app.photos()) || {};
   const electron = o.electron || ctx.electron || null;

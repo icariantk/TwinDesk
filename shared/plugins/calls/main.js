@@ -52,6 +52,7 @@ exports.activate = async (ctx, o = {}) => {
   const app = await ctx.app.ready('phoneLink');
   const S = ctx.appSettings('hub');
   const g = gate();
+  ctx.onStop(() => g.stop()); // closed even if starting fails part way (its listeners would keep the plugin in memory)
   const link = g.link(app.link());
   const svc = (app.calls && app.calls()) || {};
   let call = null; // {state: 'ringing'|'offhook', number, name, photo, dir, since, held, silenced, can, app}

@@ -139,7 +139,9 @@ async function pluginTest() {
   assert.strictEqual(made.length, 1);
   const rz = made[0];
   assert.strictEqual(rz.applied, 1);
-  assert.strictEqual(rz.o.link, link);
+  assert.notStrictEqual(rz.o.link, link, 'the engine hears the link through a gate (stopped: let go of)');
+  rz.o.link.send({ t: 'x' });
+  assert.deepStrictEqual(link.sent.pop(), { t: 'x' }, 'sends as the link does');
   assert.strictEqual(rz.o.cfg(), settings.rezume, 'the live settings');
   rz.o.save();
   assert.strictEqual(state.saved, 1, 'records saved as they are');
@@ -175,9 +177,12 @@ async function pluginTest() {
   state.handlers.do({ a: 'with', id: 'phone-1' });
   assert.strictEqual(app.chose, 'phone-1');
 
-  // Stopped: everything let go.
+  // Stopped: everything let go; the other side's policy no longer answered here.
   for (const fn of state.stops) fn();
   assert.ok(rz.calls.includes('shutdown'));
+  const before = link.sent.length;
+  link.hear(P.T.RZ_POLICY, { on: true });
+  assert.strictEqual(link.sent.length, before, 'stopped: not heard');
   assert.strictEqual(actStopped, 1);
   assert.strictEqual(Hooks.has('fileReceived'), false);
 
