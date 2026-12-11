@@ -57,10 +57,9 @@ async function hostTest() {
     services: { t: (text, vars) => `«${text.replace('{name}', vars.name)}»` } });
   h.start();
   let q = JSON.parse(h.pageQuery());
-  assert.deepStrictEqual(q.find((x) => x.id === 'withui'), { id: 'withui', page: false, ui: ['ui.js'], on: true });
-  // Listed on or off, with whether it's on: the window loads only the ones that are (shared/plugin-ui.js).
-  assert.deepStrictEqual(q.find((x) => x.id === 'paged').ui, ['p.js']);
-  assert.strictEqual(q.find((x) => x.id === 'paged').on, false, 'not enabled: listed, but not loaded');
+  assert.deepStrictEqual(q.find((x) => x.id === 'withui'), { id: 'withui', page: false, ui: ['ui.js'] });
+  // On or off, its window code loads (what it adds shows only while it runs: TdPlugin(id).running).
+  assert.deepStrictEqual(q.find((x) => x.id === 'paged').ui, ['p.js'], 'not enabled: its window code all the same');
   await h.act({ do: 'enable', id: 'paged', on: true });
   q = JSON.parse(h.pageQuery());
   assert.deepStrictEqual(q.find((x) => x.id === 'paged').ui, ['p.js']);

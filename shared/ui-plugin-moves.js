@@ -12,8 +12,7 @@
 // also gets a note naming it; none of its tabs in the window at all: Plugins glows, with the note. With less
 // motion asked for: the glow and the red, no sliding or folding.
 // Every window (Mac, PC and Linux, both modes): it reads the sidebar's buttons (.nav-item, aria-controls
-// "page-<id>"), whoever drew them, on the frame after the state that changed it. A plugin with window scripts turned
-// on loads the window again (shared/plugin-ui.js): its tabs slide in on that load's first state.
+// "page-<id>"), whoever drew them, on the frame after the state that changed it.
 'use strict';
 
 (function () {
@@ -117,21 +116,11 @@
     if (first && first.scrollIntoView) first.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
-  // Turned on in another load of this window (shared/plugin-ui.js loads it again with a plugin's window scripts):
-  // its tabs slide in now, on the first state.
-  let replay = [];
-  try {
-    const r = JSON.parse(sessionStorage.getItem('td.plugins.turnedOn') || 'null');
-    sessionStorage.removeItem('td.plugins.turnedOn');
-    if (r && Array.isArray(r.ids) && Date.now() - r.at < 10000) replay = r.ids.filter((x) => typeof x === 'string').slice(0, 30);
-  } catch (_) { /* nothing to replay */ }
-
   api.onState((s) => {
     const list = (s && s.plugins && s.plugins.list) || [];
     const now = new Map(list.map((p) => [p.id, !!p.running]));
     info = new Map(list.map((p) => [p.id, { name: p.name, places: Array.isArray(p.places) ? p.places : [] }]));
-    const changes = was ? [...now].filter(([id, on]) => was.has(id) && was.get(id) !== on).map(([id, on]) => ({ id, on }))
-      : replay.splice(0).filter((id) => now.has(id)).map((id) => ({ id, on: true }));
+    const changes = was ? [...now].filter(([id, on]) => was.has(id) && was.get(id) !== on).map(([id, on]) => ({ id, on })) : [];
     was = now;
     // After the window has drawn this state (its own listener, before or after this one).
     requestAnimationFrame(() => {

@@ -1040,12 +1040,11 @@ class PluginHost {
   // The plugin pages for the window's query: registered at load like every page (installed while the
   // window is open: they're there after a restart).
   pageQuery() {
-    // on: whether it's switched on (wanted, as plugins.json says: known before it starts). shared/plugin-ui.js loads a
-    // bundled plugin's window scripts (manifest ui) only for one that's on, and reloads the window when one is turned
-    // on or off, so a plugin that's off isn't in the window's memory either.
     const pages = [...this.plugins.values()].filter((p) => p.m.page && p.fit.ok)
-      .map((p) => ({ id: p.m.id, title: p.m.page.title, icon: p.m.page.icon, desc: p.m.page.desc, bundled: p.m.bundled, ...(p.m.ui.length ? { ui: p.m.ui, on: this.wanted(p) } : {}) }));
-    for (const p of this.plugins.values()) if (!p.m.page && p.m.ui.length && p.fit.ok) pages.push({ id: p.m.id, page: false, ui: p.m.ui, on: this.wanted(p) });
+      .map((p) => ({ id: p.m.id, title: p.m.page.title, icon: p.m.page.icon, desc: p.m.page.desc, bundled: p.m.bundled, ...(p.m.ui.length ? { ui: p.m.ui } : {}) }));
+    // A bundled plugin's window scripts and styles (manifest ui), loaded by shared/plugin-ui.js on or off: what
+    // they add shows only while the plugin runs (TdPlugin(id).running), so turning it on or off shows at once.
+    for (const p of this.plugins.values()) if (!p.m.page && p.m.ui.length && p.fit.ok) pages.push({ id: p.m.id, page: false, ui: p.m.ui });
     return pages.length ? JSON.stringify(pages) : '';
   }
 
