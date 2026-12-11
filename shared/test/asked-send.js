@@ -254,7 +254,7 @@ function refused(sent, id) {
     b.offer({ t: P.T.FILE_OFFER, id: 'stopped', name: 'x.jpg', size: 1, drop: 'send', batch: 's', count: 1 }, mesh(phone));
     b.server.current = mesh(phone);
     b.hub.act({ do: 'send', msg: { t: P.T.MEDIA_SAVE, ids: ['7'] } });
-    b.hub.forget(false);
+    b.hub.emit('unasked'); // Forget (Call sound's, through phoneLink.unasked)
     b.offer({ t: P.T.FILE_OFFER, id: 'forgot', name: 'x.jpg', size: 1, drop: 'send', batch: 'f', count: 1 }, mesh(phone));
     const lone = { authed: true, deviceId: 'pixel-1', os: P.OS.ANDROID, ws: sock('single') };
     b.drop.allowAsked(lone);

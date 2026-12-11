@@ -6,6 +6,7 @@
 
 const path = require('path');
 const { BrowserWindow, ipcMain, screen, nativeTheme } = require('electron');
+const Hooks = require('./app-hooks.js');
 
 const W = 360;
 const H = 124;
@@ -18,7 +19,9 @@ let wired = false;
 function wire() {
   if (wired) return;
   wired = true;
-  ipcMain.on('callpop:act', (_e, r) => hub && hub.act(r));
+  // Sound here or on the phone: the Call sound plugin's (shared/plugins/call-sound); the rest, the hub's.
+  ipcMain.on('callpop:act', (_e, r) => (r && r.do === 'audio' ? Hooks.call('callSoundDo', { a: r.a }) : hub && hub.act(r)));
+  Hooks.on('callSound', () => win && !win.isDestroyed() && win.webContents.send('callpop:state', view())); // its sound moved
   ipcMain.on('callpop:open', () => opts && opts.open('calls'));
   ipcMain.on('callpop:close', () => close());
   ipcMain.handle('callpop:state', () => view());
@@ -27,7 +30,7 @@ function wire() {
 function view() {
   if (!hub) return null;
   const v = hub.view;
-  return { call: v.call, ended: v.ended, muted: v.muted, audio: v.audio, phone: v.name };
+  return { call: v.call, ended: v.ended, muted: v.muted, audio: Hooks.call('callSoundView') || null, phone: v.name };
 }
 
 // Where it goes: the corner notifications use (top right on a Mac and Linux, bottom right on Windows).

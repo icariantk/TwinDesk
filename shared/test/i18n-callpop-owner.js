@@ -22,7 +22,7 @@ for (const language of [undefined, 'en', 'zh-CN']) {
     require: (name) => name === 'electron' ? {
       BrowserWindow: Window, nativeTheme: {}, screen: { getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }) },
       ipcMain: { on: (channel, fn) => { handlers[channel] = fn; }, handle() {} },
-    } : require(name),
+    } : require(name.startsWith('./') ? path.join(path.dirname(filename), name) : name), // the app's own modules from callwin.js's folder
   });
   mod.exports.update({ view: { call: { state: 'ringing' } }, act: (r) => acts.push(r) }, { corner: 'top', open() {}, ...(language ? { getLanguage: () => language } : {}) });
   assert.equal(windows[0].loaded.query && windows[0].loaded.query.language, language || 'en', 'call popup opts into a language, with English as the Linux-compatible default');

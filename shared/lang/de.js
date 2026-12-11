@@ -2876,5 +2876,7 @@
   "{name} turned on": "{name} eingeschaltet",
   "{name} turned off": "{name} ausgeschaltet",
   "{name} turned on: {pages}": "{name} eingeschaltet: {pages}",
-  "{name} turned off: {pages}": "{name} ausgeschaltet: {pages}"
+  "{name} turned off: {pages}": "{name} ausgeschaltet: {pages}",
+  "Call sound": "Anruf-Ton",
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Sprich und höre die Anrufe deines Telefons an diesem Computer: Er verbindet sich per Bluetooth mit dem Telefon, wie ein Headset."
 });
