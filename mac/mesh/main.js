@@ -1655,6 +1655,9 @@ function setupHub() {
   phonesLink.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
   // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
+    // Photos (shared/plugins/photos): a Save asked for (its files come back as a Send, #239), and the system's Share.
+    asked: (c) => { const h = loadHub(); if (h && h.emit) h.emit('asked', c); },
+    photos: () => ({ shareSheet: (paths) => new (require('electron').ShareMenu)({ filePaths: paths }).popup(win && !win.isDestroyed() ? { browserWindow: win } : {}) }),
     // Calls (shared/plugins/calls): the window at a tab, where its call window goes, the language, what plays here.
     calls: () => ({ open: goTab, corner: 'top', language: () => i18n.locale, media: () => pcNowRef && pcNowRef.media }),
     link: () => hubLinkOf(),
@@ -1696,7 +1699,6 @@ function loadHub() {
       const f = svc.fileSend && c && svc.fileSend.unit(c.deviceId);
       return !!(f && f.sendBatch(paths, 'send', batch));
     },
-    shareSheet: (paths) => new (require('electron').ShareMenu)({ filePaths: paths }).popup(win && !win.isDestroyed() ? { browserWindow: win } : {}), // Photos › Share
     choose: () => dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, { properties: ['openFile', 'openDirectory', 'multiSelections'] })
       .then((r) => (r.canceled ? [] : r.filePaths)),
   });

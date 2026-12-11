@@ -1516,6 +1516,9 @@ function setupHub() {
   peer.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
   // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders).
   Hooks.serve('phoneLink', {
+    // Photos (shared/plugins/photos): a Save asked for (its files come back as a Send, #239), and the system's Share.
+    asked: (c) => { const h = loadHub(); if (h && h.emit) h.emit('asked', c); },
+    photos: () => ({ shareSheet: (paths) => new (require('electron').ShareMenu)({ filePaths: paths }).popup(win && !win.isDestroyed() ? { browserWindow: win } : {}) }),
     // Calls (shared/plugins/calls): the window at a tab, where its call window goes, the language, what plays here.
     calls: () => ({ open: goTab, corner: 'top', language: () => i18n.locale, media: () => svc.pcNow && svc.pcNow.media }),
     link: () => peer,
@@ -1550,7 +1553,6 @@ function loadHub() {
     // on Apple silicon), so the Calls page has no Sound or Bluetooth setup here and the sound stays on the
     // phone (answer, end, mute, hold and the keypad still work). mac/callaudio.js is kept, unused.
     send: (paths, batch) => !!(svc.fileSend && svc.fileSend.sendBatch(paths, 'send', batch)), // Files: into a folder on the phone
-    shareSheet: (paths) => new (require('electron').ShareMenu)({ filePaths: paths }).popup(win && !win.isDestroyed() ? { browserWindow: win } : {}), // Photos › Share
     choose: () => dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, { properties: ['openFile', 'openDirectory', 'multiSelections'] })
       .then((r) => (r.canceled ? [] : r.filePaths)),
   });

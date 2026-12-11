@@ -823,6 +823,9 @@ function setupHub(pl) {
   pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && !hub && anyOn() && loadHub());
   // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
+    // Photos (shared/plugins/photos): a Save asked for (its files come back as a Send, #239), and the system's Share.
+    asked: (c) => { const h = loadHub(); if (h && h.emit) h.emit('asked', c); },
+    photos: () => ({ shareSheet: (paths, title) => helper && helper.send('share', { paths, title }) }),
     // Calls (shared/plugins/calls): the window at a tab, where its call window goes, the language, what plays here.
     calls: () => ({ open: goTab, corner: 'bottom', language: () => i18n.locale, media: () => pcNowRef && pcNowRef.media }),
     link: () => pl,
@@ -870,7 +873,6 @@ function loadHub() {
   hub = new PhoneHub({
     server: phoneLink, getSettings: () => settings, save: saveSettings,
     // The calls' sound over Bluetooth; not in the Store's MSIX (Partner Center doesn't grant its phone line capabilities).
-    shareSheet: (paths, title) => helper && helper.send('share', { paths, title }), // Photos › Share: Windows' Share (Share.cs)
     send: (paths, batch) => !!(fileDrop && fileDrop.sendBatch(paths, 'send', batch)), // Files: into a folder on the phone
     choose: () => require('electron').dialog.showOpenDialog(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, { properties: ['openFile', 'multiSelections'] }) // files only: with folders too it picks only folders here
       .then((r) => (r.canceled ? [] : r.filePaths)),

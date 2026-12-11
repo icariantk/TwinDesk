@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Photo backup's window part (manifest ui): its cards in Photos › settings, there only while the plugin runs (its
-// state through TdPlugin('photo-backup')); shared/ui-media.js checks UI.photoBackup and gives it the phone's albums.
+// state through TdPlugin('photo-backup')); the Photos plugin's page (shared/plugins/photos/ui.js) checks UI.photoBackup and gives it the phone's albums.
 // UI.photoBackup() → {els, opened(), render(state, albums)}.
 'use strict';
 

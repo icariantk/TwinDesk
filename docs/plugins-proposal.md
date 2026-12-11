@@ -78,6 +78,11 @@ here, out of the hub and the six mains. Each main serves only `calls()` (open a 
 language, what plays here); the plugin emits `phoneCall` as a call starts, changes and ends (Call sound, and
 Multi-device, which keeps the phone that has a call through `phoneCallNow`), and the Activity timeline reads the call
 from its state. Calls' switches and permissions stay the hub's; General › Modules' Calls became the plugin's on and off.
+Then Photos (the phone's photos and videos by album, the viewer's Copy, Share and Open): the plugin asks the phone,
+passes its answers to the page, and makes the viewer's picture a file for Share and Open. Each main serves `asked(phone)`
+(a Save's files come back as a Send, #239, through the hub as before) and `photos()` (the system's Share sheet; none on
+Linux). Photo backup's cards stay in its page. Photos' switch and permissions stay the hub's; General › Modules' Media
+became the plugin's on and off.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether
