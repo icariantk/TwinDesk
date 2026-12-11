@@ -2884,4 +2884,5 @@
   "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.",
   "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.",
   "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.": "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.",
+  "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.",
 });

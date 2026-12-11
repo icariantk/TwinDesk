@@ -83,6 +83,11 @@ passes its answers to the page, and makes the viewer's picture a file for Share 
 (a Save's files come back as a Send, #239, through the hub as before) and `photos()` (the system's Share sheet; none on
 Linux). Photo backup's cards stay in its page. Photos' switch and permissions stay the hub's; General › Modules' Media
 became the plugin's on and off.
+Then Phone Files (the phone's storage, folder by folder, Save and Upload), the hub's last piece: each main serves
+`files()` (Upload's sender, and picking files here). What's left of `shared/phonehub.js` is the four switches, the
+phone's permissions, Allow and `hub.policy`, which asks each plugin's hook (`phoneCalls`, `phoneMessages`,
+`phonePhotos`, `phoneFiles`), so the phone offers a feature only while its plugin runs. Nothing goes to the window
+through the hub any more: each page talks to its own plugin.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

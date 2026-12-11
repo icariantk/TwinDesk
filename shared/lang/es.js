@@ -2882,4 +2882,5 @@
   "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "Lee y envía los mensajes de tu teléfono en este ordenador, con imágenes y mensajes de grupo, y las apps de chat al lado.",
   "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "Contesta y haz las llamadas de tu teléfono en este ordenador: quién llama en una ventana pequeña, el historial y llamar a un nombre o un número.",
   "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.": "Las fotos y vídeos de tu teléfono en este ordenador, por álbum: míralos, guárdalos aquí, bórralos y copia, comparte o abre una imagen.",
+  "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "Explora el almacenamiento de tu teléfono en este ordenador y copia archivos en ambos sentidos, sin depuración inalámbrica.",
 });

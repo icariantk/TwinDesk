@@ -2884,4 +2884,5 @@
   "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "Telefonunuzun mesajlarını bu bilgisayarda okuyun ve gönderin; resimler ve grup mesajlarıyla, yanında sohbet uygulamalarıyla.",
   "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "Telefonunuzun aramalarını bu bilgisayarda yanıtlayın ve arama yapın: arayan küçük bir pencerede, geçmiş ve bir ada ya da numaraya arama.",
   "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.": "Telefonunuzun fotoğraf ve videoları bu bilgisayarda, albüme göre: görün, buraya kaydedin, silin ve bir resmi kopyalayın, paylaşın ya da açın.",
+  "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "Telefonunuzun depolamasına bu bilgisayardan göz atın ve dosyaları iki yönde kopyalayın; kablosuz hata ayıklama gerekmez.",
 });

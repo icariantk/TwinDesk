@@ -1,5 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Phone Files page (Mac, PC and Linux): the phone's storage, folder by folder, through TwinDesk on
+// Phone Files page (Mac, PC and Linux): the Phone Files plugin's (manifest ui, ./main.js), the app's page as it was; it
+// asks the phone through the plugin (TdPlugin('phone-files')) and hears its answers; its switch and the phone's
+// permissions stay the Phone hub's (s.hub). The phone's storage, folder by folder, through TwinDesk on
 // the phone with All files access (Hub.kt, FsBrowse.kt there), so no ADB: Mount is the drive in the
 // file manager, through ADB. Open a folder, Save files and folders here (into Downloads, as Send
 // does), Upload into the folder that's open (or drop files on it), New folder, Rename, Delete.
@@ -9,6 +11,12 @@
 'use strict';
 
 (() => {
+  if (!window.TdPlugin) return;
+  const Files = window.TdPlugin('phone-files');
+  Files.places(['pfiles']);
+  const F = (s) => Files.state(s); // while the plugin runs
+  const hubAsk = (m) => Files.call('ask', m);
+  const hubOn = (t, fn) => Files.on(t, fn);
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars)
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
@@ -22,6 +30,7 @@ UI.tab({
   desc: tr('Browse the phone’s storage and copy files both ways. No wireless debugging needed.'),
   for: ['android', 'ios'], // a phone's: Android, iPhone or iPad (shared/ui-kinds.js)
   wifiOnly: true, // files are too big for Bluetooth: Connect with Wi-Fi Direct on top, nothing loads
+  hidden: (s) => !F(s), // the plugin off (Plugins): gone
   master: { get: (s) => !!(s.hub && s.hub.files), set: (v) => UI.api.hub({ do: 'set', what: 'files', on: v }) },
   badge: (s) => (s.hub && s.hub.files ? 'on' : ''),
   build(body, page) {
@@ -45,7 +54,7 @@ UI.tab({
     const hiddenBtn = UI.button(tr('Hidden'), () => { hidden = !hidden; hiddenBtn.classList.toggle('on', hidden); open(cwd); }, 'small');
     hiddenBtn.title = tr('Show files whose names start with a dot');
     const mkdirBtn = UI.button(tr('New Folder'), () => { newRow.hidden = false; newName.value = tr('New Folder'); newName.select(); newName.focus(); }, 'small');
-    const uploadBtn = UI.button(tr('Upload…'), () => api.hub({ do: 'upload', path: cwd }), 'small primary');
+    const uploadBtn = UI.button(tr('Upload…'), () => Files.call('upload', { path: cwd }), 'small primary');
     const bar = el('div', { class: 'hub-media-bar' }, [upBtn, crumbs, el('span', { class: 'hub-grow' }), hiddenBtn, refreshBtn, mkdirBtn, uploadBtn]);
 
     // What's chosen: Save, Rename (one), Delete (asks once more).
@@ -93,7 +102,7 @@ UI.tab({
 
     const join = (name) => (cwd ? `${cwd}/${name}` : name);
     const ref = () => `fs${++refs}`;
-    const act = (m) => UI.hubAsk({ t: 'fs.do', ref: ref(), ...m });
+    const act = (m) => hubAsk({ t: 'fs.do', ref: ref(), ...m });
 
     function open(path) {
       cwd = path;
@@ -103,7 +112,7 @@ UI.tab({
       confirmDelete = false;
       renaming = '';
       newRow.hidden = true;
-      UI.hubAsk({ t: 'fs.list', path, hidden });
+      hubAsk({ t: 'fs.list', path, hidden });
       paint();
     }
 
@@ -116,7 +125,7 @@ UI.tab({
 
     function save(names) {
       if (!names.length) return;
-      UI.hubAsk({ t: 'fs.save', paths: names.map(join) });
+      hubAsk({ t: 'fs.save', paths: names.map(join) });
       status.textContent = tr(names.length === 1 ? 'Saving {file} to {me}’s {folder}…' : 'Saving {count} items to {me}’s {folder}…', { file: names[0], count: names.length, me: UI.fill('{me}'), folder: UI.receivedName(UI.state) });
       chosen.clear();
       paint();
@@ -204,7 +213,7 @@ UI.tab({
       deleteBtn.classList.toggle('danger', confirmDelete);
     }
 
-    UI.hubOn('fs.list', (m) => {
+    hubOn('fs.list', (m) => {
       if ((m.path || '') !== cwd) return; // an answer for a folder left since
       asking = '';
       if (m.error) {
@@ -219,9 +228,9 @@ UI.tab({
       }
       paint();
     });
-    UI.hubOn('fs.done', (m) => {
+    hubOn('fs.done', (m) => {
       if (!m.ok) status.textContent = tr(m.error || 'That didn’t work');
-      if ((m.path || '') === cwd) UI.hubAsk({ t: 'fs.list', path: cwd, hidden });
+      if ((m.path || '') === cwd) hubAsk({ t: 'fs.list', path: cwd, hidden });
     });
 
     // Files dropped on the page go into the folder that's open.
@@ -238,7 +247,7 @@ UI.tab({
       // As an array: a FileList reaches the preload as a plain object, which can't be iterated.
       const paths = api.pathsOf ? api.pathsOf([...e.dataTransfer.files]) : [];
       if (paths.length) {
-        api.hub({ do: 'upload', path: cwd, paths });
+        Files.call('upload', { path: cwd, paths });
         status.textContent = tr(paths.length === 1 ? 'Sending a file to {folder}…' : 'Sending {count} items to {folder}…', { count: paths.length, folder: cwd || tr('Storage') });
       }
     });

@@ -1655,6 +1655,16 @@ function setupHub() {
   phonesLink.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
   // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
+    // Phone Files (shared/plugins/phone-files): Upload's files to the phone, and picking them here.
+    files: () => ({
+      send: (paths, batch) => { // Files: into a folder on the phone (the one the page shows, not the selected device)
+        const c = phonesLink.current;
+        const f = svc.fileSend && c && svc.fileSend.unit(c.deviceId);
+        return !!(f && f.sendBatch(paths, 'send', batch));
+      },
+      choose: () => dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, { properties: ['openFile', 'openDirectory', 'multiSelections'] })
+        .then((r) => (r.canceled ? [] : r.filePaths)),
+    }),
     // Photos (shared/plugins/photos): a Save asked for (its files come back as a Send, #239), and the system's Share.
     asked: (c) => { const h = loadHub(); if (h && h.emit) h.emit('asked', c); },
     photos: () => ({ shareSheet: (paths) => new (require('electron').ShareMenu)({ filePaths: paths }).popup(win && !win.isDestroyed() ? { browserWindow: win } : {}) }),
@@ -1694,18 +1704,10 @@ function loadHub() {
   const hubLink = hubLinkOf();
   const hub = new PhoneHub({
     server: hubLink, getSettings: () => settings, save: () => store.saveSettings(settings),
-    send: (paths, batch) => { // Files: into a folder on the phone (the one the page shows, not the selected device)
-      const c = phonesLink.current;
-      const f = svc.fileSend && c && svc.fileSend.unit(c.deviceId);
-      return !!(f && f.sendBatch(paths, 'send', batch));
-    },
-    choose: () => dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, { properties: ['openFile', 'openDirectory', 'multiSelections'] })
-      .then((r) => (r.canceled ? [] : r.filePaths)),
   });
   phoneHub = hub;
   require('../../shared/asked-send.js').wireAsked(hub, svc.drop); // Photos/Files › Save comes back as one Send (#239)
   hub.on('change', pushState);
-  hub.on('data', (m) => win && !win.isDestroyed() && win.webContents.send('hub', m));
   if (svc.phone) svc.phone.on('change', () => hubLink.refresh()); // another phone active
   if (hubLink.current) hub.started();
   return hub;

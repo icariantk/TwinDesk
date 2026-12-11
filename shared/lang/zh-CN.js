@@ -2885,4 +2885,5 @@
   "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.": "在这台电脑上读取和发送手机短信，支持图片和群发短信，聊天应用也在旁边。",
   "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.": "在这台电脑上接听和拨打手机电话：小窗口显示来电者，还有通话记录，以及按姓名或号码拨号。",
   "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.": "在这台电脑上按相册查看手机的照片和视频：查看、保存到这里、删除，以及复制、分享或打开图片。",
+  "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.": "在这台电脑上浏览手机存储并双向复制文件，无需无线调试。",
 });

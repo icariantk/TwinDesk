@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Phone folders' window part (manifest ui): the Shared folders card in Phone Files › settings, there only while the
-// plugin runs (its state through TdPlugin('phone-folders')); shared/ui-pfiles.js checks UI.phoneFoldersCard.
+// plugin runs (its state through TdPlugin('phone-folders')); the Phone Files plugin's page (shared/plugins/phone-files/ui.js) checks UI.phoneFoldersCard.
 // Over Bluetooth too: Open moves the session onto Wi-Fi Direct first. UI.phoneFoldersCard() → {el, update(state)}.
 'use strict';
 

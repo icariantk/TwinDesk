@@ -134,11 +134,8 @@ function hub() {
   h.policy();
   assert.strictEqual(server.sent.pop().messages, false, 'switched off: no texts');
   settings.hub.messages = true;
-  const data = [];
-  h.on('data', (m) => data.push(m));
-  server.emit(`t:${T.SMS_NEW}`, { t: T.SMS_NEW, msg: {} }, server.current);
-  assert.deepStrictEqual(data, [], 'the hub passes no texts on');
-  h.ask({ t: T.SMS_THREADS, n: 5 });
+  assert.strictEqual(h.ask, undefined, 'the hub asks for no texts and passes none on');
+  h.act({ do: 'send', msg: { t: T.SMS_THREADS, n: 5 } });
   assert.strictEqual(server.sent.length, 0, 'the hub asks for no texts');
   assert.strictEqual('unread' in h.view, false);
   off();

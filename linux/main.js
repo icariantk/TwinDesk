@@ -792,6 +792,12 @@ function setupHub(pl) {
   pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && !hub && anyOn() && loadHub());
   // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
+    // Phone Files (shared/plugins/phone-files): Upload's files to the phone, and picking them here.
+    files: () => ({
+      send: (paths, batch) => !!(fileDrop && fileDrop.sendBatch(paths, 'send', batch)), // Files: into a folder on the phone
+      choose: () => require('electron').dialog.showOpenDialog(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, { properties: ['openFile', 'multiSelections'] }) // files only: with folders too it picks only folders here
+        .then((r) => (r.canceled ? [] : r.filePaths)),
+    }),
     // Photos (shared/plugins/photos): a Save asked for (its files come back as a Send, #239), and the system's Share.
     asked: (c) => { const h = loadHub(); if (h && h.emit) h.emit('asked', c); },
     photos: () => ({}), // no Share on Linux
@@ -838,13 +844,9 @@ function loadHub() {
   const { PhoneHub } = require('../shared/phonehub.js');
   hub = new PhoneHub({
     server: phoneLink, getSettings: () => settings, save: saveSettings,
-    send: (paths, batch) => !!(fileDrop && fileDrop.sendBatch(paths, 'send', batch)), // Files: into a folder on the phone
-    choose: () => require('electron').dialog.showOpenDialog(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, { properties: ['openFile', 'multiSelections'] }) // files only: with folders too it picks only folders here
-      .then((r) => (r.canceled ? [] : r.filePaths)),
   });
   hub.on('asked', () => { if (fileRecv) fileRecv.askedSends(); }); // its files come back as a Send (#239)
   hub.on('change', pushState);
-  hub.on('data', (m) => mainWin && !mainWin.isDestroyed() && mainWin.webContents.send('hub', m));
   if (phoneLink.current && P.isPhoneOs(phoneLink.current.os)) hub.started();
   return hub;
 }

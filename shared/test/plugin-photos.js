@@ -167,11 +167,8 @@ function hub() {
   const off = Hooks.provide('phonePhotos', 'x', () => true);
   h.policy();
   assert.strictEqual(server.sent.pop().media, true);
-  const data = [];
-  h.on('data', (m) => data.push(m));
-  server.emit(`t:${T.MEDIA_THUMB}`, { t: T.MEDIA_THUMB, data: PIC }, server.current);
-  assert.deepStrictEqual(data, [], 'the hub passes no photos on');
-  h.ask({ t: T.MEDIA_ALBUMS });
+  assert.strictEqual(h.ask, undefined, 'the hub asks for no photos and passes none on');
+  h.act({ do: 'send', msg: { t: T.MEDIA_ALBUMS } });
   h.act({ do: 'copyImage', data: PIC });
   assert.strictEqual(server.sent.length, 0, 'the hub asks for no photos');
   assert.strictEqual('shareSheet' in h.view, false);
