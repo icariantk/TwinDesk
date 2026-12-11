@@ -2870,5 +2870,13 @@
   "Read which of your devices allow its feature, each pair’s own switch": "Lesen, welche deiner Geräte seine Funktion erlauben, der eigene Schalter jedes Paares",
   "Phone internet": "Telefon-Internet",
   "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "Das per USB angeschlossene Telefon nutzt das Internet dieses Computers, und dieser Computer kann das des Telefons nutzen: mobile Daten, WLAN oder VPN.",
-  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "Die Alben, die du auf deinem Telefon auswählst, werden in einen Ordner auf diesem Computer kopiert, sobald das Telefon über USB oder WLAN verbunden ist."
+  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "Die Alben, die du auf deinem Telefon auswählst, werden in einen Ordner auf diesem Computer kopiert, sobald das Telefon über USB oder WLAN verbunden ist.",
+  "Phone folders": "Telefonordner",
+  "The folder your phone shares opens here in the file manager, and folders here show in the phone's Files app.": "Der Ordner, den dein Telefon freigibt, öffnet sich hier im Dateimanager, und Ordner von hier erscheinen in der Dateien-App des Telefons.",
+  "{name} turned on": "{name} eingeschaltet",
+  "{name} turned off": "{name} ausgeschaltet",
+  "{name} turned on: {pages}": "{name} eingeschaltet: {pages}",
+  "{name} turned off: {pages}": "{name} ausgeschaltet: {pages}",
+  "Call sound": "Anruf-Ton",
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Sprich und höre die Anrufe deines Telefons an diesem Computer: Er verbindet sich per Bluetooth mit dem Telefon, wie ein Headset."
 });

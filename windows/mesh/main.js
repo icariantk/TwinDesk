@@ -702,7 +702,6 @@ function start() {
   // Shared folders (shared/folders-host.js): the File Sharing card, and the sheet the file manager's Share folder opens.
   folders = require('../../shared/folders-host.js').foldersHost({
     settings: () => settings, save: saveSettings, push: pushState, getDrive: () => drive, folders: () => folders, loadDrive,
-    phoneShare: () => { const h = phoneHub || (phoneLink ? loadHub() : null); return h && h.share; },
     devices: () => (hub ? hub.peers({ indirect: true }) : []).map((d) => ({ id: d.id, name: d.name, os: d.os, connected: d.state === 'connected' })),
     pick: async () => { const r = await require('electron').dialog.showOpenDialog(mainWin, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0] || ''; },
     show: () => goTab('files'),
@@ -1057,12 +1056,9 @@ let phoneLink = null; // phone-link.js, the phone's session (startPhone)
 let callwin = null;
 function setupHub(pl) {
   phoneLink = pl;
-  const anyOn = () => settings.hub.calls || settings.hub.messages || settings.hub.media || settings.hub.files || settings.hub.shareServe || !!(settings.drive.folders || []).length; // shared folders: the phone's are served
+  const anyOn = () => settings.hub.calls || settings.hub.messages || settings.hub.media || settings.hub.files;
   pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
-  // The phone shares a folder: loaded for it (its listener comes with it, so this one passes it on).
-  pl.on(`t:${P.T.SHARE_OFFER}`, (m, ctx) => ctx && P.isPhoneOs(ctx.os) && !phoneHub && loadHub().share && phoneHub.share.onOffer(m));
-  pl.on(`t:${P.T.SHARE_SET}`, (m, ctx) => ctx && P.isPhoneOs(ctx.os) && !phoneHub && loadHub().share && phoneHub.share.act('serve', { on: !!m.serve }));
-  // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup).
+  // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders, Call sound).
   Hooks.serve('phoneLink', {
     link: () => hubLinkOf(),
     adb: () => phone && phone.bridge.adb, // Internet over USB needs it
@@ -1071,6 +1067,23 @@ function setupHub(pl) {
     receiver: () => fileRecv, // Photo backup's files come through it, straight into their album's folder
     hubState: () => phoneHub && phoneHub.state, // what the phone said it can (hub.state), once the Phone hub is loaded
     policy: () => phoneHub && phoneHub.policy(), // Photo backup turned on or off: the phone told again (the hubBackup hook)
+    unasked: () => phoneHub && phoneHub.emit('unasked'), // Call sound's Forget: a Save's exception goes, as the phone's Forget does
+    // Phone folders' options (shared/plugins/phone-folders): what only this main has (USB debugging is adb() above).
+    folders: () => ({
+      mounter: require('../phonedrive').mounter, serialOf: (id) => wired && wired.serialOf(id),
+      chooseFolder: () => require('electron').dialog.showOpenDialog(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, { properties: ['openDirectory', 'createDirectory'] }).then((r) => (r.canceled ? '' : r.filePaths[0])),
+      defaultFolder: path.join(os.homedir(), 'MacShare'),
+      tls: () => hostServer && hostServer.tls, // served with the session's certificate, which the phone pinned
+      wifi: (on) => (!net ? Promise.resolve(false) : on ? net.need('folder') : Promise.resolve(net.release('folder'))), // through Bluetooth
+    }),
+    // Call sound (shared/plugins/call-sound): this computer as the phone's hands-free over Bluetooth (callaudio.js), its
+    // Bluetooth settings for pairing, what it can't do and the Microsoft Store's build (none there).
+    callSound: () => ({
+      make: Store.STORE ? null : (opts) => require('../callaudio.js').create({ helper, ...opts }),
+      btSettings: () => shell.openExternal('ms-settings:bluetooth').catch(() => {}),
+      limit: Store.STORE ? '' : require('../callaudio.js').LIMIT,
+      store: Store.STORE,
+    }),
   });
 }
 
@@ -1093,21 +1106,10 @@ function loadHub() {
   phoneHub = new PhoneHub({
     server: hubLink, getSettings: () => settings, save: saveSettings,
     // The calls' sound over Bluetooth; not in the Store's MSIX (Partner Center doesn't grant its phone line capabilities).
-    audio: Store.STORE ? null : (opts) => require('../callaudio.js').create({ helper, ...opts }),
-    audioLimit: Store.STORE ? '' : require('../callaudio.js').LIMIT,
-    audioStore: Store.STORE,
-    btSettings: () => shell.openExternal('ms-settings:bluetooth').catch(() => {}), // pairing the phone for the calls' sound
     shareSheet: (paths, title) => helper && helper.send('share', { paths, title }), // Photos › Share: Windows' Share (Share.cs)
     send: (paths, batch) => !!(fileDrop && fileDrop.sendBatch(paths, 'send', batch)), // Files: into a folder on the phone
     choose: () => require('electron').dialog.showOpenDialog(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, { properties: ['openFile', 'multiSelections'] }) // files only: with folders too it picks only folders here
       .then((r) => (r.canceled ? [] : r.filePaths)),
-    share: { // shared folders with the phone (shared/foldershare.js)
-      mounter: require('../phonedrive').mounter, adb: phone && phone.bridge.adb, serialOf: (id) => wired && wired.serialOf(id),
-      chooseFolder: () => require('electron').dialog.showOpenDialog(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, { properties: ['openDirectory', 'createDirectory'] }).then((r) => (r.canceled ? '' : r.filePaths[0])),
-      defaultFolder: path.join(os.homedir(), 'MacShare'),
-      tls: () => hostServer && hostServer.tls, // served with the session's certificate, which the phone pinned
-      wifi: (on) => (!net ? Promise.resolve(false) : on ? net.need('folder') : Promise.resolve(net.release('folder'))), // through Bluetooth
-    },
   });
   phoneHub.on('asked', () => { if (fileRecv) fileRecv.askedSends(); }); // its files come back as a Send (#239)
   phoneHub.on('change', pushState);
@@ -2037,8 +2039,6 @@ app.on('before-quit', () => {
   if (chats) chats.stop();
   if (phoneDrive) phoneDrive.shutdown();
   if (phone) phone.bridge.adb.killServer();
-  if (phoneHub && phoneHub.audio) phoneHub.audio.stop(); // the phone's calls go back to it
-  if (phoneHub && phoneHub.share) phoneHub.share.stop();
   if (callwin) callwin.close();
   if (kvm) kvm.shutdown(); // gives back any captured input and stops the helper
 });

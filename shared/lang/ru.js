@@ -2872,5 +2872,13 @@
   "Read which of your devices allow its feature, each pair’s own switch": "Читать, какие из ваших устройств разрешают его функцию — собственный переключатель каждой пары",
   "Phone internet": "Интернет телефона",
   "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "Телефон на USB-кабеле пользуется интернетом этого компьютера, а компьютер может пользоваться интернетом телефона: мобильными данными, Wi-Fi или VPN.",
-  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "Выбранные на телефоне альбомы копируются в папку на этом компьютере, когда телефон подключён по USB или Wi-Fi."
+  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "Выбранные на телефоне альбомы копируются в папку на этом компьютере, когда телефон подключён по USB или Wi-Fi.",
+  "Phone folders": "Папки телефона",
+  "The folder your phone shares opens here in the file manager, and folders here show in the phone's Files app.": "Папка, которой делится телефон, открывается здесь в файловом менеджере, а папки отсюда видны в приложении «Файлы» на телефоне.",
+  "{name} turned on": "{name}: включено",
+  "{name} turned off": "{name}: выключено",
+  "{name} turned on: {pages}": "{name}: включено — {pages}",
+  "{name} turned off: {pages}": "{name}: выключено — {pages}",
+  "Call sound": "Звук звонков",
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Разговаривайте по телефону через этот компьютер: он подключается к телефону по Bluetooth, как гарнитура."
 });

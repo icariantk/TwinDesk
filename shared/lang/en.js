@@ -2872,5 +2872,13 @@
   "Read which of your devices allow its feature, each pair’s own switch": "Read which of your devices allow its feature, each pair’s own switch",
   "Phone internet": "Phone internet",
   "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.",
-  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi."
+  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.",
+  "Phone folders": "Phone folders",
+  "The folder your phone shares opens here in the file manager, and folders here show in the phone's Files app.": "The folder your phone shares opens here in the file manager, and folders here show in the phone's Files app.",
+  "{name} turned on": "{name} turned on",
+  "{name} turned off": "{name} turned off",
+  "{name} turned on: {pages}": "{name} turned on: {pages}",
+  "{name} turned off: {pages}": "{name} turned off: {pages}",
+  "Call sound": "Call sound",
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset."
 });

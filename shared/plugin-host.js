@@ -966,7 +966,7 @@ class PluginHost {
       list.push({
         id: p.m.id, name: p.m.name, version: p.m.version, description: p.m.description, author: p.m.author, homepage: p.m.homepage,
         source: p.source, bundled: p.m.bundled, enabled: this.enabled(p), on: this.wanted(p), running: !!p.live, ok: p.fit.ok, why: p.fit.why, error: p.error,
-        needs: p.m.needs, wants: p.m.wants, granted: p.fit.granted, page: p.m.page, settings: p.m.settings, values, cards,
+        needs: p.m.needs, wants: p.m.wants, granted: p.fit.granted, page: p.m.page, places: p.m.places, settings: p.m.settings, values, cards,
         devices: [...this.peers.values()].filter((pl) => pl[p.m.id]).length,
         tools: p.m.tools.map((t) => ({ op: t.op, description: t.description, remote: t.remote })),
         ...(p.m.tools.some((t) => t.remote) ? this._remoteView(p) : {}),

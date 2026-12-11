@@ -3769,5 +3769,13 @@
   "Read which of your devices allow its feature, each pair’s own switch": "לקרוא אילו מהמכשירים שלך מאפשרים את התכונה שלו, המתג של כל זוג",
   "Phone internet": "האינטרנט של הטלפון",
   "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "הטלפון המחובר בכבל USB משתמש באינטרנט של המחשב הזה, והמחשב יכול להשתמש באינטרנט של הטלפון: נתונים סלולריים, Wi-Fi או VPN.",
-  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "האלבומים שתבחרו בטלפון מועתקים לתיקייה במחשב הזה בכל פעם שהטלפון מחובר ב-USB או ב-Wi-Fi."
+  "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.": "האלבומים שתבחרו בטלפון מועתקים לתיקייה במחשב הזה בכל פעם שהטלפון מחובר ב-USB או ב-Wi-Fi.",
+  "Phone folders": "תיקיות הטלפון",
+  "The folder your phone shares opens here in the file manager, and folders here show in the phone's Files app.": "התיקייה שהטלפון משתף נפתחת כאן במנהל הקבצים, ותיקיות מכאן מופיעות באפליקציית הקבצים בטלפון.",
+  "{name} turned on": "{name} הופעל",
+  "{name} turned off": "{name} כובה",
+  "{name} turned on: {pages}": "{name} הופעל: {pages}",
+  "{name} turned off: {pages}": "{name} כובה: {pages}",
+  "Call sound": "צליל שיחות",
+  "Talk and listen to your phone's calls on this computer: it connects to the phone over Bluetooth, like a headset.": "דברו והאזינו לשיחות הטלפון במחשב הזה: הוא מתחבר לטלפון ב-Bluetooth, כמו אוזניות."
 });

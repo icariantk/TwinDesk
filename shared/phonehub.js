@@ -5,12 +5,12 @@
 // the phone; the phone only hears which are on (hub.policy) as a session starts.
 //
 // server: the phone-facing session (mac/peer.js, or phone-link.js): on('client'|'closed'),
-// on('t:<type>'), sendToClient(), current. audio: () => this computer's call sound over Bluetooth
-// (callaudio.js), made only while Calls and its Bluetooth option are on with a phone connected.
-// btSettings(): opens this computer's Bluetooth settings, where the phone is paired for that.
+// on('t:<type>'), sendToClient(), current. The calls' sound over Bluetooth is the Call sound plugin's
+// (shared/plugins/call-sound): hub.policy asks it (callSound), Mute asks it first (callMute), and it hears each call
+// ('phoneCall') and Calls' switches (the app's 'settings' event for 'hub').
 // send(paths, batch): files to the phone (the file sender's sendBatch); choose(): files picked here.
-// share: shared folders' options (foldershare.js), when this computer has them.
-// Internet over USB and the phone's internet here are the Phone internet plugin's (shared/plugins/phone-internet).
+// Internet over USB and the phone's internet here are the Phone internet plugin's (shared/plugins/phone-internet);
+// shared folders with the phone, the Phone folders plugin's (shared/plugins/phone-folders).
 // shareSheet(paths, title): the system's Share for files here (the Mac's share menu, Windows' Share
 // through the helper); none on Linux. Photos' Copy and Share use the picture the viewer shows.
 //
@@ -61,26 +61,15 @@ function photoImage(data) {
     return img.isEmpty() ? null : img;
   } catch (_) { return null; }
 }
-const PAIR_WATCH_MS = 5 * 60000; // looking for the phone's pairing this long after setup or Forget
-const PAIR_POLL_MS = 3000;
 
 class PhoneHub extends EventEmitter {
-  // audioLimit: what this computer can't do with the calls' sound, said under its switch (Windows).
-  // audioStore: the Microsoft Store's build, which has no calls' sound (Calls says so instead).
-  constructor({ server, getSettings, save, audio, audioLimit, audioStore, btSettings, send, choose, share, shareSheet }) {
+  constructor({ server, getSettings, save, send, choose, shareSheet }) {
     super();
-    Object.assign(this, { server, getSettings, save, makeAudio: audio || null, audioLimit: audioLimit || '', audioStore: !!audioStore, btSettings: btSettings || null, sendFiles: send || null, choose: choose || null, shareSheet: shareSheet || null });
-    this.pairTimer = null; // looking for the phone's pairing (watchPair)
-    this.share = null;
-    if (share) {
-      this.share = new (require('./foldershare.js').FolderShare)(this, share);
-      this.share.on('change', () => this.emit('change'));
-    }
+    Object.assign(this, { server, getSettings, save, sendFiles: send || null, choose: choose || null, shareSheet: shareSheet || null });
     this.state = null; // hub.state: the phone's permissions (null: no phone, or one too old to know these)
     this.call = null; // {state: 'ringing'|'offhook', number, name, photo, dir, since}
     this.ended = null; // the call that just ended {..., missed, at}
     this.unread = 0; // texts that came in since the Messages page was last looked at
-    this.audio = null;
     this.muted = false;
 
     server.on('client', (ctx) => isPhone(ctx) && this.started());
@@ -90,10 +79,6 @@ class PhoneHub extends EventEmitter {
       const perm = (x) => (x && ['ok', 'partial', 'ask', 'none'].includes(x.perm) ? x.perm : 'ask');
       const missing = (x) => (x && Array.isArray(x.missing) ? x.missing.filter((s) => typeof s === 'string').slice(0, 8) : []);
       const bt = m.bt && typeof m.bt === 'object' ? m.bt : {};
-      // The phone couldn't drop its old pairing and asks its person to forget this computer: this
-      // computer forgets the phone too, or it keeps keys the phone no longer has and TwinDesk's own
-      // Bluetooth LE link to it fails on them.
-      if (bt.forget && !(this.state && this.state.bt.forget) && this.audio && this.audio.unpair) this.audio.unpair();
       this.state = {
         calls: {
           perm: perm(m.calls), missing: missing(m.calls),
@@ -114,7 +99,6 @@ class PhoneHub extends EventEmitter {
         },
         opens: !!m.opens,
       };
-      if (this.audio) this.audio.phone(this.state.bt.name);
       this.emit('change');
     });
     // Switched on or off on the phone: this computer keeps the setting.
@@ -122,14 +106,12 @@ class PhoneHub extends EventEmitter {
       if (!WHAT.includes(m.what)) return;
       this.settings[m.what] = !!m.on;
       this.save();
-      this.applyAudio();
+      Hooks.emit('settings', 'hub'); // Call sound follows Calls
       this.emit('change');
     });
-    // Forget on the phone: it forgot this computer, and this computer forgets it too.
-    on(T.HUB_BT, (m) => m.unpair && this.forget(true));
+    // Forget on the phone: it forgot this computer (the Call sound plugin forgets it too); a Save's exception goes.
+    on(T.HUB_BT, (m) => m.unpair && this.emit('unasked'));
     on(T.CALL_STATE, (m) => this.onCall(m));
-    on(T.SHARE_OFFER, (m) => { if (this.share) { this.share.onOffer(m); this.share.host(); } });
-    on(T.SHARE_SET, (m) => this.share && this.share.act('serve', { on: !!m.serve })); // switched on the phone
     for (const t of Object.keys(ANSWERS)) on(t, (m) => this.onAnswer(m));
   }
 
@@ -149,32 +131,28 @@ class PhoneHub extends EventEmitter {
     this.call = null;
     this.unread = 0;
     this.policy();
-    this.applyAudio();
-    if (this.share) this.share.started();
     this.emit('change');
   }
 
   stopped() {
     this.emit('unasked'); // Stop: the Save's files may no longer arrive on this session
-    if (this.share) this.share.stopped();
     const had = this.call;
     this.state = null;
     this.call = null;
-    this.applyAudio();
-    if (had) this.emit('call', null, had);
+    if (had) { this.emit('call', null, had); Hooks.emit('phoneCall', null, had); }
     this.emit('change');
   }
 
   policy() {
     const s = this.settings;
-    this.server.sendToClient({ t: T.HUB_POLICY, calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(this.makeAudio && s.calls && s.callAudio) }); // bt: be this computer's hands-free (none on a Mac)
+    this.server.sendToClient({ t: T.HUB_POLICY, calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(s.calls && Hooks.call('callSound')) }); // bt: be this computer's hands-free (the Call sound plugin, where it can)
   }
 
   // ---- from the window ----
 
-  // {do: 'set', what, on} | {do: 'opt', callAudio?, btDevice?} | {do: 'ask', what} | {do: 'seen'}
-  // | {do: 'send', msg} | {do: 'audio', a: 'here'|'phone'|'connect'|'check'|'settings'|'forget'} | {do: 'call', a, number?, on?}
-  // | {do: 'upload', path, paths? (none: chosen here first)} | {do: 'share', a: 'mount'|'unmount'|'auto'|'serve'|'choose'|'default', on?}
+  // {do: 'set', what, on} | {do: 'opt', callAudio?, callPause?} | {do: 'ask', what} | {do: 'seen'}
+  // | {do: 'send', msg} | {do: 'call', a, number?, on?}
+  // | {do: 'upload', path, paths? (none: chosen here first)}
   // | {do: 'copyImage', data} | {do: 'shareImage', data, name}: Photos' viewer, its picture (a data: URL)
   act(r) {
     if (!r || typeof r !== 'object') return;
@@ -185,16 +163,14 @@ class PhoneHub extends EventEmitter {
         s[r.what] = !!r.on;
         this.save();
         if (this.phone) this.policy();
-        this.applyAudio();
+        Hooks.emit('settings', 'hub'); // Call sound follows Calls
         return this.emit('change');
       case 'opt':
-        if (typeof r.callAudio === 'boolean') s.callAudio = r.callAudio;
+        if (typeof r.callAudio === 'boolean') s.callAudio = r.callAudio; // Calls › Talk and listen here (the Call sound plugin)
         if (typeof r.callPause === 'boolean') s.callPause = r.callPause; // Calls › Pause what plays here (shared/callpause.js)
-        if (typeof r.btDevice === 'string') this.btDevice(r.btDevice.slice(0, 400)); // Windows' device ids are long
         this.save();
         if (this.phone) this.policy();
-        if (typeof r.btDevice === 'string' && this.audio) { this.audio.stop(); this.audio = null; }
-        this.applyAudio();
+        Hooks.emit('settings', 'hub');
         return this.emit('change');
       case 'ask':
         if (WHAT.includes(r.what) || r.what === 'bt') this.server.sendToClient({ t: T.HUB_ASK, what: r.what });
@@ -207,12 +183,8 @@ class PhoneHub extends EventEmitter {
         return this.emit('change');
       case 'send':
         return this.ask(r.msg);
-      case 'audio':
-        return this.audioAct(String(r.a || ''));
       case 'call':
         return this.callAct(String(r.a || ''), r);
-      case 'share':
-        return this.share && this.share.act(String(r.a || ''), r);
       case 'copyImage':
         return this.copyImage(r.data);
       case 'shareImage':
@@ -361,8 +333,7 @@ class PhoneHub extends EventEmitter {
     if (!this.settings.calls || !this.phone) return;
     if (a === 'mute') {
       this.muted = !!m.on;
-      if (this.audio && this.audio.view.state === 'ready' && this.audio.view.canMute !== false) this.audio.mute(this.muted);
-      else this.server.sendToClient({ t: T.CALL_DO, a: 'mute', on: this.muted });
+      if (!Hooks.call('callMute', this.muted)) this.server.sendToClient({ t: T.CALL_DO, a: 'mute', on: this.muted });
       return this.emit('change');
     }
     if (a === 'dial') {
@@ -385,7 +356,6 @@ class PhoneHub extends EventEmitter {
     if (st === 'idle') {
       this.call = null;
       this.muted = false;
-      if (was && this.audio) this.audio.idle(); // the microphone as it was, the next call here again
       if (was) this.ended = { ...was, missed: was.state === 'ringing' && was.dir === 'in', at: Date.now() };
     } else {
       const same = was && was.state === st;
@@ -402,18 +372,8 @@ class PhoneHub extends EventEmitter {
         app: str(m.app, 60), // a call in an app (WhatsApp, Instagram…): its name; '' for the phone line
       };
     }
-    // A call under way with the hands-free link up: its sound comes here (the phone may keep it
-    // on itself when the call started there), unless it was sent to the phone during this call.
-    if (st === 'offhook' && (!was || was.state !== 'offhook')) {
-      this.pulled = false;
-      setTimeout(() => {
-        const v = this.audio && this.audio.view;
-        if (!this.call || this.call.state !== 'offhook' || this.pulled || !v || v.state !== 'ready' || v.here || v.canMove === false) return;
-        this.pulled = true;
-        this.audio.transfer(true);
-      }, 1200);
-    }
     this.emit('call', this.call, was);
+    Hooks.emit('phoneCall', this.call, was); // the Call sound plugin: the sound here as a call starts, the microphone back as it ends
     this.emit('change');
   }
 
@@ -427,102 +387,13 @@ class PhoneHub extends EventEmitter {
     this.emit('data', m);
   }
 
-  // ---- call sound over Bluetooth ----
-
-  // The Bluetooth device the connected phone is (each phone its own: one paired before isn't this one), or set it.
-  btDevice(id) {
-    const s = this.settings;
-    const phone = this.phone && this.phone.deviceId;
-    if (id === undefined) return (phone && s.btDevices && s.btDevices[phone]) || '';
-    if (!phone) return;
-    s.btDevices = { ...(s.btDevices || {}), [phone]: id };
-    this.save();
-  }
-
-  // Running only while Calls and its Bluetooth option are on, with a phone connected.
-  applyAudio() {
-    const s = this.settings;
-    const want = !!(this.makeAudio && s.calls && s.callAudio && this.phone);
-    if (!want) {
-      this.unwatchPair();
-      if (this.audio) {
-        this.audio.stop();
-        this.audio = null;
-        this.emit('change');
-      }
-      return;
-    }
-    if (this.audio) return;
-    try {
-      this.audio = this.makeAudio({ device: () => this.btDevice(), save: (id) => this.btDevice(id) });
-    } catch (e) {
-      console.log(`[hub] call sound: ${e.message}`);
-      this.audio = null;
-      return;
-    }
-    if (!this.audio) return;
-    this.audio.on('change', () => this.emit('change'));
-    this.audio.on('address', (address) => this.phone && this.server.sendToClient({ t: T.HUB_BT, address }));
-    this.audio.start(this.state ? this.state.bt.name : '');
-  }
-
-  audioAct(a) {
-    if (!this.audio) return;
-    if (a === 'here' || a === 'phone') { this.pulled = true; this.audio.transfer(a === 'here'); }
-    else if (a === 'connect') this.audio.start(this.state ? this.state.bt.name : '');
-    else if (a === 'check') { if (this.audio.check) this.audio.check(); } // back in the window: paired meanwhile?
-    else if (a === 'settings') this.pairHere();
-    else if (a === 'forget') this.forget(false);
-  }
-
-  // This computer's Bluetooth settings, where the person pairs the phone over classic Bluetooth (the
-  // kind a call goes through; TwinDesk doesn't pair them itself); the phone is looked for until it's there.
-  pairHere() {
-    if (this.btSettings) this.btSettings();
-    this.watchPair();
-  }
-
-  // Forget: both forget each other, over classic Bluetooth and LE, so neither keeps keys the other
-  // dropped (TwinDesk's own LE link fails on those), and this computer's Bluetooth settings open to
-  // pair them again. The phone hears first: over Bluetooth LE the session may go with the pairing.
-  forget(fromPhone) {
-    this.emit('unasked'); // Forget: drop the Save exception even when this computer has no call audio
-    if (!this.audio) return;
-    if (!fromPhone && this.phone) this.server.sendToClient({ t: T.HUB_BT, address: this.audio.view.address || '', unpair: true });
-    if (this.audio.unpair) this.audio.unpair();
-    this.pairHere();
-  }
-
-  // Back from pairing: the phone looked for every few seconds for a while, and connected to as soon
-  // as it's there (callaudio's check() only looks while it isn't).
-  watchPair() {
-    clearInterval(this.pairTimer);
-    const until = Date.now() + PAIR_WATCH_MS;
-    this.pairTimer = setInterval(() => {
-      const st = this.audio && this.audio.view.state;
-      if (!st || ['ready', 'connecting', 'off'].includes(st) || Date.now() > until) return this.unwatchPair();
-      if (this.audio.check) this.audio.check();
-    }, PAIR_POLL_MS);
-    this.emit('change');
-  }
-
-  unwatchPair() {
-    if (!this.pairTimer) return;
-    clearInterval(this.pairTimer);
-    this.pairTimer = null;
-    this.emit('change');
-  }
-
   get view() {
     const s = this.settings;
     return {
-      calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callPause: !!s.callPause, btDevice: this.btDevice(),
+      calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callPause: !!s.callPause,
       connected: !!this.phone, name: this.phone ? this.phone.name : '',
       supported: !!this.state, // the phone app answered (an older one doesn't know these)
       perm: this.state, call: this.call, ended: this.ended, unread: this.unread, muted: this.muted,
-      audio: this.audio ? this.audio.view : null, canAudio: !!this.makeAudio, audioLimit: this.audioLimit, audioStore: this.audioStore,
-      btSettings: !!this.btSettings, pairWatch: !!this.pairTimer, // pairing for the calls' sound: Open Bluetooth settings, looking for the phone
-      share: this.share ? this.share.view : null,
       shareSheet: !!this.shareSheet, // Photos' Share (none on Linux)
     };
   }

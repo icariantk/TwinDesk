@@ -9,6 +9,9 @@
 //   cameraFrom(id) → true when Camera sharing took Receive's pick (Multi-device): the app keeps it otherwise
 //   terminalUnit(id) → {ready, why} of that computer's Terminal (Multi-device's Terminal page), null: none
 //   hubBackup() → true while Photo backup wants the phone to watch its library (shared/phonehub.js, hub.policy)
+//   callSound() → true where Call sound can be the phone's hands-free and Talk and listen here is on (hub.policy bt)
+//   callMute(on) → true when Call sound muted the call here (else the phone is asked to)
+//   callSoundView(), callSoundDo({a}) → Call sound's view and actions, for the call's small window (shared/callwin.js)
 // Services (ctx.app): what only an app's main has, which a plugin asks for by name; the main serves it
 // once, as it would have handed it to the feature.
 //   iphones   {link (the iPhone's session: on, send, current), near {list(), invite(id)} (Bluetooth),
@@ -19,13 +22,18 @@
 //   gamepad   the virtual controller driver, Multi-device's input lanes (shared/plugins/pad-share)
 //   camera    Camera's switch, the link or the mesh (shared/plugins/cam-share)
 //   phoneLink the phone's session as Calls and Messages have it, USB debugging, the cable (shared/plugins/phone-internet),
-//             the file receiver, what the phone said it can, hub.policy (shared/plugins/photo-backup)
+//             the file receiver, what the phone said it can, hub.policy (shared/plugins/photo-backup), the shared
+//             folders' mounter, chooser, default folder, certificate and Wi-Fi Direct (shared/plugins/phone-folders),
+//             callaudio.js's maker, Bluetooth settings and a Save's unasked() (shared/plugins/call-sound)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
 //             Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.
 //   settings(section)   the app's settings changed there by something else (a pair's sync, a pair switch,
-//                       its own page's switch that a plugin's feature hangs on)
+//                       its own page's switch that a plugin's feature hangs on; 'drive': the folders shared
+//                       with devices, which Phone folders offers the phone again)
 //   phoneUnit(unit)     Multi-device: a new phone's stack (PhoneSet's onUnit)
+//   phoneCall(now, was) a phone call started, changed or ended (shared/phonehub.js): Call sound moves its sound
+//   callSound()         Call sound's view changed: the call's small window draws it again
 //   forgotten(id?)      the device in session forgotten (Connection's Forget): what it was let in to goes
 //   termNames(ids)      Multi-device: those computers' nicknames changed (shared/term-names.js)
 'use strict';

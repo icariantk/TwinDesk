@@ -259,7 +259,7 @@ function normalize(s) {
       calls: bool(hub.calls, false), messages: bool(hub.messages, false), media: bool(hub.media, false), files: bool(hub.files, false),
       callAudio: bool(hub.callAudio, true), btDevices: btDevices(hub.btDevices),
       callPause: bool(hub.callPause, false), // pause what plays here during a call (shared/callpause.js)
-      // Shared folders (shared/foldershare.js), both ways, off until switched on.
+      // Shared folders (shared/plugins/phone-folders/foldershare.js), both ways, off until switched on.
       shareMount: bool(hub.shareMount, false), shareServe: bool(hub.shareServe, false), shareFolder: typeof hub.shareFolder === 'string' ? hub.shareFolder.slice(0, 1000) : '',
       tether: bool(hub.tether, false), // Internet over USB (the Phone internet plugin)
       phoneNet: bool(hub.phoneNet, false), // the phone’s internet here (the Phone internet plugin, #361)
