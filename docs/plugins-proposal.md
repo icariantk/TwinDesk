@@ -62,9 +62,9 @@ same `phoneLink` serves it the file receiver, what the phone said it can and `hu
 folders (`foldershare.js` and Phone Files' Shared folders card): `phoneLink` serves its options (`folders()`), the
 folders shared with the phone reach it as the app's `settings` event for `drive`, and the hub is no longer loaded for
 them. Every plugin now says where it shows (`places`, in its window script or its manifest), so turning it on or off
-lights that up; a page not in the sidebar (a phone's while a computer is picked, the Deck without tiles) shows a copy
-of its tab where it would be, glowing, that folds away, and a note names it; Plugins glows only when none of its pages
-is in the window. Then Call sound (this computer as the phone's hands-free over Bluetooth, out of the hub): the
+lights that up, the same way for every plugin (CLAUDE.md): on, its tabs slide in and glow; off, red with a line
+through, a tab that goes folding away; a tab not in the sidebar (a phone's while a computer is picked, the Deck
+without tiles) as a copy where it would be, with a note naming it; Plugins glows only when none is in the window. Then Call sound (this computer as the phone's hands-free over Bluetooth, out of the hub): the
 plugin runs it, its pairing watch and Forget, moves a call's sound here as it starts (the app's `phoneCall` event),
 and answers hub.policy's `bt` and Mute through hooks. Each system's `callaudio.js` stays where it is (its native
 helper is found from where the app is installed); the main serves only its maker, as it does the controller driver.

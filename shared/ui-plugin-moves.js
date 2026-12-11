@@ -1,12 +1,16 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // A plugin turned on or off (the Plugins page, its page's switch, another device): the sidebar shows where it
-// happened. A page it brings slides in and glows; a page it takes away folds up and fades; a page it adds to
-// or takes from (Camera for Camera sharing, Phone, Audio and General for Phone media) glows, green on and grey
-// off. The sidebar scrolls to the first one. Its pages: TdPlugin(id).places([...]) (shared/plugin-ui.js), its
-// manifest's places (plugins without a window script: the Deck's), and its own page in the sidebar ('plugin-<id>',
-// shared/ui-plugins.js). One that isn't in the sidebar now (Photos while a computer is picked, the Deck without
-// tiles): a copy of its tab shows where it would be, glows, and folds away, and a note says what changed and on
-// which pages. None of them anywhere: Plugins glows, with the note. With less motion asked for, only the glow.
+// happened, the same way for every plugin (CLAUDE.md, Plugins: the sidebar animation):
+//   on   its tab slides in and glows in the accent colour. A tab that was there already does the same; one
+//        that isn't in the sidebar (Photos while a computer is picked, the Deck without tiles): a copy of it
+//        slides in where it would be, glows, and fades away.
+//   off  its tab turns red with a line through it. A tab that goes, or isn't in the sidebar: a copy where it
+//        is (or would be) folds away. A tab that stays (Camera for Camera sharing): the tab itself, no copy.
+// A tab has one copy at most: turned on and off quickly, the newer replaces the older. The sidebar scrolls to
+// the first. Its tabs: TdPlugin(id).places([...]) (shared/plugin-ui.js), its manifest's places (plugins without
+// a window script: the Deck's), and its own page ('plugin-<id>', shared/ui-plugins.js). A tab not in the sidebar
+// also gets a note naming it; none of its tabs in the window at all: Plugins glows, with the note. With less
+// motion asked for: the glow and the red, no sliding or folding.
 // Every window (Mac, PC and Linux, both modes): it reads the sidebar's buttons (.nav-item, aria-controls
 // "page-<id>"), whoever drew them, on the frame after the state that changed it.
 'use strict';
@@ -26,37 +30,39 @@
   const places = (id) => [...new Set([...((window.TdPlugin && window.TdPlugin.places && window.TdPlugin.places[id]) || []), ...((info.get(id) || {}).places || []), 'plugin-' + id])];
   const label = (b) => { const l = b && b.querySelector && b.querySelector('.label'); return String(((l || b) && (l || b).textContent) || '').replace(/\s+/g, ' ').trim(); }; // its name, not its New pill
 
+  const LOOKS = ['td-move-in', 'td-move-strike'];
   const play = (el, cls) => {
-    el.classList.remove('td-move-in', 'td-move-on', 'td-move-off');
+    el.classList.remove(...LOOKS);
     void el.offsetWidth; // the same one again: from the start
     el.classList.add(cls);
     setTimeout(() => el.classList.remove(cls), 2400);
   };
-  // Gone from the sidebar: a copy where it was folds up and fades, then goes.
-  const ghost = (li, at = li) => {
+  // A copy of a tab, before `at` (the tab, or its outermost hidden group): one per page, the newer replacing
+  // the older; gone when its animation ends.
+  const copies = new Map(); // page id → its copy now
+  const copy = (page, li, at, cls) => {
+    const old = copies.get(page);
+    if (old) old.remove();
     const g = li.cloneNode(true);
     g.hidden = false;
-    g.classList.add('td-move-out');
+    g.classList.remove(...LOOKS);
+    g.classList.add(...cls);
     g.setAttribute('aria-hidden', 'true');
     for (const x of [g, ...g.querySelectorAll('*')]) { x.removeAttribute('id'); x.removeAttribute('aria-controls'); x.removeAttribute('role'); x.tabIndex = -1; }
     at.before(g);
-    const done = () => g.remove();
+    copies.set(page, g);
+    const done = () => { g.remove(); if (copies.get(page) === g) copies.delete(page); };
     g.addEventListener('animationend', (e) => { if (/^td-move-(fold|peek)$/.test(e.animationName)) done(); }); // not its glow's end
     setTimeout(done, 3200);
+    if (g.getClientRects && !g.getClientRects().length) { done(); return null; } // hidden by a style too: none
     return g;
   };
-
-  // Not in the sidebar now: a copy of its tab, where it would be (before its outermost hidden group), glows
-  // and folds away. Hidden some other way (by a style): no copy.
-  const peek = (b, on) => {
+  const dropCopy = (page) => { const g = copies.get(page); if (g) { g.remove(); copies.delete(page); } };
+  // Where a tab not in the sidebar would be: before its outermost hidden group.
+  const hiddenTop = (b) => {
     let top = b.closest('[hidden]');
     for (let up = top && top.parentElement; up && up.closest && up.closest('[hidden]'); up = top.parentElement) top = up.closest('[hidden]');
-    if (!top || !top.before) return null;
-    const g = ghost(b.parentElement, top);
-    g.classList.remove('td-move-out');
-    g.classList.add('td-move-peek', on ? 'td-move-peek-on' : 'td-move-peek-off');
-    if (g.getClientRects && !g.getClientRects().length) { g.remove(); return null; }
-    return g;
+    return top && top.before ? top : null;
   };
 
   // Nothing of it in the sidebar now: a note by the sidebar, for a few seconds.
@@ -76,9 +82,9 @@
   function moved(changes) {
     let first = null;
     for (const { id, on } of changes) {
-      let here = false; // something of it in the sidebar lit up
-      let peeked = false; // a copy of a tab not in the sidebar shown
-      const elsewhere = []; // its pages not in the sidebar now: their names
+      let here = false; // a tab of it in the sidebar lit up
+      let any = false; // or a copy of one
+      const elsewhere = []; // its tabs not in the sidebar now: their names
       for (const page of places(id)) {
         const b = button(page);
         if (!b || !b.parentElement) continue;
@@ -86,17 +92,23 @@
         const before = !!seen.get(page);
         const after = shown(b);
         let el = null;
-        if (!before && after) { play(li, 'td-move-in'); el = li; }
-        else if (before && !after) el = ghost(li);
-        else if (after) { play(li, on ? 'td-move-on' : 'td-move-off'); el = li; }
-        else if (label(b)) { elsewhere.push(label(b)); el = peek(b, on); peeked = peeked || !!el; }
-        if (el && (before || after)) here = true;
-        if (el && !first) first = el;
+        if (on && after) { dropCopy(page); play(li, 'td-move-in'); el = li; } // brought, or added to
+        else if (!on && after) { dropCopy(page); play(li, 'td-move-strike'); el = li; } // taken from: it stays
+        else if (!on && before) el = copy(page, li, li, ['td-move-out']); // taken away
+        else {
+          const top = hiddenTop(b); // not in the sidebar: a copy where it would be
+          if (top) el = copy(page, li, top, on ? ['td-move-peek'] : ['td-move-out']);
+          if (label(b)) elsewhere.push(label(b));
+        }
+        if (!el) continue;
+        any = true;
+        if (before || after) here = true;
+        if (!first) first = el;
       }
       if (here) continue;
-      // None of it here now: a copy of its tab (above), or Plugins glows (where it's switched); the note says where.
+      // None of it here now: the note says where; nothing at all lit: Plugins glows (where it's switched).
       const pb = button('plugins');
-      if (!peeked && pb && pb.parentElement && shown(pb)) { play(pb.parentElement, on ? 'td-move-on' : 'td-move-off'); if (!first) first = pb.parentElement; }
+      if (!any && pb && pb.parentElement && shown(pb)) { play(pb.parentElement, on ? 'td-move-in' : 'td-move-strike'); if (!first) first = pb.parentElement; }
       const name = (info.get(id) || {}).name || id;
       const pages = [...new Set(elsewhere)].join(', ');
       note(pages ? tr(on ? '{name} turned on: {pages}' : '{name} turned off: {pages}', { name, pages }) : tr(on ? '{name} turned on' : '{name} turned off', { name }), on);

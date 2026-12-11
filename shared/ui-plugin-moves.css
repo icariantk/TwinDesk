@@ -1,28 +1,24 @@
 /* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
    The sidebar where a plugin turned on or off changed something (shared/ui-plugin-moves.js). */
-.td-move-in, .td-move-on, .td-move-off, .td-move-out, .td-move-peek { position: relative; border-radius: 8px; }
-.td-move-in > .nav-item, .td-move-on > .nav-item, .td-move-off > .nav-item, .td-move-out > .nav-item, .td-move-peek > .nav-item { position: relative; z-index: 0; }
-.td-move-in > .nav-item::after, .td-move-on > .nav-item::after, .td-move-off > .nav-item::after, .td-move-out > .nav-item::after, .td-move-peek > .nav-item::after {
+.td-move-in, .td-move-strike, .td-move-out, .td-move-peek { position: relative; border-radius: 8px; }
+.td-move-in > .nav-item, .td-move-strike > .nav-item, .td-move-out > .nav-item, .td-move-peek > .nav-item { position: relative; z-index: 0; }
+.td-move-in > .nav-item::after, .td-move-strike > .nav-item::after, .td-move-out > .nav-item::after, .td-move-peek > .nav-item::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
 }
 
-/* Brought: slides in from the left and glows in the accent colour. */
+/* On: its tab slides in and glows in the accent colour. */
 .td-move-in { animation: td-move-slide 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .td-move-in > .nav-item::after { animation: td-move-glow 2.2s ease-out both; --td-move: var(--accent, #0a84ff); }
-/* Added to (on): a green glow. Taken from (off): a grey one. */
-.td-move-on > .nav-item::after { animation: td-move-glow 2.2s ease-out both; --td-move: #30d158; }
-.td-move-off > .nav-item::after { animation: td-move-glow 2.2s ease-out both; --td-move: #8e8e93; }
-/* Taken away: a copy folds up and fades where it was. */
-.td-move-out { overflow: hidden; pointer-events: none; animation: td-move-fold 1.1s ease-in 0.35s both; }
-.td-move-out > .nav-item { opacity: 0.85; text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
-.td-move-out > .nav-item::after { animation: td-move-glow 1.2s ease-out both; --td-move: #ff453a; }
-/* Not in the sidebar now (Photos while a computer is picked, the Deck without tiles): a copy of its tab slides in
-   where it would be, glows green (on) or grey (off), and folds away. */
+/* On, its tab not in the sidebar: a copy slides in where it would be, glows, and fades away. */
 .td-move-peek { overflow: hidden; pointer-events: none; animation: td-move-peek 3s ease both; }
-.td-move-peek > .nav-item { opacity: 0.9; }
-.td-move-peek > .nav-item::after { animation: td-move-glow 2.4s ease-out 0.2s both; }
-.td-move-peek-on > .nav-item::after { --td-move: #30d158; }
-.td-move-peek-off > .nav-item::after { --td-move: #8e8e93; }
+.td-move-peek > .nav-item::after { animation: td-move-glow 2.4s ease-out 0.2s both; --td-move: var(--accent, #0a84ff); }
+/* Off: red, with a line through its name. Its tab gone (or not in the sidebar): a copy folds away where it was. */
+.td-move-out { overflow: hidden; pointer-events: none; animation: td-move-fold 1.1s ease-in 0.35s both; }
+.td-move-out > .nav-item, .td-move-strike > .nav-item { text-decoration: line-through; text-decoration-color: color-mix(in srgb, #ff453a 70%, transparent); }
+.td-move-out > .nav-item { opacity: 0.85; }
+.td-move-out > .nav-item::after { animation: td-move-glow 1.2s ease-out both; --td-move: #ff453a; }
+/* Off, its tab staying (Camera for Camera sharing): the tab itself, no copy. */
+.td-move-strike > .nav-item::after { animation: td-move-glow 2.2s ease-out both; --td-move: #ff453a; }
 
 @keyframes td-move-slide { from { transform: translateX(-18px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes td-move-glow {
@@ -48,13 +44,11 @@
   color: var(--text, #fff); background: var(--card, rgba(40, 40, 44, 0.96)); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
   border-left: 3px solid var(--td-move); animation: td-move-note 5s ease both;
 }
-.td-move-note-on { --td-move: #30d158; }
-.td-move-note-off { --td-move: #8e8e93; }
+.td-move-note-on { --td-move: var(--accent, #0a84ff); }
+.td-move-note-off { --td-move: #ff453a; }
 @keyframes td-move-note { 0% { opacity: 0; transform: translateY(8px); } 8%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .td-move-note { animation: none; }
-  .td-move-in, .td-move-out { animation: none; }
-  .td-move-peek { animation: none; }
-  .td-move-out { display: none; }
+  .td-move-in, .td-move-out, .td-move-peek { animation: none; }
 }

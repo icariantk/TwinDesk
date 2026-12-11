@@ -1,9 +1,10 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/ui-plugin-moves.js with a stand-in sidebar: a plugin turned off folds its own page away (a copy fades
-// where it was) and greys the pages it took from; turned on, its page slides in and the pages it adds to glow
-// green; the sidebar scrolls to the first; nothing moves for the first state, or for a state that changes no
-// plugin. A page not in the sidebar (Photos while a computer is picked): a copy of its tab glows where it would
-// be, and a note names it; none of them in the window at all: Plugins glows; a plugin's manifest places (the Deck's) light up like a window script's. Run with: node shared/test/ui-plugin-moves.js
+// shared/ui-plugin-moves.js with a stand-in sidebar, the one look every plugin has (CLAUDE.md): turned on, its
+// tabs slide in and glow; turned off, red with a line through, a tab that goes folding away as a copy where it
+// was, one that stays struck in place; the sidebar scrolls to the first; nothing moves for the first state, or
+// for a state that changes no plugin. A tab not in the sidebar (Photos while a computer is picked): a copy where
+// it would be (sliding in, or struck and folding), and a note names it; one copy per tab, toggled quickly;
+// none of them in the window at all: Plugins glows; a plugin's manifest places (the Deck's) light up like a window script's. Run with: node shared/test/ui-plugin-moves.js
 'use strict';
 
 const assert = require('assert');
@@ -95,15 +96,17 @@ function setup(ids) {
   assert.deepStrictEqual(bar.scrolled, [ghost]);
   ghost.remove();
 
-  // Phone media off: the pages it took from stay, greyed.
+  // Phone media off: the pages it took from stay, struck in place (no copy).
   push({ phonemedia: false, pads: false, power: true });
-  assert.ok(bar.li('phone').classList.contains('td-move-off') && bar.li('audio').classList.contains('td-move-off'));
+  assert.ok(bar.li('phone').classList.contains('td-move-strike') && bar.li('audio').classList.contains('td-move-strike'));
+  assert.strictEqual(bar.lis.filter((l) => l.ghost).length, 0, 'staying: no extra tab');
   assert.ok(!bar.li('overview').classList.list.length, 'not one of its places');
 
-  // Back on: Controller slides in; Phone and Audio glow green.
+  // Back on: Controller slides in, and so do Phone and Audio (the same look).
   push({ phonemedia: true, pads: true, power: true }, (b) => { b.li('controller').hidden = false; });
   assert.ok(bar.li('controller').classList.contains('td-move-in'));
-  assert.ok(bar.li('phone').classList.contains('td-move-on'));
+  assert.ok(bar.li('phone').classList.contains('td-move-in'));
+  assert.ok(!bar.li('phone').classList.contains('td-move-strike'));
   assert.strictEqual(bar.lis.filter((l) => l.ghost).length, 0);
 
   // Its own page ('plugin-<id>'), without places.
@@ -124,8 +127,7 @@ function setup(ids) {
   push({ 'photo-backup': true, spotify: true });
   push({ 'photo-backup': false, spotify: true });
   const peek = bar.lis.find((l) => l.ghost);
-  assert.ok(peek && peek.classList.contains('td-move-peek') && peek.classList.contains('td-move-peek-off'), 'a copy of its tab glows grey');
-  assert.ok(!peek.classList.contains('td-move-out'));
+  assert.ok(peek && peek.classList.contains('td-move-out'), 'a copy of its tab, struck, folds away');
   assert.strictEqual(bar.lis.indexOf(peek) + 1, bar.lis.indexOf(bar.li('media')), 'where it would be');
   assert.strictEqual(peek.hidden, false);
   assert.ok(bar.li('media').hidden && !bar.li('media').classList.list.length, 'the tab itself stays hidden');
@@ -136,11 +138,18 @@ function setup(ids) {
   assert.strictEqual(bar.notes[0].textContent, 'Photo backup turned off: Photos', 'the note names where');
   // A manifest's places: the Deck lights up for Spotify.
   push({ 'photo-backup': false, spotify: false });
-  assert.ok(bar.li('deck').classList.contains('td-move-off'));
+  assert.ok(bar.li('deck').classList.contains('td-move-strike'));
   assert.strictEqual(bar.notes.length, 1, 'shown in the sidebar: no note');
-  // Back on, still hidden: the copy glows green.
+  // Back on, still hidden: a copy slides in.
   push({ 'photo-backup': true, spotify: false });
-  assert.ok(bar.lis.find((l) => l.ghost).classList.contains('td-move-peek-on'));
+  assert.ok(bar.lis.find((l) => l.ghost).classList.contains('td-move-peek'));
+  // On and off quickly: one copy, the newest.
+  push({ 'photo-backup': false, spotify: false });
+  push({ 'photo-backup': true, spotify: false });
+  push({ 'photo-backup': false, spotify: false });
+  const copies = bar.lis.filter((l) => l.ghost);
+  assert.strictEqual(copies.length, 1, 'one copy of Photos');
+  assert.ok(copies[0].classList.contains('td-move-out'));
 }
 
 {
@@ -148,7 +157,7 @@ function setup(ids) {
   const { bar, push } = setup(['overview', 'plugins']);
   push({ 'photo-backup': true });
   push({ 'photo-backup': false });
-  assert.ok(bar.li('plugins').classList.contains('td-move-off'), 'Plugins glows instead');
+  assert.ok(bar.li('plugins').classList.contains('td-move-strike'), 'Plugins glows instead');
   assert.strictEqual(bar.notes[0].textContent, 'Photo backup turned off');
 }
 
