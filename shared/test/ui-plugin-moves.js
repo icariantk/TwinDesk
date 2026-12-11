@@ -59,17 +59,20 @@ function setup(ids) {
   const bar = sidebar(ids);
   let listener = null;
   const frames = [];
+  const timers = new Map(); // id → {fn, ms}
+  let nextTimer = 0;
   const ctx = {
     document: bar.doc,
     window: null,
     requestAnimationFrame: (fn) => frames.push(fn),
-    setTimeout: () => 0,
+    setTimeout: (fn, ms) => { nextTimer += 1; timers.set(nextTimer, { fn, ms }); return nextTimer; },
+    clearTimeout: (t) => { timers.delete(t); },
     matchMedia: () => ({ matches: false }),
     addEventListener: () => {},
   };
   ctx.window = ctx;
   ctx.macshare = { onState: (fn) => { listener = fn; } };
-  ctx.TdPlugin = { places: { phonemedia: ['phone', 'audio'], pads: ['controller'], 'photo-backup': ['media'] } };
+  ctx.TdPlugin = { places: { phonemedia: ['phone', 'audio'], pads: ['controller'], 'photo-backup': ['media'], calls: ['calls'] } };
   vm.runInNewContext(SRC, ctx);
   // A state: the window draws it (its own listener), then the frame.
   const manifest = { 'photo-backup': { name: 'Photo backup' }, spotify: { name: 'Spotify', places: ['deck'] } };
@@ -78,11 +81,16 @@ function setup(ids) {
     if (draw) draw(bar);
     while (frames.length) frames.shift()();
   };
-  return { bar, push };
+  // Time passes (up to the wait for a plugin turned on, not the animations' own ends).
+  const wait = () => {
+    for (const [k, t] of [...timers]) if (t.ms <= 300) { timers.delete(k); t.fn(); }
+    while (frames.length) frames.shift()();
+  };
+  return { bar, push, wait };
 }
 
 {
-  const { bar, push } = setup(['overview', 'phone', 'audio', 'controller', 'plugin-power']);
+  const { bar, push, wait } = setup(['overview', 'phone', 'audio', 'controller', 'plugin-power']);
   // First state: nothing moves.
   push({ phonemedia: true, pads: true, power: true });
   assert.ok(bar.lis.every((l) => !l.classList.list.length && !l.ghost));
@@ -104,7 +112,9 @@ function setup(ids) {
 
   // Back on: Controller slides in, and so do Phone and Audio (the same look).
   push({ phonemedia: true, pads: true, power: true }, (b) => { b.li('controller').hidden = false; });
-  assert.ok(bar.li('controller').classList.contains('td-move-in'));
+  assert.ok(!bar.li('controller').classList.contains('td-move-in'), 'turned on: shown at the next state, not yet');
+  wait();
+  assert.ok(bar.li('controller').classList.contains('td-move-in'), 'or a moment later');
   assert.ok(bar.li('phone').classList.contains('td-move-in'));
   assert.ok(!bar.li('phone').classList.contains('td-move-strike'));
   assert.strictEqual(bar.lis.filter((l) => l.ghost).length, 0);
@@ -121,7 +131,7 @@ function setup(ids) {
 
 {
   // Photos is a phone's page: not in the sidebar while a computer is picked.
-  const { bar, push } = setup(['overview', 'media', 'deck', 'plugins']);
+  const { bar, push, wait } = setup(['overview', 'media', 'deck', 'plugins']);
   bar.li('media').hidden = true;
   bar.li('media').text = 'Photos';
   push({ 'photo-backup': true, spotify: true });
@@ -142,20 +152,54 @@ function setup(ids) {
   assert.strictEqual(bar.notes.length, 1, 'shown in the sidebar: no note');
   // Back on, still hidden: a copy slides in.
   push({ 'photo-backup': true, spotify: false });
+  wait();
   assert.ok(bar.lis.find((l) => l.ghost).classList.contains('td-move-peek'));
   // On and off quickly: one copy, the newest.
   push({ 'photo-backup': false, spotify: false });
   push({ 'photo-backup': true, spotify: false });
   push({ 'photo-backup': false, spotify: false });
+  wait();
   const copies = bar.lis.filter((l) => l.ghost);
   assert.strictEqual(copies.length, 1, 'one copy of Photos');
   assert.ok(copies[0].classList.contains('td-move-out'));
 }
 
 {
+  // A tab that shows only once its plugin has said its state (Calls: hidden(s) is !state), which comes in the state
+  // after the one that says it runs: turned on, the tab itself slides in, with no copy and no note.
+  const { bar, push, wait } = setup(['overview', 'calls', 'plugins']);
+  bar.li('calls').text = 'Calls';
+  const calls = bar.li('calls');
+  push({ calls: true });
+  push({ calls: false }, (b) => { b.li('calls').hidden = true; });
+  const out = bar.lis.find((l) => l.ghost);
+  assert.ok(out && out.classList.contains('td-move-out'), 'off: a copy folds away where it was');
+  out.remove();
+  const notes = bar.notes.length;
+  push({ calls: true }); // runs, but no state yet: still hidden
+  assert.ok(calls.hidden && !bar.lis.some((l) => l.ghost), 'not decided at the state that says it runs');
+  push({ calls: true }, (b) => { b.li('calls').hidden = false; }); // its state: the tab shows
+  assert.ok(calls.classList.contains('td-move-in'), 'the tab itself slides in');
+  assert.ok(!bar.lis.some((l) => l.ghost), 'no copy');
+  assert.strictEqual(bar.notes.length, notes, 'no note: it shows in the sidebar');
+  wait();
+  assert.ok(!bar.lis.some((l) => l.ghost), 'the wait finds nothing left to do');
+
+  // Negative: turned on and off again before the next state: only its off.
+  push({ calls: false }, (b) => { b.li('calls').hidden = true; });
+  bar.lis.filter((l) => l.ghost).forEach((g) => g.remove());
+  calls.classList.remove('td-move-in', 'td-move-strike');
+  push({ calls: true });
+  push({ calls: false });
+  wait();
+  assert.ok(!calls.classList.contains('td-move-in') && !bar.lis.some((l) => l.ghost && l.classList.contains('td-move-peek')), 'no slide-in for one that went again');
+}
+
+{
   // None of its pages in this window at all: Plugins glows, and the note says it.
-  const { bar, push } = setup(['overview', 'plugins']);
+  const { bar, push, wait } = setup(['overview', 'plugins']);
   push({ 'photo-backup': true });
+  wait();
   push({ 'photo-backup': false });
   assert.ok(bar.li('plugins').classList.contains('td-move-strike'), 'Plugins glows instead');
   assert.strictEqual(bar.notes[0].textContent, 'Photo backup turned off');

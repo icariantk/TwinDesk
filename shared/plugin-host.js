@@ -444,6 +444,9 @@ class PluginHost {
           if (p.live === live) live.stops.push(() => ret.dispose());
           else this._safe(p, () => ret.dispose()); // stopped before it finished starting
         }
+        // Started: its state now (one that waited for the app has none at the push that said it runs, and its
+        // tabs may show only with it: the sidebar's animation waits for this one, shared/ui-plugin-moves.js).
+        if (p.live === live) this.push();
       }, (e) => this._fail(p, e));
       this.log(`[plugins] ${p.m.id} ${p.m.version} on (${p.fit.granted.join(', ') || 'no capabilities'})`);
       return true;

@@ -6,7 +6,8 @@
 //        slides in where it would be, glows, and fades away.
 //   off  its tab turns red with a line through it. A tab that goes, or isn't in the sidebar: a copy where it
 //        is (or would be) folds away. A tab that stays (Camera for Camera sharing): the tab itself, no copy.
-// A tab has one copy at most: turned on and off quickly, the newer replaces the older. The sidebar scrolls to
+// A tab has one copy at most: turned on and off quickly, the newer replaces the older. Turned on: shown at the state
+// after (or 300 ms later), once the plugin has said its state, which some tabs need to show (Calls). The sidebar scrolls to
 // the first. Its tabs: TdPlugin(id).places([...]) (shared/plugin-ui.js), its manifest's places (plugins without
 // a window script: the Deck's), and its own page ('plugin-<id>', shared/ui-plugins.js). A tab not in the sidebar
 // also gets a note naming it; none of its tabs in the window at all: Plugins glows, with the note. With less
@@ -116,15 +117,29 @@
     if (first && first.scrollIntoView) first.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
+  // Turned on: a plugin's tabs may show only once it has said its state (Calls, Messages: after the app served
+  // them), which comes in the next state. So one turned on is shown at that next state, or after WAIT_ON_MS.
+  const WAIT_ON_MS = 300;
+  let waiting = []; // {id, on: true}, turned on at the last state
+  let waitTimer = null;
+  const later = () => { waitTimer = null; requestAnimationFrame(() => { const r = waiting.splice(0); if (r.length) moved(r); look(); }); };
+
   api.onState((s) => {
     const list = (s && s.plugins && s.plugins.list) || [];
     const now = new Map(list.map((p) => [p.id, !!p.running]));
     info = new Map(list.map((p) => [p.id, { name: p.name, places: Array.isArray(p.places) ? p.places : [] }]));
     const changes = was ? [...now].filter(([id, on]) => was.has(id) && was.get(id) !== on).map(([id, on]) => ({ id, on })) : [];
     was = now;
+    // Turned on at the last state: shown now. Off again meanwhile: only its off.
+    const offs = new Set(changes.filter((c) => !c.on).map((c) => c.id));
+    const ready = waiting.splice(0).filter((c) => !offs.has(c.id));
+    if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
+    const ons = changes.filter((c) => c.on);
+    if (ons.length) { waiting = ons; waitTimer = setTimeout(later, WAIT_ON_MS); }
     // After the window has drawn this state (its own listener, before or after this one).
     requestAnimationFrame(() => {
-      if (changes.length) moved(changes);
+      const go = [...ready, ...changes.filter((c) => !c.on)];
+      if (go.length) moved(go);
       look();
     });
   });
