@@ -4,8 +4,9 @@
 // or takes from (Camera for Camera sharing, Phone, Audio and General for Phone media) glows, green on and grey
 // off. The sidebar scrolls to the first one. Its pages: TdPlugin(id).places([...]) (shared/plugin-ui.js), its
 // manifest's places (plugins without a window script: the Deck's), and its own page in the sidebar ('plugin-<id>',
-// shared/ui-plugins.js). None of them in the sidebar now (Photos while a computer is picked): Plugins glows instead,
-// and a note says what changed and on which pages. With less motion asked for, only the glow.
+// shared/ui-plugins.js). One that isn't in the sidebar now (Photos while a computer is picked, the Deck without
+// tiles): a copy of its tab shows where it would be, glows, and folds away, and a note says what changed and on
+// which pages. None of them anywhere: Plugins glows, with the note. With less motion asked for, only the glow.
 // Every window (Mac, PC and Linux, both modes): it reads the sidebar's buttons (.nav-item, aria-controls
 // "page-<id>"), whoever drew them, on the frame after the state that changed it.
 'use strict';
@@ -23,7 +24,7 @@
   const shown = (b) => !!b && !b.closest('[hidden]') && b.getClientRects().length > 0;
   const look = () => { seen = new Map(items().map((b) => [pageOf(b), shown(b)])); };
   const places = (id) => [...new Set([...((window.TdPlugin && window.TdPlugin.places && window.TdPlugin.places[id]) || []), ...((info.get(id) || {}).places || []), 'plugin-' + id])];
-  const label = (b) => String((b && b.textContent) || '').replace(/\s+/g, ' ').trim();
+  const label = (b) => { const l = b && b.querySelector && b.querySelector('.label'); return String(((l || b) && (l || b).textContent) || '').replace(/\s+/g, ' ').trim(); }; // its name, not its New pill
 
   const play = (el, cls) => {
     el.classList.remove('td-move-in', 'td-move-on', 'td-move-off');
@@ -32,16 +33,29 @@
     setTimeout(() => el.classList.remove(cls), 2400);
   };
   // Gone from the sidebar: a copy where it was folds up and fades, then goes.
-  const ghost = (li) => {
+  const ghost = (li, at = li) => {
     const g = li.cloneNode(true);
     g.hidden = false;
     g.classList.add('td-move-out');
     g.setAttribute('aria-hidden', 'true');
     for (const x of [g, ...g.querySelectorAll('*')]) { x.removeAttribute('id'); x.removeAttribute('aria-controls'); x.removeAttribute('role'); x.tabIndex = -1; }
-    li.before(g);
+    at.before(g);
     const done = () => g.remove();
-    g.addEventListener('animationend', done);
-    setTimeout(done, 2000);
+    g.addEventListener('animationend', (e) => { if (/^td-move-(fold|peek)$/.test(e.animationName)) done(); }); // not its glow's end
+    setTimeout(done, 3200);
+    return g;
+  };
+
+  // Not in the sidebar now: a copy of its tab, where it would be (before its outermost hidden group), glows
+  // and folds away. Hidden some other way (by a style): no copy.
+  const peek = (b, on) => {
+    let top = b.closest('[hidden]');
+    for (let up = top && top.parentElement; up && up.closest && up.closest('[hidden]'); up = top.parentElement) top = up.closest('[hidden]');
+    if (!top || !top.before) return null;
+    const g = ghost(b.parentElement, top);
+    g.classList.remove('td-move-out');
+    g.classList.add('td-move-peek', on ? 'td-move-peek-on' : 'td-move-peek-off');
+    if (g.getClientRects && !g.getClientRects().length) { g.remove(); return null; }
     return g;
   };
 
@@ -62,11 +76,11 @@
   function moved(changes) {
     let first = null;
     for (const { id, on } of changes) {
-      let lit = false;
+      let here = false; // something of it in the sidebar lit up
+      let peeked = false; // a copy of a tab not in the sidebar shown
       const elsewhere = []; // its pages not in the sidebar now: their names
       for (const page of places(id)) {
         const b = button(page);
-        if (b && !shown(b) && !seen.get(page) && label(b)) elsewhere.push(label(b));
         if (!b || !b.parentElement) continue;
         const li = b.parentElement;
         const before = !!seen.get(page);
@@ -75,13 +89,14 @@
         if (!before && after) { play(li, 'td-move-in'); el = li; }
         else if (before && !after) el = ghost(li);
         else if (after) { play(li, on ? 'td-move-on' : 'td-move-off'); el = li; }
-        if (el) lit = true;
+        else if (label(b)) { elsewhere.push(label(b)); el = peek(b, on); peeked = peeked || !!el; }
+        if (el && (before || after)) here = true;
         if (el && !first) first = el;
       }
-      if (lit) continue;
-      // None of it here now: Plugins glows (where it's switched), and the note says where it shows.
+      if (here) continue;
+      // None of it here now: a copy of its tab (above), or Plugins glows (where it's switched); the note says where.
       const pb = button('plugins');
-      if (pb && pb.parentElement && shown(pb)) { play(pb.parentElement, on ? 'td-move-on' : 'td-move-off'); if (!first) first = pb.parentElement; }
+      if (!peeked && pb && pb.parentElement && shown(pb)) { play(pb.parentElement, on ? 'td-move-on' : 'td-move-off'); if (!first) first = pb.parentElement; }
       const name = (info.get(id) || {}).name || id;
       const pages = [...new Set(elsewhere)].join(', ');
       note(pages ? tr(on ? '{name} turned on: {pages}' : '{name} turned off: {pages}', { name, pages }) : tr(on ? '{name} turned on' : '{name} turned off', { name }), on);

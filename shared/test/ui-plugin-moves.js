@@ -2,8 +2,8 @@
 // shared/ui-plugin-moves.js with a stand-in sidebar: a plugin turned off folds its own page away (a copy fades
 // where it was) and greys the pages it took from; turned on, its page slides in and the pages it adds to glow
 // green; the sidebar scrolls to the first; nothing moves for the first state, or for a state that changes no
-// plugin. None of its pages in the sidebar (Photos while a computer is picked): Plugins glows and a note names
-// them; a plugin's manifest places (the Deck's) light up like a window script's. Run with: node shared/test/ui-plugin-moves.js
+// plugin. A page not in the sidebar (Photos while a computer is picked): a copy of its tab glows where it would
+// be, and a note names it; none of them in the window at all: Plugins glows; a plugin's manifest places (the Deck's) light up like a window script's. Run with: node shared/test/ui-plugin-moves.js
 'use strict';
 
 const assert = require('assert');
@@ -123,14 +123,33 @@ function setup(ids) {
   bar.li('media').text = 'Photos';
   push({ 'photo-backup': true, spotify: true });
   push({ 'photo-backup': false, spotify: true });
-  assert.ok(bar.li('plugins').classList.contains('td-move-off'), 'Plugins glows instead');
-  assert.ok(!bar.li('media').classList.list.length);
+  const peek = bar.lis.find((l) => l.ghost);
+  assert.ok(peek && peek.classList.contains('td-move-peek') && peek.classList.contains('td-move-peek-off'), 'a copy of its tab glows grey');
+  assert.ok(!peek.classList.contains('td-move-out'));
+  assert.strictEqual(bar.lis.indexOf(peek) + 1, bar.lis.indexOf(bar.li('media')), 'where it would be');
+  assert.strictEqual(peek.hidden, false);
+  assert.ok(bar.li('media').hidden && !bar.li('media').classList.list.length, 'the tab itself stays hidden');
+  assert.ok(!bar.li('plugins').classList.list.length, 'Plugins doesn’t glow: the tab shows where');
+  assert.deepStrictEqual(bar.scrolled, [peek]);
+  peek.remove();
   assert.strictEqual(bar.notes.length, 1);
   assert.strictEqual(bar.notes[0].textContent, 'Photo backup turned off: Photos', 'the note names where');
   // A manifest's places: the Deck lights up for Spotify.
   push({ 'photo-backup': false, spotify: false });
   assert.ok(bar.li('deck').classList.contains('td-move-off'));
   assert.strictEqual(bar.notes.length, 1, 'shown in the sidebar: no note');
+  // Back on, still hidden: the copy glows green.
+  push({ 'photo-backup': true, spotify: false });
+  assert.ok(bar.lis.find((l) => l.ghost).classList.contains('td-move-peek-on'));
+}
+
+{
+  // None of its pages in this window at all: Plugins glows, and the note says it.
+  const { bar, push } = setup(['overview', 'plugins']);
+  push({ 'photo-backup': true });
+  push({ 'photo-backup': false });
+  assert.ok(bar.li('plugins').classList.contains('td-move-off'), 'Plugins glows instead');
+  assert.strictEqual(bar.notes[0].textContent, 'Photo backup turned off');
 }
 
 // Every bundled plugin says where it shows, so turning it on or off lights something up: its own page, its manifest's
