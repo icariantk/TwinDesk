@@ -2885,4 +2885,5 @@
   "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "Portapapeles, notificaciones, archivos y llamadas en una página, lo más reciente primero, con lo que esta ventana ya tiene.",
   "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "Mosaicos en tu teléfono o en un dispositivo de TwinDesk Web que ejecutan atajos, multimedia, sonido, ventanas y más en este ordenador.",
   "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.": "Las apps de un teléfono Android en esta computadora, cada una abierta en su propia ventana, y apps de Android (.apk) instaladas en el teléfono desde aquí.",
+  "A desktop alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "Un aviso en el escritorio cuando la batería de un teléfono conectado baja al 15 % o llega al 100 % mientras se carga.",
 });

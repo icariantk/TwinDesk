@@ -105,6 +105,11 @@ Then Phone apps (an Android phone's Apps page and Install Apps, .apk files over 
 installer (`shared/plugins/phone-apps/install.js`, was `shared/apkinstall.js`) and what it shows; each main serves only
 the phone's bridge now (`phoneLink.apps()`). The phone's windows, its app list with icons and the right-click menu stay
 the app's, as the Phone page opens apps with them too. General › Modules' Phone apps became the plugin's on and off.
+Then Phone battery alerts (a desktop alert when a phone's battery falls to 15% or is full while charging): the plugin
+holds the watch (`shared/plugins/battery-alerts/watch.js`, was `shared/battery-alerts.js`) and its switch on the
+Notifications page, which stays the app's setting (`settings.notifs.batteryAlerts`, synced by pairs). The mains still
+hear the phones, each their own way, and tell it through the `phoneBattery` hook; `hud.window()` shows the window
+when an alert is clicked.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

@@ -896,24 +896,18 @@ app.whenReady().then(() => {
 
   svc.phone = new Phone({ server: peer, raw: server, discovery, pairing });
   svc.phone.on('change', pushState);
-  // Phone battery on this Mac (shared/battery-alerts.js): phone.info already carries the level.
-  {
-    const { createPhoneBatteryWatch, showMacNotification } = require('../shared/battery-alerts.js');
-    svc.batteryAlerts = createPhoneBatteryWatch({
-      getEnabled: () => !!(settings.notifs && settings.notifs.batteryAlerts),
-      notify: (alert) => showMacNotification(alert, { Notification, t, onClick: () => showWindow() }),
-    });
-    peer.on('client', (ctx) => {
-      if (ctx && P.isPhoneOs(ctx.os)) svc.batteryAlerts.begin(ctx);
-      else svc.batteryAlerts.reset();
-    });
-    peer.on('closed', (ctx) => ctx && P.isPhoneOs(ctx.os) && svc.batteryAlerts.end(ctx));
-    peer.on(`t:${P.T.PHONE_INFO}`, (msg, ctx) => {
-      if (ctx && ctx === peer.current && ctx.authed !== false && ctx.released !== true && P.isPhoneOs(ctx.os)) {
-        svc.batteryAlerts.info(msg, ctx);
-      }
-    });
-  }
+  // Phone battery on this Mac (the Phone battery alerts plugin, shared/plugins/battery-alerts): phone.info already
+  // carries the level.
+  peer.on('client', (ctx) => {
+    if (ctx && P.isPhoneOs(ctx.os)) Hooks.call('phoneBattery', 'begin', ctx);
+    else Hooks.call('phoneBattery', 'reset');
+  });
+  peer.on('closed', (ctx) => ctx && P.isPhoneOs(ctx.os) && Hooks.call('phoneBattery', 'end', ctx));
+  peer.on(`t:${P.T.PHONE_INFO}`, (msg, ctx) => {
+    if (ctx && ctx === peer.current && ctx.authed !== false && ctx.released !== true && P.isPhoneOs(ctx.os)) {
+      Hooks.call('phoneBattery', 'info', msg, ctx);
+    }
+  });
   // The phone's Keyboard page names this Mac's hotkey (double-tap = everything back here).
   peer.on('client', (ctx) => P.isPhoneOs(ctx.os) && peer.sendToClient({ t: 'phone.mac', hotkey: P.hotkeyName(settings.keys.hotkey || P.HOTKEY_MAC) }));
   // The phone's screen, input, clipboard and app windows, through wireless debugging.
@@ -1100,7 +1094,7 @@ app.whenReady().then(() => {
   Hooks.emit('deckPhone', peer);
   // ReZume and other plugins (shared/plugins/rezume): what only this Mac has, served once (shared/app-hooks.js).
   // ReZume's offers show in the Dock too (a Dock icon of their app, dockstub.js).
-  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o) });
+  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o), window: () => showWindow() }); // window(): Phone battery alerts' click
   Hooks.serve('rezume', {
     link: {
       on: (t, fn) => peer.on(`t:${t}`, (m) => fn(m)),
@@ -1689,7 +1683,6 @@ app.on('before-quit', () => {
     forceQuit.unref();
   }
   if (svc && svc.mic) svc.mic.shutdown();
-  if (svc && svc.batteryAlerts) svc.batteryAlerts.reset();
   fileShelf?.shutdown();
   proximityLock?.shutdown();
   quitting = true;

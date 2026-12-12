@@ -1,12 +1,21 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Phone battery alerts (shared/battery-alerts.js): off until asked, one low alert per discharge,
-// one full alert per charge, no repeat of the same sample, and a new session starts clean.
-// Run with: node shared/test/battery-alerts.js
+// Phone battery alerts as a plugin (shared/plugins/battery-alerts):
+//   the watch (./watch.js)  off until asked, one low alert per discharge, one full alert per charge, no repeat of
+//                           the same sample, and a new session starts clean
+//   positive  the mains' phoneBattery hook reaches it: a low phone alerts, its click shows the window; the switch
+//             through the app's settings; its state is the switch
+//   negative  off until asked; unknown or bad hook calls refused; a forgotten phone, or the switch off (here or
+//             elsewhere), remembers nothing; a set that isn't a boolean, or one the app refuses, changes nothing;
+//             turned off: no hook, no alert
+//   manifest  it fits each system, lights up Notifications; nothing of the app's watches the battery itself
+// Run with: node shared/test/plugin-battery-alerts.js
 'use strict';
 
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const { mock } = require('node:test');
-const { BatteryAlerts, createPhoneBatteryWatch, showDesktopNotification, showMacNotification } = require('../battery-alerts.js');
+const { BatteryAlerts, createPhoneBatteryWatch, showDesktopNotification, showMacNotification } = require('../plugins/battery-alerts/watch.js');
 
 function sample(over) {
   return { deviceId: 'phone-a', sessionId: 'sess-1', name: 'Pixel', battery: 50, charging: false, ...over };
@@ -176,4 +185,101 @@ function kinds(list) {
   }
 }
 
-console.log('battery-alerts: ok');
+// The plugin, with the app's settings, the hud service and Electron's Notification stand-ins.
+async function plugin() {
+  const Hooks = require('../app-hooks.js');
+  const M = require('../plugin-model.js');
+  const main = require('../plugins/battery-alerts/main.js');
+  Hooks._reset();
+  let shownWindow = 0;
+  Hooks.serve('hud', { show() {}, window: () => { shownWindow += 1; } });
+  const settings = { notifs: { batteryAlerts: false } };
+  let refuse = false;
+  const shown = [];
+  const clicks = [];
+  function Note(opts) { shown.push(opts); this.on = (ev, fn) => { if (ev === 'click') clicks.push(fn); }; }
+  Note.isSupported = () => true;
+  Note.prototype.show = function () {};
+  const c = { handlers: {}, stops: [], page: null };
+  const ctx = {
+    app: { ready: (n) => Hooks.ready(n) },
+    t: (s, vars) => s.replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m)),
+    appSettings: (section) => ({
+      get: () => settings[section],
+      set: (partial) => { if (refuse) return false; settings[section] = { ...settings[section], ...partial }; return true; },
+      onChange: (fn) => c.stops.push(Hooks.on('settings', (x) => x === section && fn())),
+    }),
+    hooks: { provide: (name, fn) => c.stops.push(Hooks.provide(name, 'Phone battery alerts', fn)) },
+    state: (fn) => { c.page = fn; },
+    handle: (op, fn) => { c.handlers[op] = fn; },
+    onStop: (fn) => c.stops.unshift(fn),
+  };
+  await main.activate(ctx, { electron: { Notification: Note } });
+  const pixel = { deviceId: 'pixel', resumeKey: 'r1', name: 'Pixel', os: 'android' };
+  const low = { battery: 10, charging: false };
+
+  // Negative: off until asked.
+  assert.deepStrictEqual(c.page(), { on: false });
+  assert.strictEqual(Hooks.call('phoneBattery', 'begin', pixel), true);
+  assert.strictEqual(Hooks.call('phoneBattery', 'info', low, pixel), false, 'off: no alert');
+  assert.strictEqual(shown.length, 0);
+  // Positive: switched on (through the app's settings), a low phone alerts; its click shows the window.
+  assert.strictEqual(c.handlers.set({ on: true }), true);
+  assert.strictEqual(settings.notifs.batteryAlerts, true);
+  assert.deepStrictEqual(c.page(), { on: true });
+  Hooks.call('phoneBattery', 'begin', pixel);
+  assert.strictEqual(Hooks.call('phoneBattery', 'info', low, pixel), true);
+  assert.strictEqual(shown[0].title, 'Pixel battery is low');
+  clicks[0]();
+  assert.strictEqual(shownWindow, 1, 'its click shows the window');
+  assert.strictEqual(Hooks.call('phoneBattery', 'info', low, pixel), false, 'once per discharge');
+  // Negative: bad calls; a forgotten phone remembers nothing.
+  for (const bad of [['nope'], ['forget', ''], ['forget', 42]]) assert.strictEqual(Hooks.call('phoneBattery', ...bad), false, bad.join(' '));
+  assert.strictEqual(Hooks.call('phoneBattery', 'forget', 'pixel'), true);
+  assert.strictEqual(Hooks.call('phoneBattery', 'info', { battery: 5, charging: false }, pixel), false, 'forgotten: until it logs in again');
+  // A computer instead: the phone's session dropped.
+  Hooks.call('phoneBattery', 'begin', pixel);
+  Hooks.call('phoneBattery', 'reset');
+  assert.strictEqual(Hooks.call('phoneBattery', 'info', { battery: 5, charging: false }, pixel), false);
+  // Negative: a set that isn't a boolean, or one the app refuses.
+  for (const r of [{ on: 'yes' }, {}, null]) assert.strictEqual(c.handlers.set(r), false);
+  refuse = true;
+  assert.strictEqual(c.handlers.set({ on: false }), false, 'refused by the app');
+  assert.strictEqual(settings.notifs.batteryAlerts, true);
+  refuse = false;
+  // Switched off elsewhere (the app's page, a pair's sync): no alert.
+  Hooks.call('phoneBattery', 'begin', pixel);
+  settings.notifs.batteryAlerts = false;
+  Hooks.emit('settings', 'notifs');
+  assert.strictEqual(Hooks.call('phoneBattery', 'info', { battery: 4, charging: false }, pixel), false);
+  settings.notifs.batteryAlerts = true;
+  Hooks.emit('settings', 'notifs');
+  // Turned off: no hook, no alert, no switch.
+  const before = shown.length;
+  for (const fn of c.stops.splice(0)) fn();
+  assert.strictEqual(Hooks.call('phoneBattery', 'begin', pixel), undefined, 'no hook');
+  assert.strictEqual(shown.length, before);
+  assert.strictEqual(c.handlers.set({ on: false }), false, 'off');
+
+  // The manifest; the app watches no battery itself.
+  const dir = path.join(__dirname, '..', 'plugins', 'battery-alerts');
+  const r = M.manifest(JSON.parse(fs.readFileSync(path.join(dir, 'twindesk-plugin.json'), 'utf8')), { bundled: true });
+  assert.ok(r.ok, r.why);
+  for (const sys of ['mac', 'win', 'linux']) assert.ok(M.fit(r.m, sys, '3.3.4').ok, sys);
+  assert.deepStrictEqual(r.m.ui, ['ui.js']);
+  const ui = fs.readFileSync(path.join(dir, 'ui.js'), 'utf8');
+  assert.ok(/places\(\['notifications'\]\)/.test(ui), 'Notifications lights up when it’s turned on or off');
+  assert.ok(/card\.hidden = !v/.test(ui), 'its switch gone while it’s off');
+  const root = path.join(__dirname, '..', '..');
+  assert.ok(!fs.existsSync(path.join(root, 'shared', 'battery-alerts.js')));
+  for (const sys of ['linux', 'windows', 'mac']) {
+    for (const f of [`${sys}/main.js`, `${sys}/mesh/main.js`, `${sys}/ipc.js`, `${sys}/mesh/ipc.js`, `${sys}/ui-notifs.js`]) {
+      const src = fs.readFileSync(path.join(root, f), 'utf8');
+      assert.ok(!/battery-alerts\.js|createPhoneBatteryWatch|ctx\.batteryAlerts|batteryAlerts\.(begin|end|info|forget|setting)/.test(src), `${f} watches no battery itself`);
+    }
+    for (const f of [`${sys}/main.js`, `${sys}/mesh/main.js`]) assert.ok(/Hooks\.serve\('hud', \{[^\n]*window: /.test(fs.readFileSync(path.join(root, f), 'utf8')), `${f} serves the window for its click`);
+    assert.ok(/UI\.batteryAlertsCard/.test(fs.readFileSync(path.join(root, sys, 'ui-notifs.js'), 'utf8')), `${sys}: Notifications shows its switch`);
+  }
+}
+
+plugin().then(() => console.log('plugin-battery-alerts: ok'), (e) => { console.error(e); process.exit(1); });
