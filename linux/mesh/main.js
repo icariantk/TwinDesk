@@ -139,6 +139,7 @@ let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelv
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let layoutSync = null; // layout-sync.js: where every paired device sits; the kvm's edges come from it
 let sound = null;
+let remotePlugin = false; // the Remote plugin runs (shared/plugins/remote): off, Remote is as if its switch were off
 let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let mic = null; // Audio › Microphone (shared/mic.js), loaded only while one of its switches is on
 let rzSolo = null; // shared/rezume-solo.js: the device ReZume is with (picked on its page; a phone alone without a pick)
@@ -664,6 +665,16 @@ function start() {
   // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
   Hooks.serve('clipboard', { on: (v) => clip.setOff(!v) });
   // The Audio plugin (shared/plugins/audio) switches sound both ways, the microphone and this device's extra speakers.
+  // The Remote plugin (shared/plugins/remote): Remote as if its switch were off while it's off (its setting kept;
+  // Keyboard's voice typing goes on).
+  Hooks.serve('remote', {
+    running: (on) => {
+      remotePlugin = !!on;
+      const r = loadRemote();
+      if (r) r.pluginChanged();
+      pushState();
+    },
+  });
   Hooks.serve('audio', {
     on: (v) => {
       sound.setOff(!v);
@@ -884,8 +895,8 @@ function startPhone(server, pairing) {
   // Remote or Keyboard's voice typing is on; the Remote page shows the active phone's.
   phoneRemote = require('../../shared/perphone.js').phoneRemote({
     PhoneRemote: require('../../shared/phone-remote.js').PhoneRemote,
-    opts: { helper, getSettings: () => settings, atHome: () => !kvm || kvm.mode === 'home', onChange: pushState, loadPad: () => require('../gamepad'), save: saveSettings },
-    wanted: () => !!(settings.remote.allow || settings.kvm.keyboard),
+    opts: { helper, getSettings: () => settings, atHome: () => !kvm || kvm.mode === 'home', onChange: pushState, loadPad: () => require('../gamepad'), save: saveSettings, remoteOff: () => !remotePlugin },
+    wanted: () => !!((remotePlugin && settings.remote.allow) || settings.kvm.keyboard),
     phones: () => phone,
   });
   // TwinDesk iPhone is a plugin (shared/plugins/iossign): what it asks for, served once (shared/app-hooks.js),
@@ -1987,7 +1998,7 @@ function setCamera(on) {
 // Remote: made for every phone once it's turned on (or Keyboard's voice typing is).
 const REMOTE_OFF = { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: true, live: false, busy: '', message: '', name: '' } };
 function loadRemote() {
-  if (!phoneRemote || (!settings.remote.allow && !settings.kvm.keyboard)) return null;
+  if (!phoneRemote || (!(remotePlugin && settings.remote.allow) && !settings.kvm.keyboard)) return null;
   phoneRemote.load();
   return phoneRemote;
 }

@@ -2890,4 +2890,5 @@
   "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.",
   "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.": "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.",
   "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.",
+  "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.": "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.",
 });

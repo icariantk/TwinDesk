@@ -142,6 +142,7 @@ let vcam = null; // Camera: the running camera's picture, to the tab and the vir
 let helper = null;
 let kvm = null;
 let sound = null;
+let remotePlugin = false; // the Remote plugin runs (shared/plugins/remote): off, Remote is as if its switch were off
 let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let mic = null; // Audio › Microphone (shared/mic.js), loaded only while one of its switches is on
 let fileDrop = null;
@@ -510,6 +511,16 @@ function start() {
   // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
   Hooks.serve('clipboard', { on: (v) => clip.setOff(!v) });
   // The Audio plugin (shared/plugins/audio) switches sound both ways, the microphone and this device's extra speakers.
+  // The Remote plugin (shared/plugins/remote): Remote as if its switch were off while it's off (its setting kept;
+  // Keyboard's voice typing goes on).
+  Hooks.serve('remote', {
+    running: (on) => {
+      remotePlugin = !!on;
+      const r = loadRemote();
+      if (r) r.pluginChanged();
+      pushState();
+    },
+  });
   Hooks.serve('audio', {
     on: (v) => {
       sound.setOff(!v);
@@ -796,10 +807,10 @@ function setCamera(on) {
 
 // Remote: the phone's Remote page here (shared/phone-remote.js). Off, the page hears why (remote.state).
 function loadRemote() {
-  if (phoneRemote || !phoneServer || (!settings.remote.allow && !settings.kvm.keyboard)) return phoneRemote; // Keyboard: voice typing
+  if (phoneRemote || !phoneServer || (!(remotePlugin && settings.remote.allow) && !settings.kvm.keyboard)) return phoneRemote; // Keyboard: voice typing
   const { PhoneRemote } = require('../shared/phone-remote.js');
   phoneRemote = new PhoneRemote({ server: phoneServer, helper, getSettings: () => settings, atHome: () => !kvm || kvm.mode === 'home', onChange: pushState,
-    loadPad: () => require('./gamepad'), save: saveSettings }); // Real gamepad: loaded when turned on
+    loadPad: () => require('./gamepad'), save: saveSettings, remoteOff: () => !remotePlugin }); // Real gamepad: loaded when turned on
   phoneRemote.refresh(); // its page may be open already
   return phoneRemote;
 }

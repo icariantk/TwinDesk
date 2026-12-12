@@ -55,6 +55,7 @@ const trayMenu = require('../../shared/traymenu.js');
 const I18n = require('../../shared/i18n.js');
 const Look = require('../../shared/look.js');
 let pcNowRef = null; // what plays here (shared/pcnow.js), for Calls › Pause what plays here
+let remotePlugin = false; // the Remote plugin runs (shared/plugins/remote): off, Remote is as if its switch were off
 let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let i18n = I18n.create('en');
 const t = (...args) => i18n.t(...args);
@@ -1082,9 +1083,9 @@ app.whenReady().then(() => {
   // or Keyboard's voice typing is on; the Remote page shows the active phone's.
   svc.remotes = require('../../shared/perphone.js').phoneRemote({
     PhoneRemote: require('../../shared/phone-remote.js').PhoneRemote,
-    opts: { helper: svc.helper, getSettings: () => settings, atHome: () => svc.kvm.mode === 'home', onChange: pushState,
+    opts: { helper: svc.helper, getSettings: () => settings, atHome: () => svc.kvm.mode === 'home', onChange: pushState, remoteOff: () => !remotePlugin,
       padNote: 'Real gamepad isn’t on the Mac. To use {name} as a gamepad, turn on Remote › As a Bluetooth gamepad on {name}, then pair it with this Mac in System Settings › Bluetooth' },
-    wanted: () => !!(settings.remote.allow !== false || settings.kvm.keyboard),
+    wanted: () => !!((remotePlugin && settings.remote.allow !== false) || settings.kvm.keyboard),
     phones: () => svc.phone,
   });
   svc.loadRemote = () => (svc.remotes.load() ? svc.remotes : null);
@@ -1216,6 +1217,16 @@ app.whenReady().then(() => {
   // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
   Hooks.serve('clipboard', { on: (v) => svc.clipboard.setOff(!v) });
   // The Audio plugin (shared/plugins/audio) switches sound both ways, the microphone and this device's extra speakers.
+  // The Remote plugin (shared/plugins/remote): Remote as if its switch were off while it's off (its setting kept;
+  // Keyboard's voice typing goes on).
+  Hooks.serve('remote', {
+    running: (on) => {
+      remotePlugin = !!on;
+      const r = svc.loadRemote();
+      if (r) r.pluginChanged();
+      pushState();
+    },
+  });
   Hooks.serve('audio', {
     on: (v) => {
       svc.audio.setOff(!v);

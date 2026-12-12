@@ -2890,4 +2890,5 @@
   "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "Bir cihazın bildirimlerini diğerlerinde görün, Yanıtla ve kapat ile; bağlı bir telefonun pili %15'e düştüğünde ya da şarj olurken %100'e ulaştığında uyarı alın.",
   "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.": "Bir cihazda kopyalayın, diğerinde yapıştırın: metin ve resimler, geçmişle birlikte ve ayrıyken bir kuyrukla.",
   "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "Bir cihazın sesini diğerinde duyun, bir mikrofonu paylaşın ve bu cihazın sesini daha fazla hoparlöründe çalın.",
+  "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.": "Bir telefonu, Uzaktan sayfasından bu bilgisayarın dokunmatik yüzeyi, klavyesi ve oyun kumandası olarak kullanın.",
 });

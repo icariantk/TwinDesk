@@ -2891,4 +2891,5 @@
   "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "在其他设备上查看一台设备的通知，可回复和关闭；已连接手机的电量降到 15% 或充电到 100% 时提醒你。",
   "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.": "在一台设备上复制，在另一台上粘贴：文字和图片，附带历史记录，以及它们分开时的队列。",
   "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "在另一台设备上听到这台设备的声音、共享麦克风，并在本设备的更多扬声器上播放声音。",
+  "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.": "通过手机的“遥控”页面，把手机当作这台电脑的触控板、键盘和游戏手柄。",
 });
