@@ -428,7 +428,7 @@ function start() {
   fileClip.kvm = kvm; // …also when the keyboard isn't shared
   sendTo = new SendTo({ link, fileDrop, peerName: () => (peerView() || {}).name || '', popup: (kind, text, sub) => hud.show(kind, text, sub) });
   notifs = new Notifs({ link, helper, settings, save: saveSettings, peerName, onChange: pushState });
-  notifs.off = true; // until the Notifications plugin turns it on (Hooks 'notifs')
+  notifs.switchedOff = true; // until the Notifications plugin turns it on (Hooks 'notifs')
   historyKeeper = new HistoryKeeper({ dir: app.getPath('userData'), clip, notifs, changed: pushState });
   const sender = new Sender(link);
   sender.on('stats', (_, s) => { screenStats = { codec: s.codec, encoder: s.encoder, at: Date.now() }; }); // Engines in use

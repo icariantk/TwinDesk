@@ -65,7 +65,7 @@ class Notifs extends EventEmitter {
   }
 
   sendPolicy() {
-    if (this.connected) this.link.send({ t: T.NOTIF_POLICY, accept: !this.off && !!this.cfg.receive, rich: popupOn(this.cfg) }); // rich: pictures and live progress, only for TwinDesk's pop-ups (notifpop.js)
+    if (this.connected) this.link.send({ t: T.NOTIF_POLICY, accept: !this.switchedOff && !!this.cfg.receive, rich: popupOn(this.cfg) }); // rich: pictures and live progress, only for TwinDesk's pop-ups (notifpop.js)
   }
 
   applySettings() {
@@ -87,7 +87,7 @@ class Notifs extends EventEmitter {
   // can read it at all (Notifications tab).
   _watch() {
     if (!this.helper.running) return;
-    const on = !this.off && (!!(this.cfg.send && this.peerAccepts && this.connected) || !!this.webWant);
+    const on = !this.switchedOff && (!!(this.cfg.send && this.peerAccepts && this.connected) || !!this.webWant);
     this.helper.request('notifWatch', { on, self: this.selfIds }).then((r) => {
       if (this.readable === !!r.readable) return;
       this.readable = !!r.readable;
@@ -103,7 +103,7 @@ class Notifs extends EventEmitter {
   }
 
   _local(ev) {
-    if (this.off) return; // the plugin off (setOff)
+    if (this.switchedOff) return; // the plugin off (setOff)
     const app = str(ev.app, 300);
     if (!app) return;
     // One we showed from the other side, read back from this computer's notifications: sending it
@@ -128,7 +128,7 @@ class Notifs extends EventEmitter {
 
   // Windows toasts have no subtitle: the first line is "<appName> · <peer>".
   _show(m) {
-    if (this.off || !this.cfg.receive || hidden(this, m)) return; // an app set to Hide: not kept either
+    if (this.switchedOff || !this.cfg.receive || hidden(this, m)) return; // an app set to Hide: not kept either
     const peer = this.peerName();
     const appName = str(m.appName, 100);
     const title = str(m.title, 200) || appName || peer;

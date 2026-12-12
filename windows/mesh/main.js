@@ -518,7 +518,7 @@ function start() {
     bus: hub.bus, mesh, helper, settings, save: saveSettings, selfIds: [AUMID, 'org.macshare.windows'],
     peerName: (id) => ((mesh.get(id) || {}).name || ''), selfName: () => device.name, onChange: pushState,
   });
-  notifs.off = true; // until the Notifications plugin turns it on (Hooks 'notifs')
+  notifs.switchedOff = true; // until the Notifications plugin turns it on (Hooks 'notifs')
   consent.on('change', () => { // a device's pair: its policies (and its keys) again
     clip.applySettings(); notifs.applySettings();
     if (peerApps) peerApps.apply();

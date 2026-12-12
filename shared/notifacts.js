@@ -22,11 +22,11 @@ function withPhoneActions(Cls) {
   Object.assign(Cls.prototype, {
     // The Notifications plugin's switch (shared/plugins/notifications): off, nothing is read, sent or shown here
     // and every device is told this one takes none (notif.policy); the settings stay as they were. The mains
-    // make it off, the plugin turns it on. Returns whether it changed.
+    // make it off (switchedOff: not `off`, which is EventEmitter's), the plugin turns it on. Returns whether it changed.
     setOff(off) {
       off = !!off;
-      if (off === !!this.off) return false;
-      this.off = off;
+      if (off === !!this.switchedOff) return false;
+      this.switchedOff = off;
       this.applySettings();
       return true;
     },

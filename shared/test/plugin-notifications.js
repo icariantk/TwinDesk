@@ -304,7 +304,7 @@ function engines() {
     const settings = { notifs: { send: true, receive: true, muted: [], hideText: false } };
     let changed = 0;
     const n = new Notifs({ link, helper, settings, save() {}, selfIds: [], peerName: () => 'Mac', onChange: () => { changed += 1; }, Notification: Note });
-    n.off = true; // as the mains make it
+    n.switchedOff = true; // as the mains make it
     // Negative: off, the policy says none and the database isn't read even with the other side accepting.
     link.emit('welcome');
     assert.strictEqual(link.sent.pop().accept, false, 'off: takes none');
@@ -356,7 +356,7 @@ function engines() {
     };
     const settings = { notifs: { send: true, receive: true, muted: [], hideText: false } };
     const n = new Notifs({ bus, mesh, settings, save() {}, peerName: () => 'Mac', onChange() {}, Notification: Note, spawn, selfName: 'nitro' });
-    n.off = true;
+    n.switchedOff = true;
     peerHandlers.get('welcome')('mac');
     assert.strictEqual(sent.pop()[1].accept, false, 'off: takes none');
     handlers.get(T.NOTIF_POLICY)({ accept: true }, 'mac');
@@ -370,6 +370,7 @@ function engines() {
     const mon = n.mon;
     n.setOff(true);
     assert.ok(mon.ended && !n.mon, 'off: dbus-monitor stopped');
+    assert.strictEqual(typeof n.off, 'function', 'its EventEmitter off() is still there (the switch is switchedOff)');
     assert.strictEqual(sent.pop()[1].accept, false);
   }
 }
@@ -412,7 +413,7 @@ function manifest() {
   }
   // Each engine starts off, until the plugin turns it on.
   for (const f of ['linux/main.js', 'linux/mesh/main.js', 'windows/main.js', 'windows/mesh/main.js', 'mac/services.js', 'mac/mesh/services.js']) {
-    assert.ok(/\n  notifs\.off = true;/.test(fs.readFileSync(path.join(root, f), 'utf8')), `${f} makes it off`);
+    assert.ok(/\n  notifs\.switchedOff = true;/.test(fs.readFileSync(path.join(root, f), 'utf8')), `${f} makes it off`);
   }
 }
 
