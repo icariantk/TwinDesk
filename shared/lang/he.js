@@ -3762,7 +3762,7 @@
   "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "מה שמתנגן בטלפון, עם הפקדים שלו בדף הטלפון, והמחשב הזה כרמקול ה-Bluetooth של הטלפון.",
   "Controller sharing": "שיתוף בקר",
   "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "בקר משחק שמחובר למחשב אחד משחק במחשב אחר, כבקר Xbox 360 או DualShock 4 שם.",
-  "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "המצלמה של מחשב אחד במחשב אחר, וגם של iPhone: בכרטיסיית המצלמה, בחלון וכמצלמה וירטואלית שם.",
+  "One device's camera on another: a computer's or an iPhone's in the Camera tab, in a window and as the virtual camera there, and a phone's camera here.": "המצלמה של מכשיר אחד במכשיר אחר: של מחשב או iPhone בלשונית מצלמה, בחלון וכמצלמה וירטואלית שם, והמצלמה של טלפון כאן.",
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "בקר שמחובר למחשב אחד משחק במחשב אחר, כבקר Xbox 360 או DualShock 4 שם.",
   "Camera sharing is off: turn it on in Plugins": "שיתוף המצלמה כבוי: הפעל אותו ב-Plugins",
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "מסוף במחשב אחר מהמחשב הזה, ובמחשב הזה ממחשב אחר, בלי סיסמאות: `ssh twindesk` בכל מסוף. הועבר מכללי › מודולים.",

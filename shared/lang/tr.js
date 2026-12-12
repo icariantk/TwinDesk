@@ -2865,7 +2865,7 @@
   "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "Telefonda çalanlar, denetimleri Telefon sayfasında, ve bu bilgisayar telefonun Bluetooth hoparlörü olarak.",
   "Controller sharing": "Oyun kumandası paylaşımı",
   "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Bir bilgisayara takılı oyun kumandası başka bir bilgisayarda, orada Xbox 360 veya DualShock 4 kumandası olarak oynar.",
-  "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "Bir bilgisayarın kamerası başka bir bilgisayarda, bir iPhone'unki de: Kamera sekmesinde, bir pencerede ve orada sanal kamera olarak.",
+  "One device's camera on another: a computer's or an iPhone's in the Camera tab, in a window and as the virtual camera there, and a phone's camera here.": "Bir cihazın kamerası diğerinde: bir bilgisayarın veya iPhone'un kamerası Kamera sekmesinde, bir pencerede ve orada sanal kamera olarak; bir telefonun kamerası da burada.",
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Bir bilgisayara takılı kumanda başka bir bilgisayarda, orada Xbox 360 veya DualShock 4 kumandası olarak oynar.",
   "Camera sharing is off: turn it on in Plugins": "Kamera paylaşımı kapalı: Plugins'ten açın",
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "Bu bilgisayardan başka bir bilgisayarda, başkasından bu bilgisayarda parolasız bir terminal: herhangi bir terminalde `ssh twindesk`. Genel › Modüller'den taşındı.",

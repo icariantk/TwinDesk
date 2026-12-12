@@ -139,6 +139,7 @@ let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelv
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let layoutSync = null; // layout-sync.js: where every paired device sits; the kvm's edges come from it
 let sound = null;
+let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let mic = null; // Audio › Microphone (shared/mic.js), loaded only while one of its switches is on
 let rzSolo = null; // shared/rezume-solo.js: the device ReZume is with (picked on its page; a phone alone without a pick)
 let vcam = null; // Camera: the running camera's picture, to the tab and the virtual camera (shared/vcam.js, ../vcam.js)
@@ -653,7 +654,7 @@ function start() {
   });
   historyKeeper = new (require('../../shared/histkeeper.js').HistoryKeeper)({ dir: app.getPath('userData'), clip, notifs, changed: pushState });
   loadCamera(); // only while it's on
-  Hooks.serve('camera', { on: () => !!settings.camera.on, hub }); // for the plugins (Camera sharing)
+  Hooks.serve('camera', { on: () => cameraOn(), running: cameraRunning, hub }); // for the Camera plugin
   // ReZume and other plugins (shared/plugins/rezume): what only this app has, served once (shared/app-hooks.js).
   // ReZume is with one device of the mesh (rzSolo); a document goes through Files, which is the selected
   // device's, so that device is selected for it (as crossing to it with the pointer does).
@@ -904,7 +905,7 @@ function startPhone(server, pairing) {
       ph.bridge = bridge;
       ph.wired = wired;
       bridge.wired = wired;
-      const views = new PhoneViews({ bridge, phone: ph, getSettings: () => settings, server: scoped, fileSend: fileDrop });
+      const views = new PhoneViews({ bridge, phone: ph, getSettings: () => settings, cameraOff: () => !cameraPlugin, server: scoped, fileSend: fileDrop });
       // On Wi-Fi after Bluetooth, wireless debugging takes a moment more: the window opens once it's up.
       views.onNoAdb = (v) => {
         const c = scoped.current;
@@ -1659,7 +1660,7 @@ function buildState() {
     history: historyKeeper ? historyKeeper.view() : null,
     modules: require('../../shared/modules.js').view(settings.modules, modulesAtStart), // General › Modules
     remote: (phoneRemote && phoneRemote.view) || REMOTE_OFF, // Remote tab: the active phone's
-    camera: { on: !!settings.camera.on, from: settings.camera.from || '' }, // the switch and Receive's pick; sharing's state is the Camera sharing plugin's
+    camera: { on: !!settings.camera.on, from: settings.camera.from || '' }, // the switch and Receive's pick; sharing's state is the Camera plugin's
     vcam: vcam ? vcam.view() : { checked: true, supported: true, on: false },
     chats: chats ? chats.view() : null, // Messages' WhatsApp, Instagram… conversations
     startup: autostart.get(),
@@ -1929,7 +1930,7 @@ function updateTray(s) {
 }
 
 // Audio › Microphone: loaded the first time one of its switches is on (each change applies it).
-// Camera: the selected computer's camera here and this one's there (the Camera sharing plugin, shared/plugins/cam-share, over the
+// Camera: the selected computer's camera here and this one's there (the Camera plugin, shared/plugins/camera, over the
 // hub's facade: the selected device), a phone's through its own stack (phoneview.js openCamera),
 // and the running one's picture to the tab and the virtual camera (shared/vcam.js, ../vcam.js).
 const tellPhones = () => { if (phone) for (const u of phone.all || []) u.bridge._tellPhone(); }; // each phone's Camera page says so
@@ -1943,14 +1944,28 @@ function loadVcam() {
 }
 
 // Camera's virtual camera, while Camera is on; sharing a computer's camera (to every computer picked, and the one
-// picked at the top here) is the Camera sharing plugin's (shared/plugins/cam-share), on the mesh served below.
+// picked at the top here) is the Camera plugin's (shared/plugins/camera), on the mesh served below.
 function loadCamera() {
-  if (settings.camera.on) loadVcam();
+  if (cameraOn()) loadVcam();
+}
+
+// Camera's switch, while the Camera plugin runs.
+function cameraOn() {
+  return cameraPlugin && !!settings.camera.on;
+}
+
+// The Camera plugin turned on or off: Camera as if its switch were (its setting kept).
+function cameraRunning(on) {
+  cameraPlugin = !!on;
+  if (cameraOn()) loadCamera();
+  else if (phone) for (const u of phone.all || []) for (const v of u.views.list()) if (v.kind === 'camera') u.views.close(v.id);
+  tellPhones();
+  pushState();
 }
 
 // Receive: whose camera shows here (Camera's picker at the top), whatever the sidebar selects.
 function setCameraFrom(id) {
-  if (Hooks.call('cameraFrom', id)) return undefined; // Camera sharing's, while it runs
+  if (Hooks.call('cameraFrom', id)) return undefined; // the Camera plugin's sharing, while it runs
   settings.camera.from = typeof id === 'string' ? id.slice(0, 80) : '';
   saveSettings();
   pushState();
@@ -1960,7 +1975,7 @@ function setCameraFrom(id) {
 function setCamera(on) {
   settings.camera.on = !!on;
   saveSettings();
-  Hooks.emit('settings', 'camera'); // the Camera sharing plugin loads, or stops what it runs
+  Hooks.emit('settings', 'camera'); // the Camera plugin's sharing loads, or stops what it runs
   if (on) loadCamera();
   else {
     if (phone) for (const u of phone.all || []) for (const v of u.views.list()) if (v.kind === 'camera') u.views.close(v.id);

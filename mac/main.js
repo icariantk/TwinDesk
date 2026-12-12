@@ -41,6 +41,7 @@ try {
 } catch {}
 
 let qrPair = null; // Connection's phone pairing QR code: {nonce, until}
+let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let adbQr = null; // wireless debugging's pairing QR code while shown (shared/adbqr.js)
 const qrKnows = (nonce) => !!qrPair && typeof nonce === 'string' && nonce === qrPair.nonce && Date.now() < qrPair.until;
 
@@ -272,7 +273,7 @@ function pushState() {
     state.kvm = settings.kvm;
     state.keys = settings.keys;
     state.clipboard = clip ? { ...settings.clipboard, ...clip.view } : null;
-    state.camera = svc ? { on: settings.camera.on !== false } : null; // the switch; sharing's state is the Camera sharing plugin's
+    state.camera = svc ? { on: settings.camera.on !== false } : null; // the switch; sharing's state is the Camera plugin's
     state.vcam = svc && svc.vcam ? svc.vcam.view() : svc ? { checked: true, supported: true, on: false } : null;
     state.remote = svc && svc.phoneRemote ? svc.phoneRemote.view
       : svc ? { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: false, live: false, busy: '', message: '', name: '' } } : null;
@@ -1000,7 +1001,7 @@ app.whenReady().then(() => {
   svc.wired.on('change', pushState);
   svc.phone.bridge.wired = svc.wired;
   svc.phone.wired = svc.wired;
-  svc.phoneViews = new PhoneViews({ bridge: svc.phone.bridge, phone: svc.phone, getSettings: () => settings, server: peer, fileSend: svc.fileSend });
+  svc.phoneViews = new PhoneViews({ bridge: svc.phone.bridge, phone: svc.phone, getSettings: () => settings, cameraOff: () => !cameraPlugin, server: peer, fileSend: svc.fileSend });
   // The phone, for the plugins (Phone media: what plays there; its sound as this Mac's Bluetooth speaker
   // isn't offered: macOS can't be one).
   Hooks.serve('phones', { link: () => peer });
@@ -1019,7 +1020,7 @@ app.whenReady().then(() => {
     return svc.mic;
   };
   svc.loadMic();
-  // Camera tab: the cameras of the two computers (the Camera sharing plugin, shared/plugins/cam-share; a phone’s is phoneViews.openCamera),
+  // Camera tab: the cameras of the two computers (the Camera plugin, shared/plugins/camera; a phone’s is phoneViews.openCamera),
   // loaded only while Camera is on. ipc reaches them through svc.cam() (its ctx is a copy of svc).
   // Camera › Virtual camera (shared/vcam.js, vcam.js): the running camera's picture also goes to a
   // camera apps can pick. Also loaded by itself for a web device's camera (TwinDesk Web).
@@ -1039,10 +1040,19 @@ app.whenReady().then(() => {
     return svc.vcam;
   };
   // Camera's virtual camera, while Camera is on; sharing a computer's camera (or an iPhone's) is the Camera
-  // sharing plugin's (shared/plugins/cam-share), on the session served here. An Android phone's goes through adb.
-  svc.loadCamera = () => { if (settings.camera.on !== false) svc.loadVcam(); };
+  // sharing plugin's (shared/plugins/camera), on the session served here. An Android phone's goes through adb.
+  const cameraOn = () => cameraPlugin && settings.camera.on !== false; // Camera's switch, while the Camera plugin runs
+  svc.loadCamera = () => { if (cameraOn()) svc.loadVcam(); };
   Hooks.serve('camera', {
-    on: () => settings.camera.on !== false,
+    on: cameraOn,
+    // The Camera plugin turned on or off: Camera as if its switch were (its setting kept).
+    running: (on) => {
+      cameraPlugin = !!on;
+      if (cameraOn()) svc.loadCamera();
+      else for (const v of svc.phoneViews.list()) if (v.kind === 'camera') svc.phoneViews.close(v.id);
+      svc.phone.bridge._tellPhone();
+      pushState();
+    },
     peerName: () => (peer.current && peer.current.name) || 'the other computer',
     link: {
       on: (t, fn) => (t === 'welcome' ? peer.on('client', (c) => c.os !== P.OS.ANDROID && fn()) : peer.on(`t:${t}`, (m) => fn(m))),
@@ -1058,7 +1068,7 @@ app.whenReady().then(() => {
   svc.setCamera = (on) => {
     settings.camera.on = !!on;
     store.saveSettings(settings);
-    Hooks.emit('settings', 'camera'); // the Camera sharing plugin loads, or stops what it runs
+    Hooks.emit('settings', 'camera'); // the Camera plugin's sharing loads, or stops what it runs
     if (on) svc.loadCamera();
     else {
       for (const v of svc.phoneViews.list()) if (v.kind === 'camera') svc.phoneViews.close(v.id);

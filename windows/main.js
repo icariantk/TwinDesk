@@ -170,6 +170,7 @@ let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its
 let smb = null;
 let apps = null;
 let sound = null;
+let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let mic = null; // Audio › Microphone (shared/mic.js), loaded only while one of its switches is on
 let pcScreen = null;
 let pcApps = null;
@@ -319,7 +320,8 @@ function start() {
   loadCamera(); // only while it's on
   // The link, for the plugins (Camera sharing: a computer's camera; a phone's is phoneview.js).
   Hooks.serve('camera', {
-    on: () => !!settings.camera.on,
+    on: () => cameraOn(),
+    running: cameraRunning, // the Camera plugin on or off
     peerName,
     link: {
       on: (t, fn) => link.on(t, fn), send: (m) => link.send(m), closed: (fn) => link.on('closed', fn),
@@ -719,7 +721,7 @@ function startPhone(server, pairing) {
     }
   });
   phone.bridge.on('popup', (kind, text) => hud.show(kind, text));
-  phoneViews = new PhoneViews({ bridge: phone.bridge, phone, getSettings: () => settings, server: pl, fileSend: fileDrop });
+  phoneViews = new PhoneViews({ bridge: phone.bridge, phone, getSettings: () => settings, cameraOff: () => !cameraPlugin, server: pl, fileSend: fileDrop });
   phoneViews.vcam = vcam;
   phoneServer = pl;
   Hooks.emit('deckPhone', phoneServer); // the phones' Deck (the Deck plugin, shared/plugins/deck)
@@ -776,7 +778,7 @@ let phoneLink = null; // phone-link.js, the phone's session (startPhone)
 let phonePhoto = null; // Camera › Take a photo with the phone (shared/phonephoto.js), made in startPhone
 // Features loaded only while their switch is on: made (and applied) when it's first turned on.
 
-// Camera: the cameras of the two computers (the Camera sharing plugin, shared/plugins/cam-share; a phone’s is phoneview.js
+// Camera: the cameras of the two computers (the Camera plugin, shared/plugins/camera; a phone’s is phoneview.js
 // openCamera), and the running one's picture to the tab and the virtual camera (shared/vcam.js).
 // Camera › Virtual camera (shared/vcam.js, vcam.js): the running camera's picture also goes to a
 // camera apps can pick. Also loaded by itself for a web device's camera (TwinDesk Web).
@@ -790,17 +792,31 @@ function loadVcam() {
   return vcam;
 }
 
-// Camera's virtual camera, while Camera is on; sharing a computer's camera is the Camera sharing plugin's
-// (shared/plugins/cam-share), on the link served below ('camera').
+// Camera's virtual camera, while Camera is on; sharing a computer's camera is the Camera plugin's
+// (shared/plugins/camera), on the link served below ('camera').
 function loadCamera() {
-  if (settings.camera.on) loadVcam();
+  if (cameraOn()) loadVcam();
+}
+
+// Camera's switch, while the Camera plugin runs.
+function cameraOn() {
+  return cameraPlugin && !!settings.camera.on;
+}
+
+// The Camera plugin turned on or off: Camera as if its switch were (its setting kept).
+function cameraRunning(on) {
+  cameraPlugin = !!on;
+  if (cameraOn()) loadCamera();
+  else if (phoneViews) for (const v of phoneViews.list()) if (v.kind === 'camera') phoneViews.close(v.id);
+  if (phoneViews) phoneViews.bridge._tellPhone();
+  pushState();
 }
 
 // Camera's switch: on loads it; off, whatever runs stops (the phone's camera too) and nothing is shared.
 function setCamera(on) {
   settings.camera.on = !!on;
   saveSettings();
-  Hooks.emit('settings', 'camera'); // the Camera sharing plugin loads, or stops what it runs
+  Hooks.emit('settings', 'camera'); // the Camera plugin's sharing loads, or stops what it runs
   if (on) loadCamera();
   else {
     if (phoneViews) for (const v of phoneViews.list()) if (v.kind === 'camera') phoneViews.close(v.id);
@@ -1366,7 +1382,7 @@ function buildState() {
     keys: settings.keys,
     monitor: settings.monitor,
     clipboard: { ...settings.clipboard, ...clip.view },
-    camera: { on: !!settings.camera.on }, // the switch; sharing's state is the Camera sharing plugin's
+    camera: { on: !!settings.camera.on }, // the switch; sharing's state is the Camera plugin's
     vcam: vcam ? vcam.view() : { checked: true, supported: true, on: false },
     remote: phoneRemote ? phoneRemote.view : phoneServer ? REMOTE_OFF : null,
     ui: settings.ui,

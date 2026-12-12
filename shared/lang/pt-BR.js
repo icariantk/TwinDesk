@@ -3452,7 +3452,7 @@
   "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "O que toca no telefone, com seus controles na página Telefone, e este computador como alto-falante Bluetooth do telefone.",
   "Controller sharing": "Compartilhar controle",
   "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Um controle de jogo conectado a um computador joga em outro, como um controle de Xbox 360 ou DualShock 4 lá.",
-  "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "A câmera de um computador em outro, e a de um iPhone: na aba Câmera, em uma janela e como câmera virtual lá.",
+  "One device's camera on another: a computer's or an iPhone's in the Camera tab, in a window and as the virtual camera there, and a phone's camera here.": "A câmera de um dispositivo em outro: a de um computador ou iPhone na aba Câmera, em uma janela e como câmera virtual lá, e a câmera de um celular aqui.",
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Um controle conectado a um computador joga em outro, como um controle de Xbox 360 ou DualShock 4 lá.",
   "Camera sharing is off: turn it on in Plugins": "Compartilhar câmera está desativado: ative em Plugins",
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "Um terminal em outro computador a partir deste, e neste a partir de outro, sem senhas: `ssh twindesk` em qualquer terminal. Antes em Geral › Módulos.",
