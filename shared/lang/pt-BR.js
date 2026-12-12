@@ -3473,4 +3473,6 @@
   "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "O armazenamento de um telefone Android como unidade neste computador, pelo cabo (depuração USB) ou depuração sem fio.",
   "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "Área de transferência, notificações, arquivos e ligações em uma página, os mais recentes primeiro, com o que esta janela já tem.",
   "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "Blocos no seu telefone ou num dispositivo do TwinDesk Web que executam atalhos, mídia, som, janelas e mais neste computador.",
+  "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.": "Os apps de um telefone Android neste computador, cada um aberto em sua própria janela, e apps Android (.apk) instalados no telefone a partir daqui.",
+  "A desktop alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "Um alerta na área de trabalho quando a bateria de um telefone conectado cai para 15% ou chega a 100% enquanto carrega.",
 });

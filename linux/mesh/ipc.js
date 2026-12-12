@@ -79,7 +79,7 @@ function setupIpc(ctx) {
   handle('forget', () => {
     ctx.proximityLock?.cancel();
     const id = hub.selectedId;
-    if (id) ctx.batteryAlerts.forget(id);
+    if (id) require('../../shared/app-hooks.js').call('phoneBattery', 'forget', id); // Phone battery alerts forgets it
     link.forget();
     require('../../shared/app-hooks.js').emit('forgotten', id); // the Terminal plugin: it may not log in any more
     if (id) kvm.forgetDevice(id);
@@ -99,7 +99,7 @@ function setupIpc(ctx) {
   handle('respondPair', (allow) => link.respondPair(allow === true)); // host: Allow / Deny
   handle('forgetGuest', (id) => {
     if (typeof id !== 'string') return false;
-    ctx.batteryAlerts.forget(id);
+    require('../../shared/app-hooks.js').call('phoneBattery', 'forget', id); // Phone battery alerts forgets it
     return link.forgetGuest(id);
   });
   // Devices (docs/mesh.md): the selected one takes the one-to-one features; Forget drops one device.
@@ -108,7 +108,7 @@ function setupIpc(ctx) {
   handle('forgetPeer', (id) => {
     if (typeof id !== 'string') return;
     const deviceId = id.slice(0, 64);
-    ctx.batteryAlerts.forget(deviceId);
+    require('../../shared/app-hooks.js').call('phoneBattery', 'forget', deviceId); // Phone battery alerts forgets it
     // Drop the pairing before removing it from the layout.
     ctx.proximityLock?.forget(deviceId);
     hub.forgetPeer(deviceId);
@@ -291,7 +291,7 @@ function setupIpc(ctx) {
     if (partial && typeof partial.batteryAlerts === 'boolean') p.batteryAlerts = partial.batteryAlerts;
     Object.assign(p, require('../../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
     change('notifs', p, () => {
-      ctx.batteryAlerts.setting(settings.notifs.batteryAlerts);
+      require('../../shared/app-hooks.js').emit('settings', 'notifs'); // Phone battery alerts follows its switch
       notifs.applySettings();
     });
   });
@@ -373,7 +373,6 @@ function setupIpc(ctx) {
   phone('phoneScreenAct', (key) => (key === 'rotate' || key === 'screenPower') && ctx.phoneViews.screenAct(key));
   phone('phoneRetry', (id) => { const u = typeof id === 'string' && id ? ctx.phone.unit(id.slice(0, 64)) : null; (u || ctx.phone).bridge.retry(); }); // also Set Up, when nothing used wireless debugging
   phone('phoneInstallFull', () => ctx.phone.bridge.installFull());
-  phone('phoneInstallApps', () => require('../../shared/apkinstall.js').choose(ctx.phone.bridge, (s) => (ctx.t ? ctx.t(s) : s))); // Phone › Apps › Install Apps
   handle('phoneAssets', () => (ctx.phone ? ctx.phone.assetsView() : { wallpaper: '', apps: [] }));
   handle('skipSetup', () => change('setup', { skipped: ctx.buildState().setup.missing, done: true }));
   handle('checkFirewall', () => ctx.checkFirewall());

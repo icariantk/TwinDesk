@@ -27,7 +27,6 @@ const os = require('os');
 const path = require('path');
 const P = require('../shared/protocol.js');
 const Hooks = require('../shared/app-hooks.js'); // what plugins and this app give each other
-const { createPhoneBatteryWatch, showDesktopNotification } = require('../shared/battery-alerts.js');
 const { receivedDir } = require('../shared/received.js'); // General › Received files
 const CL = require('../shared/cursorlock.js');
 const trayMenu = require('../shared/traymenu.js');
@@ -130,10 +129,6 @@ let discovery = null;
 let link = null;
 let iosNet = null; // shared/iosnet.js: iPhones on a USB cable
 let settings = null;
-const batteryAlerts = createPhoneBatteryWatch({
-  getEnabled: () => settings?.notifs?.batteryAlerts === true,
-  notify: (alert) => showDesktopNotification(alert, { Notification, t, onClick: () => { if (!quitting) showMain(); } }),
-});
 let device = null;
 let drive = null; // File Sharing › TwinDesk Drive (shared/drive-host.js), only once it's on
 let folders = null; // File Sharing › Shared folders and the Share folder sheet (shared/folders-host.js)
@@ -477,7 +472,6 @@ function start() {
   const ipc = setupIpc({
     ownSound: () => ownSound, // This device's extra speakers
     showFileShelf, // File Shelf (shared/file-shelf.js)
-    batteryAlerts,
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     scanDocument: () => !!phonePhoto && phonePhoto.scan(),
     loadDrive,
@@ -493,7 +487,7 @@ function start() {
   pairSync = new PairSync({ link, settings, save: saveSettings, set: ipc.set }); // Two-way switches per pair
   nativeTheme.on('updated', pushState);
   // ReZume and other plugins (shared/plugins/rezume): what only this app has, served once (shared/app-hooks.js).
-  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o) });
+  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o), window: () => { if (!quitting) showMain(); } }); // window(): Phone battery alerts' click
   Hooks.serve('rezume', {
     link: {
       on: (t, fn) => link.on(t, fn),
@@ -578,12 +572,12 @@ async function startHost(guest, tries = 0) {
       && ctx.authed !== false && ctx.released !== true;
     server.on('client', (ctx) => {
       if (!liveClient(ctx)) return;
-      if (P.isPhoneOs(ctx.os)) batteryAlerts.begin(ctx);
-      else batteryAlerts.reset();
+      if (P.isPhoneOs(ctx.os)) Hooks.call('phoneBattery', 'begin', ctx);
+      else Hooks.call('phoneBattery', 'reset');
     });
-    server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) batteryAlerts.end(ctx); });
+    server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) Hooks.call('phoneBattery', 'end', ctx); });
     server.on(`t:${P.T.PHONE_INFO}`, (msg, ctx) => {
-      if (liveClient(ctx) && P.isPhoneOs(ctx.os)) batteryAlerts.info(msg, ctx);
+      if (liveClient(ctx) && P.isPhoneOs(ctx.os)) Hooks.call('phoneBattery', 'info', msg, ctx);
     });
     applyNet(); // your own relay, now that there's a server to hand its connections to
     bleHost = new BleHost({
@@ -786,6 +780,8 @@ function setupHub(pl) {
   Hooks.serve('phoneLink', {
     // Mount (shared/plugins/mount): the phone's storage as a drive here, made on this computer's phone.
     mount: () => ({ make: () => (driveMaker ? driveMaker() : null) }),
+    // Phone apps (shared/plugins/phone-apps): Install Apps on this computer's phone (the one picked).
+    apps: () => ({ bridge: () => (phone && phone.bridge) || null }),
     // Phone Files (shared/plugins/phone-files): Upload's files to the phone, and picking them here.
     files: () => ({
       send: (paths, batch) => !!(fileDrop && fileDrop.sendBatch(paths, 'send', batch)), // Files: into a folder on the phone
@@ -1672,7 +1668,6 @@ app.on('before-quit', () => {
   if (fileShelf) fileShelf.shutdown();
   proximityLock?.shutdown();
   if (localApi) localApi.stop();
-  batteryAlerts.reset();
   if (web) web.shutdown();
   if (mic) mic.shutdown();
   quitting = true;

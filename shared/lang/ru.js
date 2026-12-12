@@ -2886,4 +2886,6 @@
   "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "Память телефона Android как диск на этом компьютере — по кабелю (отладка по USB) или по беспроводной отладке.",
   "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "Буфер обмена, уведомления, файлы и звонки на одной странице, сначала новые, из того, что уже есть в этом окне.",
   "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "Плитки на телефоне или устройстве TwinDesk Web, которые запускают сочетания клавиш, медиа, звук, окна и многое другое на этом компьютере.",
+  "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.": "Приложения телефона Android на этом компьютере, каждое в своём окне, и приложения Android (.apk), установленные на телефон отсюда.",
+  "A desktop alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "Уведомление на рабочем столе, когда заряд подключённого телефона падает до 15 % или достигает 100 % при зарядке.",
 });

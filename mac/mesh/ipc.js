@@ -235,10 +235,6 @@ function setupIpc(ctx) {
     phoneInstallFull() {
       ctx.phone.bridge.installFull();
     },
-    // Phone › Apps › Install Apps: .apk files picked here, installed over ADB (shared/apkinstall.js).
-    phoneInstallApps() {
-      if (ctx.phone) return require('../../shared/apkinstall.js').choose(ctx.phone.bridge, t);
-    },
     phoneRetry() {
       ctx.phone.bridge.retry(); // also Set Up, when nothing used wireless debugging
     },
@@ -260,7 +256,7 @@ function setupIpc(ctx) {
       ctx.hub.forgetPeer(String(deviceId));
       ctx.kvm.forgetDevice(String(deviceId)); // it leaves the shared layout too (docs/mesh.md)
       require('../../shared/app-hooks.js').emit('forgotten', String(deviceId)); // the Terminal plugin: it may not log in any more
-      if (ctx.batteryAlerts) ctx.batteryAlerts.forget(String(deviceId));
+      require('../../shared/app-hooks.js').call('phoneBattery', 'forget', String(deviceId)); // Phone battery alerts forgets it
     },
     confirmGuestCode() {
       ctx.link.confirmCode();
@@ -515,7 +511,7 @@ function setupIpc(ctx) {
       Object.assign(settings.notifs, require('../../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
       save();
       ctx.notifs.applySettings();
-      if (ctx.batteryAlerts) ctx.batteryAlerts.setting(!!settings.notifs.batteryAlerts);
+      require('../../shared/app-hooks.js').emit('settings', 'notifs'); // Phone battery alerts follows its switch
     },
     muteNotifApp(arg) {
       if (arg && typeof arg.app === 'string') ctx.notifs.setMuted(arg.app.slice(0, 200), !!arg.muted);
@@ -844,7 +840,7 @@ function setupIpc(ctx) {
       ctx.pairing.respond(!!allow);
     },
     forget(deviceId) {
-      if (ctx.batteryAlerts && deviceId != null && deviceId !== '') ctx.batteryAlerts.forget(String(deviceId));
+      if (deviceId != null && deviceId !== '') require('../../shared/app-hooks.js').call('phoneBattery', 'forget', String(deviceId)); // Phone battery alerts forgets it
       // The device can be a saved host or a paired client.
       ctx.proximityLock?.forget(String(deviceId));
       if (ctx.link.hosts.some((h) => h.id === String(deviceId))) return ctx.link.forget(String(deviceId));
