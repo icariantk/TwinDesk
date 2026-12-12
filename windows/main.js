@@ -358,11 +358,13 @@ function start() {
   apps = new Apps({ link, allowed: () => settings.macApps.on, getLanguage: () => i18n.locale, getMonitor: () => screen.win, popup: (kind, text) => hud && hud.show(kind, text), peerName, onChange: pushState, onWatch: () => screen.policy() });
   screen.apps = apps;
   sound = new Sound({ link, settings, save: saveSettings, onChange: pushState }); // save: the mixer's routes (shared/sound-route.js)
+  sound.switchedOff = true; // until the Audio plugin turns it on (Hooks 'audio')
   loadMic();
   smb = new Smb({ link, settings, save: saveSettings, onChange: pushState });
   helper = new Helper();
   require('./syscapture').useHelper(helper); // Send sound: this PC's sound without TwinDesk's own (no loop both ways)
   ownSound = new (require('../shared/own-sound.js').OwnSound)({ settings: () => settings, save: saveSettings, onChange: pushState, capture: require('./syscapture'), dir: __dirname, unsupported: 'Needs Windows 10 build 20348 or later: TwinDesk would hear its own copies and echo' }); // This device's extra speakers (the mixer), from the same capture
+  ownSound.switchedOff = true; // until the Audio plugin turns it on (Hooks 'audio')
   ownSound.apply();
   require('../shared/web/pcmedia.js').PcMedia.useHelper((cmd, args) => helper.request(cmd, args, 8000)); // what plays, without PowerShell
   if (require('../shared/edition.js').fullKvm()) require('./fullkvm/manager.js').attach({ helper, link, name: () => device.name, settings: () => settings, save: saveSettings }); // the Full KVM build: its tab and service (docs/full-kvm.md)
@@ -547,6 +549,15 @@ function start() {
   Hooks.serve('notifs', { on: (v) => notifs.setOff(!v) });
   // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
   Hooks.serve('clipboard', { on: (v) => clip.setOff(!v) });
+  // The Audio plugin (shared/plugins/audio) switches sound both ways, the microphone and this device's extra speakers.
+  Hooks.serve('audio', {
+    on: (v) => {
+      sound.setOff(!v);
+      ownSound.setOff(!v);
+      const m = v ? loadMic() : mic; // on: loaded if one of its switches is
+      if (m) m.setOff(!v);
+    },
+  });
   Hooks.serve('rezume', {
     link: {
       on: (t, fn) => link.on(t, fn),
@@ -1624,7 +1635,7 @@ function updateTray(s = buildState()) {
   const watching = screen.sentAccept === true;
   const host = s.paired && s.paired.macName;
   const again = !connected && host && (s.link.state === 'stopped' || !!s.link.busy);
-  const key = JSON.stringify([name, rtt, again, away, pcApps ? pcApps.moved.size : 0, kvm.linked, kvm.paused, kvm.locked, kvm.mode, settings.keys.lockKeys, sharing, s.pcScreen.mode, watching, k.driveOther, k.beDriven, settings.clipboard.enabled, clip.switchedOff,
+  const key = JSON.stringify([name, rtt, again, away, pcApps ? pcApps.moved.size : 0, kvm.linked, kvm.paused, kvm.locked, kvm.mode, settings.keys.lockKeys, sharing, s.pcScreen.mode, watching, k.driveOther, k.beDriven, settings.clipboard.enabled, clip.switchedOff, sound.switchedOff,
     settings.audio.send, settings.app.hud, k.keyboard, settings.files.edgeDrag, settings.files.shortcuts, settings.files.copyKeys, (plugins ? plugins.trayItems('rezume') : []).map((i) => i.label), found.map((d) => [d.id, d.name, d.os]), s.updates && s.updates.available && s.updates.latest]);
   if (key === trayKey) return;
   trayKey = key;
@@ -1637,7 +1648,7 @@ function updateTray(s = buildState()) {
   };
   const kind = (os) => (os === 'mac' ? 'Mac' : os === 'linux' ? 'Linux' : os === 'ios' ? 'iPhone' : os === 'android' ? t('Phone') : 'PC');
   tray.setContextMenu(Menu.buildFromTemplate(trayMenu.template({
-    off: clip.switchedOff ? [...modulesAtStart, 'clipboard'] : modulesAtStart, // General › Modules, and Clipboard while its plugin is off: their items aren't there
+    off: [...modulesAtStart, ...(clip.switchedOff ? ['clipboard'] : []), ...(sound.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
     t,
     connected,
     status: connected ? t('Connected to {name}', { name }) + rtt : t('Not connected'),
@@ -1684,6 +1695,7 @@ function loadMic() {
   if (mic || !(settings.audio.micSend || settings.audio.micReceive)) return mic;
   const { Mic } = require('../shared/mic.js');
   mic = new Mic({ link, cfg: () => settings.audio, onChange: pushState });
+  mic.switchedOff = !!sound.switchedOff; // the Audio plugin's switch
   return mic;
 }
 

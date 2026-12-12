@@ -707,7 +707,7 @@ function updateTray() {
   const found = (state.found || []).filter((d) => !c || d.id !== c.id);
   const other = c ? name : t('Other Computer');
   tray.setContextMenu(Menu.buildFromTemplate(trayMenu.template({
-    off: !!(svc && svc.clipboard.switchedOff) ? [...modulesAtStart, 'clipboard'] : modulesAtStart, // General › Modules, and Clipboard while its plugin is off: their items aren't there
+    off: [...modulesAtStart, ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
     t,
     connected: !!c,
     status: c ? t('Connected to {name}', { name: c.name }) + (c.rttMs != null ? ' · ' + t('{ms} ms', { ms: c.rttMs }) : '') : t('Not connected'),
@@ -989,6 +989,7 @@ app.whenReady().then(() => {
     const { Mic } = require('../../shared/mic.js');
     const askMic = () => (systemPreferences.getMediaAccessStatus('microphone') === 'granted' ? Promise.resolve(true) : systemPreferences.askForMediaAccess('microphone'));
     svc.mic = new Mic({ server: svc.audioPeer || peer, cfg: () => settings.audio, onChange: pushState, platform: 'mac', askMic, meshHub: hub });
+    svc.mic.switchedOff = !!svc.audio.switchedOff; // the Audio plugin's switch
     return svc.mic;
   };
   svc.loadMic();
@@ -1213,6 +1214,15 @@ app.whenReady().then(() => {
   Hooks.serve('notifs', { on: (v) => svc.notifs.setOff(!v) });
   // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
   Hooks.serve('clipboard', { on: (v) => svc.clipboard.setOff(!v) });
+  // The Audio plugin (shared/plugins/audio) switches sound both ways, the microphone and this device's extra speakers.
+  Hooks.serve('audio', {
+    on: (v) => {
+      svc.audio.setOff(!v);
+      svc.ownSound.setOff(!v);
+      const m = v ? svc.loadMic() : svc.mic; // on: loaded if one of its switches is
+      if (m) m.setOff(!v);
+    },
+  });
   const rzUnit = () => (svc.rzSolo.id() ? svc.phone.unit(svc.rzSolo.id()) : null);
   const toPartner = () => { const to = svc.rzSolo.id(); return !!to && (hub.selectedId === to || !!hub.select(to)); };
   Hooks.serve('rezume', {

@@ -128,6 +128,10 @@ Then Clipboard, the same way: the engines stay the app's (each system's `clip.js
 clipboard, pictures, the history, the queue, Multi-device's pool) and the plugin switches them (`clipboard` {on(v)},
 `shared/feature-off.js`, which Notifications uses too: off, `cfg.enabled` reads false, so every path already gated on
 it stops). Off, the Clipboard page, Overview's Clipboard rows and the tray's Share Clipboard item are gone.
+Then Audio: the plugin switches every engine of the Audio page (the sound both ways, Multi-device's sets of them, the
+microphone, this device's extra speakers), each with `shared/feature-off.js`'s switch (the method it applies with
+named), served as `audio` {on(v)}. Off, nothing is sent, played or captured, the other devices hear this one takes no
+sound or microphone, and the page, Overview's Sound rows and the tray's Send Sound are gone.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

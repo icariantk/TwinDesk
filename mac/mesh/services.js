@@ -149,10 +149,11 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
 ;
   const audioPeer = new Peer(meshHub.audioRoute(), meshHub.server);
   // Sound: an Audio per device, both ways at once (audioset.js); the audio route stays the microphone's.
-  const audio = new AudioSet({ Audio, Peer, hub: meshHub, audioHub: hub, stream, getSettings: s, saveSettings: () => store.saveSettings(s()) });
+  const audio = new AudioSet({ Audio, Peer, hub: meshHub, audioHub: hub, stream, getSettings: s, saveSettings: () => store.saveSettings(s()), switchedOff: true }); // off until the Audio plugin turns it on (Hooks 'audio')
   // This Mac's sound on more of its own speakers (Audio › This device › Choose devices), from the helper's capture,
   // which leaves TwinDesk out: nothing played here is heard again.
   const ownSound = new (require('../../shared/own-sound.js').OwnSound)({ settings: s, save: () => store.saveSettings(s()), onChange: () => audio.emit('change'), capture: hub, dir: require('path').join(__dirname, '..'), unsupported: 'The Mac’s sound capture isn’t running (Screen Recording for TwinDesk?), so nothing plays on more speakers' });
+  ownSound.switchedOff = true; // until the Audio plugin turns it on (Hooks 'audio')
   ownSound.apply();
   // Monitor 2 (another computer's screen here): its own route, as on Windows and Linux (hub.sticky). While
   // its window is open it stays with the device it shows, so a crossing that changes the selection doesn't

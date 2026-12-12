@@ -2889,4 +2889,5 @@
   "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.": "Приложения телефона Android на этом компьютере, каждое в своём окне, и приложения Android (.apk), установленные на телефон отсюда.",
   "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "Уведомления одного устройства на других, с ответом и закрытием, и оповещение, когда батарея подключённого телефона падает до 15% или заряжается до 100%.",
   "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.": "Копируйте на одном устройстве и вставляйте на другом: текст и картинки, с историей и очередью на время, пока они не связаны.",
+  "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "Слушайте звук одного устройства на другом, делитесь микрофоном и выводите звук этого устройства на несколько его динамиков.",
 });

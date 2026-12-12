@@ -39,6 +39,8 @@
 //             (shared/plugins/notifications)
 //   clipboard on(v): clipboard sync (each system's clip.js / clipboard.js setOff) switched by the Clipboard plugin
 //             (shared/plugins/clipboard)
+//   audio     on(v): sound both ways, the microphone and this device's extra speakers (each engine's setOff)
+//             switched by the Audio plugin (shared/plugins/audio)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
 //             Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.
