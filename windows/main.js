@@ -408,6 +408,7 @@ function start() {
   vdd = new Vdd({ helper, onChange: pushState });
   // Notifications both ways, Send files, copy/paste files with shortcuts
   notifs = new Notifs({ link, helper, settings, save: saveSettings, selfIds: [AUMID, 'org.macshare.windows'], peerName, onChange: pushState });
+  notifs.off = true; // until the Notifications plugin turns it on (Hooks 'notifs')
   historyKeeper = new HistoryKeeper({ dir: app.getPath('userData'), clip, notifs, changed: pushState });
   fileClip = new FileClip({ link, helper, fileDrop, fileRecv, dragRecv, settings, peerName, popup: (kind, text) => hud.show(kind, text), onChange: pushState });
   // A paste Windows copies itself (dragrecv.js) — its files skip filerecv.js.
@@ -540,7 +541,9 @@ function start() {
   pairSync = new PairSync({ link, settings, save: saveSettings, set: ipc.set }); // Two-way switches per pair
   nativeTheme.on('updated', () => { checkTaskbar(); pushState(); });
   // ReZume and other plugins (shared/plugins/rezume): what only this app has, served once (shared/app-hooks.js).
-  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o), window: () => { if (!quitting) showMain(); } }); // window(): Phone battery alerts' click
+  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o), window: () => { if (!quitting) showMain(); } }); // window(): a battery alert's click (Notifications)
+  // The Notifications plugin (shared/plugins/notifications) switches notification sync on and off (notifs.js setOff).
+  Hooks.serve('notifs', { on: (v) => notifs.setOff(!v) });
   Hooks.serve('rezume', {
     link: {
       on: (t, fn) => link.on(t, fn),

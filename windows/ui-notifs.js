@@ -4,8 +4,14 @@
 // database by the helper). Two direction cards, then the apps seen sending.
 'use strict';
 
+// The Notifications plugin (shared/plugins/notifications) switches it: its state, null while it's off. TdPlugin
+// (shared/plugin-ui.js) loads after the page scripts.
+const NotifsPlugin = () => (window.TdPlugin ? window.TdPlugin('notifications') : null);
+window.addEventListener('DOMContentLoaded', () => { if (NotifsPlugin()) NotifsPlugin().places(['notifications']); });
+
 UI.tab({
   id: 'notifications',
+  hidden: (s) => !!NotifsPlugin() && !NotifsPlugin().state(s), // the Notifications plugin off: no page (shared/plugins/notifications)
   order: 45,
   title: I18n.t('Notifications'),
   icon: 'bell',
@@ -17,7 +23,7 @@ UI.tab({
   badge: (s) => (s.notifs.send || s.notifs.receive ? 'on' : ''),
   build(body, page) {
     const { el, api } = UI;
-    // Phone battery alerts (the plugin's, shared/plugins/battery-alerts/ui.js): above the sync introduction,
+    // Phone battery alerts (the Notifications plugin's, shared/plugins/notifications/ui.js): above the sync introduction,
     // outside the hidden page body.
     const battery = UI.batteryAlertsCard ? UI.batteryAlertsCard() : null;
     if (battery) page.insertBefore(battery.el, page.querySelector('.feature-art') || body);

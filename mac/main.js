@@ -895,8 +895,8 @@ app.whenReady().then(() => {
 
   svc.phone = new Phone({ server: peer, raw: server, discovery, pairing });
   svc.phone.on('change', pushState);
-  // Phone battery on this Mac (the Phone battery alerts plugin, shared/plugins/battery-alerts): phone.info already
-  // carries the level.
+  // Phone battery on this Mac (the Notifications plugin's battery alerts, shared/plugins/notifications): phone.info
+  // already carries the level.
   peer.on('client', (ctx) => {
     if (ctx && P.isPhoneOs(ctx.os)) Hooks.call('phoneBattery', 'begin', ctx);
     else Hooks.call('phoneBattery', 'reset');
@@ -1093,7 +1093,9 @@ app.whenReady().then(() => {
   Hooks.emit('deckPhone', peer);
   // ReZume and other plugins (shared/plugins/rezume): what only this Mac has, served once (shared/app-hooks.js).
   // ReZume's offers show in the Dock too (a Dock icon of their app, dockstub.js).
-  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o), window: () => showWindow() }); // window(): Phone battery alerts' click
+  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o), window: () => showWindow() }); // window(): a battery alert's click (Notifications)
+  // The Notifications plugin (shared/plugins/notifications) switches notification sync on and off (notifs.js setOff).
+  Hooks.serve('notifs', { on: (v) => svc.notifs.setOff(!v) });
   Hooks.serve('rezume', {
     link: {
       on: (t, fn) => peer.on(`t:${t}`, (m) => fn(m)),

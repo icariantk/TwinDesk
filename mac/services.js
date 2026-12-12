@@ -76,6 +76,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
   const pcView = new PcView({ server, getSettings: s, saveSettings: () => store.saveSettings(s()) });
   const pcApps = new PcApps({ server, getSettings: s });
   const notifs = new Notifs({ server, helper, getSettings: s, saveSettings: () => store.saveSettings(s()) });
+  notifs.off = true; // until the Notifications plugin turns it on (Hooks 'notifs')
   // History › Keep history: the clipboard's and notifications' history kept, encrypted (shared/histkeeper.js).
   const history = new (require('../shared/histkeeper.js').HistoryKeeper)({ dir: require('electron').app.getPath('userData'), clip: clipboard, notifs, changed: pushState });
   const fileClip = new FileClip({ server, helper, fileSend, drop, getSettings: s });

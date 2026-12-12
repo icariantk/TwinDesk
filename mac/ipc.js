@@ -412,7 +412,7 @@ function setupIpc(ctx) {
       Object.assign(settings.notifs, require('../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
       save();
       ctx.notifs.applySettings();
-      require('../shared/app-hooks.js').emit('settings', 'notifs'); // Phone battery alerts follows its switch
+      require('../shared/app-hooks.js').emit('settings', 'notifs'); // Notifications' battery alerts follow its switch
     },
     muteNotifApp(arg) {
       if (arg && typeof arg.app === 'string') ctx.notifs.setMuted(arg.app.slice(0, 200), !!arg.muted);
@@ -703,7 +703,7 @@ function setupIpc(ctx) {
       ctx.pairing.respond(!!allow);
     },
     forget(deviceId) {
-      if (deviceId != null && deviceId !== '') require('../shared/app-hooks.js').call('phoneBattery', 'forget', String(deviceId)); // Phone battery alerts forgets it
+      if (deviceId != null && deviceId !== '') require('../shared/app-hooks.js').call('phoneBattery', 'forget', String(deviceId)); // Notifications' battery alerts forget it
       // The device can be a saved host or a paired client.
       ctx.proximityLock?.forget(String(deviceId));
       if (ctx.link.hosts.some((h) => h.id === String(deviceId))) return ctx.link.forget(String(deviceId));

@@ -2887,5 +2887,5 @@
   "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "Pano, bildirimler, dosyalar ve aramalar tek sayfada, en yenisi önce; bu pencerede zaten olanlardan.",
   "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "Telefonunuzda ya da bir TwinDesk Web cihazında, bu bilgisayarda kısayollar, medya, ses, pencereler ve daha fazlasını çalıştıran kutucuklar.",
   "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.": "Bir Android telefonun uygulamaları bu bilgisayarda, her biri kendi penceresinde açılır; Android uygulamaları (.apk) buradan telefona yüklenir.",
-  "A desktop alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "Bağlı bir telefonun pili %15'e düştüğünde veya şarj olurken %100'e ulaştığında bir masaüstü uyarısı.",
+  "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "Bir cihazın bildirimlerini diğerlerinde görün, Yanıtla ve kapat ile; bağlı bir telefonun pili %15'e düştüğünde ya da şarj olurken %100'e ulaştığında uyarı alın.",
 });

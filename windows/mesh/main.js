@@ -518,6 +518,7 @@ function start() {
     bus: hub.bus, mesh, helper, settings, save: saveSettings, selfIds: [AUMID, 'org.macshare.windows'],
     peerName: (id) => ((mesh.get(id) || {}).name || ''), selfName: () => device.name, onChange: pushState,
   });
+  notifs.off = true; // until the Notifications plugin turns it on (Hooks 'notifs')
   consent.on('change', () => { // a device's pair: its policies (and its keys) again
     clip.applySettings(); notifs.applySettings();
     if (peerApps) peerApps.apply();
@@ -686,7 +687,9 @@ function start() {
   // ReZume and other plugins (shared/plugins/rezume): what only this app has, served once (shared/app-hooks.js).
   // ReZume is with one device of the mesh (rzSolo); a document goes through Files, which is the selected
   // device's, so that device is selected for it (as crossing to it with the pointer does).
-  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o), window: () => { if (!quitting) showMain(); } }); // window(): Phone battery alerts' click
+  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o), window: () => { if (!quitting) showMain(); } }); // window(): a battery alert's click (Notifications)
+  // The Notifications plugin (shared/plugins/notifications) switches notification sync on and off (notifs.js setOff).
+  Hooks.serve('notifs', { on: (v) => notifs.setOff(!v) });
   const rzUnit = () => (phone && rzSolo.id() ? phone.unit(rzSolo.id()) : null);
   const toPartner = () => { const to = rzSolo.id(); return !!to && (hub.selectedId === to || !!hub.select(to)); };
   Hooks.serve('rezume', {

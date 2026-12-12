@@ -17,14 +17,14 @@
 //   phonePhotos() → true while the Photos plugin runs (hub.policy media: the phone offers its photos)
 //   phoneFiles() → true while the Phone Files plugin runs (hub.policy files: the phone offers its files)
 //   phoneCallNow() → the call going on (the Calls plugin's), or null: Multi-device keeps that phone while it lasts
-//   phoneBattery(what, …) → Phone battery alerts hears the phones through the mains: ('begin', ctx), ('end', ctx),
+//   phoneBattery(what, …) → Notifications' battery alerts hear the phones through the mains: ('begin', ctx), ('end', ctx),
 //                     ('info', phone.info, ctx), ('reset'): a computer instead, ('forget', deviceId)
 // Services (ctx.app): what only an app's main has, which a plugin asks for by name; the main serves it
 // once, as it would have handed it to the feature.
 //   iphones   {link (the iPhone's session: on, send, current), near {list(), invite(id)} (Bluetooth),
 //             usbSerials() (on a cable)}: TwinDesk iPhone (shared/plugins/iossign)
 //   hud       {show(kind, {key, vars})}: the popup when switching (hud.js), for any plugin; window(): TwinDesk's
-//             window shown (a click on Phone battery alerts' alert)
+//             window shown (a click on a battery alert, the Notifications plugin)
 //   rezume    what ReZume needs of the app (shared/plugins/rezume/main.js says what)
 //   phones    the phone's session, the PhoneSet, the Bluetooth speaker backend (shared/plugins/phone-media)
 //   gamepad   the virtual controller driver, Multi-device's input lanes (shared/plugins/pad-share)
@@ -35,6 +35,8 @@
 //             callaudio.js's maker, Bluetooth settings and a Save's unasked() (shared/plugins/calls/sound.js)
 //   web       make() → TwinDesk Web on this computer (shared/web/webwire.js, with each system's pieces), stop():
 //             the TwinDesk Web plugin (shared/plugins/web)
+//   notifs    on(v): notification sync (each system's notifs.js setOff) switched by the Notifications plugin
+//             (shared/plugins/notifications)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
 //             Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.

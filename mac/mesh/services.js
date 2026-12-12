@@ -216,6 +216,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   meshHub.bus.onPeer('welcome', appsUnit);
   for (const x of meshHub.sessions.list()) if (x.connected) appsUnit(x.id);
   const notifs = new Notifs({ bus: meshHub.bus, mesh, helper, getSettings: s, consent, saveSettings: () => store.saveSettings(s()), selfName });
+  notifs.off = true; // until the Notifications plugin turns it on (Hooks 'notifs')
   // History › Keep history: the clipboard's and notifications' history kept, encrypted (shared/histkeeper.js).
   const history = new (require('../../shared/histkeeper.js').HistoryKeeper)({ dir: require('electron').app.getPath('userData'), clip: clipboard, notifs, changed: pushState });
   // Copy and paste files with the shortcuts, with every device (shared/fclip-mesh.js): a paste another
