@@ -21,7 +21,6 @@
     { id: 'apps', label: 'Apps', pages: ['apps'] },
     { id: 'cursor', label: 'Cursor', pages: ['cursor'] },
     { id: 'keyboard', label: 'Keyboard', pages: ['keyboard'] },
-    { id: 'remote', label: 'Remote', pages: ['remote'] },
     { id: 'files', label: 'Files', pages: ['files'] },
     { id: 'mirror', label: 'Phone screen', pages: ['mirror', 'ios-mirror'] },
     { id: 'debug', label: 'Debug', pages: ['debug'] }, // off: no Debug page (remote debugging of this device stays as set)
@@ -38,7 +37,6 @@
     'ui-display-pc.js': ['receive'], 'ui-receive.js': ['receive'],
     'kvm-geom.js': ['cursor'], 'kvm-map-ui.js': ['cursor'], 'cursor-portals.js': ['cursor'], 'ui-cursor-portals.js': ['cursor'], 'ui-cursor.js': ['cursor'], 'mesh-intro.js': ['cursor', 'multi'],
     'ui-keyboard.js': ['keyboard'],
-    'ui-remote.js': ['remote'],
     'ui-files.js': ['files'], 'ui-drive.js': ['files'], 'ui-apps.js': ['apps'],
     'ui-mirror.js': ['mirror'], 'ui-ios-screen.js': ['mirror'], 'ui-multi.js': ['multi'],
     'ui-debug.js': ['debug'],
@@ -46,7 +44,7 @@
   const IDS = LIST.map((m) => m.id);
   // Modules that became plugins (Plugins): kept in settings.modules as they were, so each plugin's migrate sees
   // it was off and stays off (shared/plugin-host.js); never listed here again.
-  const MOVED = ['drop', 'rezume', 'iossign', 'terminal', 'messages', 'calls', 'media', 'pfiles', 'mount', 'activity', 'deck', 'papps', 'web', 'notifications', 'clipboard', 'audio', 'camera'];
+  const MOVED = ['drop', 'rezume', 'iossign', 'terminal', 'messages', 'calls', 'media', 'pfiles', 'mount', 'activity', 'deck', 'papps', 'web', 'notifications', 'clipboard', 'audio', 'camera', 'remote'];
   const byPage = {};
   for (const m of LIST) for (const p of m.pages) byPage[p] = m.id;
 

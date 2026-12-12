@@ -137,6 +137,10 @@ on, it tells the app Camera runs (`camera` {running(v)}); while it's off each ma
 off (`cameraOn()`: no virtual camera loaded for it, the phones' cameras closed and the phones told, the phone views'
 `cameraOff()`), with `settings.camera` kept. The Camera page (`shared/ui-camera.js`) stays the app's; its tab is there
 while the plugin runs.
+Then Remote: the engine (`shared/phone-remote.js`) stays the app's, since Keyboard's voice typing uses it too. Turned
+on, the plugin tells the app Remote runs (`remote` {running(v)}); while it's off Remote and Real gamepad read off
+(the engine's `remoteOff()`), the phone hears so and what it held is let go, the settings kept; voice typing goes on.
+The Remote page (`shared/ui-remote.js`) is there while the plugin runs.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

@@ -2888,4 +2888,5 @@
   "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "Benachrichtigungen eines Geräts auf den anderen sehen, mit Antworten und Verwerfen, und ein Hinweis, wenn der Akku eines verbundenen Smartphones auf 15 % fällt oder beim Laden 100 % erreicht.",
   "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.": "Auf einem Gerät kopieren, auf einem anderen einfügen: Text und Bilder, mit Verlauf und einer Warteschlange, solange sie getrennt sind.",
   "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "Den Ton eines Geräts auf einem anderen hören, ein Mikrofon teilen und den Ton dieses Geräts auf weiteren seiner Lautsprecher abspielen.",
+  "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.": "Ein Smartphone über seine Fernbedienungsseite als Touchpad, Tastatur und Gamepad dieses Computers verwenden.",
 });
