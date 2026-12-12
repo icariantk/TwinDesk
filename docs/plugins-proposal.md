@@ -124,6 +124,10 @@ the battery alerts (`shared/plugins/notifications/battery.js`, was the Phone bat
 engine, its history, Reply and Multi-device's pool stay the app's, as do the Notifications page (`ui-notifs.js`), whose
 tab is there only while the plugin runs, and Overview's Notifications rows. General › Modules' Notifications became the
 plugin's on and off.
+Then Clipboard, the same way: the engines stay the app's (each system's `clip.js` / `clipboard.js`: the system's
+clipboard, pictures, the history, the queue, Multi-device's pool) and the plugin switches them (`clipboard` {on(v)},
+`shared/feature-off.js`, which Notifications uses too: off, `cfg.enabled` reads false, so every path already gated on
+it stops). Off, the Clipboard page, Overview's Clipboard rows and the tray's Share Clipboard item are gone.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

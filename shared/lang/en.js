@@ -2888,4 +2888,5 @@
   "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.",
   "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.": "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.",
   "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.",
+  "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.": "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.",
 });

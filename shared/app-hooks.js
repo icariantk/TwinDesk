@@ -37,6 +37,8 @@
 //             the TwinDesk Web plugin (shared/plugins/web)
 //   notifs    on(v): notification sync (each system's notifs.js setOff) switched by the Notifications plugin
 //             (shared/plugins/notifications)
+//   clipboard on(v): clipboard sync (each system's clip.js / clipboard.js setOff) switched by the Clipboard plugin
+//             (shared/plugins/clipboard)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
 //             Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.

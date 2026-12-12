@@ -2886,4 +2886,5 @@
   "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "Mosaicos en tu teléfono o en un dispositivo de TwinDesk Web que ejecutan atajos, multimedia, sonido, ventanas y más en este ordenador.",
   "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.": "Las apps de un teléfono Android en esta computadora, cada una abierta en su propia ventana, y apps de Android (.apk) instaladas en el teléfono desde aquí.",
   "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "Ve las notificaciones de un dispositivo en los demás, con Responder y descartar, y recibe un aviso cuando la batería de un teléfono conectado baja al 15% o llega al 100% mientras carga.",
+  "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.": "Copia en un dispositivo y pega en otro: texto e imágenes, con un historial y una cola para cuando están separados.",
 });
