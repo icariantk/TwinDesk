@@ -64,7 +64,8 @@ folders shared with the phone reach it as the app's `settings` event for `drive`
 them. Every plugin now says where it shows (`places`, in its window script or its manifest), so turning it on or off
 lights that up, the same way for every plugin (CLAUDE.md): on, its tabs slide in and glow; off, red with a line
 through, a tab that goes folding away; a tab not in the sidebar (a phone's while a computer is picked, the Deck
-without tiles) as a copy where it would be, with a note naming it; Plugins glows only when none is in the window. Then Call sound (this computer as the phone's hands-free over Bluetooth, out of the hub): the
+without tiles) as a copy where it would be, with a note naming it; Plugins glows only when none is in the window. Then Call sound (this computer as the phone's hands-free over Bluetooth, out of the hub; later merged into Calls as
+its sound, shared/plugins/calls/sound.js, so the two have one plugin and one tab): the
 plugin runs it, its pairing watch and Forget, moves a call's sound here as it starts (the app's `phoneCall` event),
 and answers hub.policy's `bt` and Mute through hooks. Each system's `callaudio.js` stays where it is (its native
 helper is found from where the app is installed); the main serves only its maker, as it does the controller driver.
@@ -75,7 +76,7 @@ permissions stay the hub's; General › Modules' Messages became the plugin's on
 memory while it's off (`shared/test/plugins-off.js`).
 Then Calls: the call going on, its actions, the history and contacts, the small call window and Pause what plays
 here, out of the hub and the six mains. Each main serves only `calls()` (open a tab, the call window's corner, the
-language, what plays here); the plugin emits `phoneCall` as a call starts, changes and ends (Call sound, and
+language, what plays here); the plugin emits `phoneCall` as a call starts, changes and ends (its own sound, and
 Multi-device, which keeps the phone that has a call through `phoneCallNow`), and the Activity timeline reads the call
 from its state. Calls' switches and permissions stay the hub's; General › Modules' Calls became the plugin's on and off.
 Then Photos (the phone's photos and videos by album, the viewer's Copy, Share and Open): the plugin asks the phone,

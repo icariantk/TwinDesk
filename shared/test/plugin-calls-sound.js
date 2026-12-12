@@ -1,10 +1,12 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Call sound as a plugin (shared/plugins/call-sound, the Phone hub's fourth piece) with a stand-in callaudio: made
+// The Calls plugin's sound (shared/plugins/calls/sound.js: the Call sound plugin before, merged into Calls) with a
+// stand-in callaudio: made
 // only while Calls and Talk and listen here are on with a phone connected; Calls switched (the app's 'settings'
 // event for 'hub') starts or stops it; the phone's Bluetooth name and its forget; hub.policy's bt (callSound) and
 // the Calls plugin's Mute (callMute) through hooks; a call under way pulls its sound here, its end gives the microphone back; the page's
 // and the call window's actions; Forget here and on the phone; turned off: stopped, the phone told again. The hub
-// asks the hooks. A computer that can't (the Mac one-to-one): nothing made. Run with: node shared/test/plugin-call-sound.js
+// asks the hooks. A computer that can't (the Mac one-to-one): nothing made. Its part of the Calls plugin: state.sound,
+// the 'sound' action, and no Call sound plugin left. Run with: node shared/test/plugin-calls-sound.js
 'use strict';
 
 const assert = require('assert');
@@ -14,7 +16,9 @@ const { EventEmitter } = require('events');
 const Hooks = require('../app-hooks.js');
 const M = require('../plugin-model.js');
 const P = require('../protocol.js');
-const main = require('../plugins/call-sound/main.js');
+const Sound = require('../plugins/calls/sound.js');
+// As the Calls plugin starts it (./main.js): its state and actions, here as the page's and 'do'.
+const main = { activate: async (ctx, o) => { const app = await ctx.app.ready('phoneLink'); const s = Sound.start(ctx, app, o); ctx.state(s.state); ctx.handle('do', s.act); if (app.policy) app.policy(); ctx.onStop(() => { s.stop(); if (app.policy) app.policy(); }); } };
 
 const T = P.T;
 
@@ -178,18 +182,33 @@ function hub() {
   for (const off of offs) off();
 }
 
-function manifest() {
-  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'plugins', 'call-sound', 'twindesk-plugin.json'), 'utf8'));
-  const r = M.manifest(raw, { bundled: true });
-  assert.ok(r.ok, r.why);
-  for (const sys of ['mac', 'win', 'linux']) assert.ok(M.fit(r.m, sys, '3.3.4').ok, sys);
-  assert.deepStrictEqual(r.m.places, ['calls'], 'Calls lights up when it’s turned on or off');
+// One plugin, one tab: no Call sound plugin; Calls has its sound in its state and its 'sound' action.
+async function merged() {
+  assert.ok(!fs.existsSync(path.join(__dirname, '..', 'plugins', 'call-sound')), 'no Call sound plugin');
+  Hooks._reset();
+  const link = new EventEmitter();
+  link.current = null;
+  link.sendToClient = () => {};
+  const { made, make } = maker();
+  Hooks.serve('phoneLink', { link: () => link, policy() {}, callSound: () => ({ make }) });
+  const c = context({ hub: { calls: true, callAudio: true } });
+  await require('../plugins/calls/main.js').activate(c.ctx);
+  assert.deepStrictEqual(Object.keys(c.page().sound).sort(), ['audio', 'btSettings', 'can', 'device', 'limit', 'pairWatch', 'store']);
+  assert.strictEqual(c.page().sound.can, true);
+  assert.strictEqual(typeof c.handlers.sound, 'function', 'its actions: Calls’ sound');
+  assert.strictEqual(c.handlers.sound({ a: 'connect' }), undefined, 'no phone: nothing to connect');
+  assert.strictEqual(made.length, 0);
+  assert.strictEqual(Hooks.call('callSound'), true, 'hub.policy bt, from Calls');
+  c.stop();
+  assert.strictEqual(Hooks.call('callSound'), undefined, 'Calls off: its sound’s hooks gone too');
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'plugins', 'calls', 'ui.js'), 'utf8');
+  assert.ok(!/call-sound/.test(ui), 'the page asks Calls, not another plugin');
 }
 
 (async () => {
   await plugin();
   await cannot();
   hub();
-  manifest();
-  console.log('plugin-call-sound: ok');
+  await merged();
+  console.log('plugin-calls-sound: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -11,13 +11,16 @@
 //              language() (the app's), media() (what plays here: shared/web/pcmedia.js, or null)}
 // Hooks it provides: phoneCalls() (hub.policy's calls), phoneCallNow() (the call going on, or null: Multi-device keeps
 // the phone it's on). Its event: 'phoneCall' (now, was) as a call starts, changes and ends (Call sound, Multi-device).
-// It asks Call sound to mute here first (callMute), and shows its sound in the call window (callSoundView/Do).
+// Its sound (./sound.js, the Call sound plugin before): this computer as the phone's hands-free over Bluetooth, its
+// state in state.sound and its actions through 'sound'; it mutes here first (callMute), and the call window shows it
+// (callSoundView/Do).
 'use strict';
 
 const P = require('../../protocol.js');
 const Hooks = require('../../app-hooks.js');
 const { gate } = require('../../plugin-gate.js');
 const { CallPause } = require('./callpause.js');
+const Sound = require('./sound.js');
 
 const T = P.T;
 const isPhone = (c) => !!c && P.isPhoneOs(c.os);
@@ -55,6 +58,7 @@ exports.activate = async (ctx, o = {}) => {
   ctx.onStop(() => g.stop()); // closed even if starting fails part way (its listeners would keep the plugin in memory)
   const link = g.link(app.link());
   const svc = (app.calls && app.calls()) || {};
+  const sound = Sound.start(ctx, app, o); // Calls › Sound: Talk and listen here
   let call = null; // {state: 'ringing'|'offhook', number, name, photo, dir, since, held, silenced, can, app}
   let ended = null; // the call that just ended {..., missed, at}
   let muted = false;
@@ -145,7 +149,7 @@ exports.activate = async (ctx, o = {}) => {
     });
   }
   S.onChange(() => { if (!S.get().calls) drop(); });
-  // Call sound's state changed: the call window shows where the sound is.
+  // Its sound changed (./sound.js): the call window shows where the sound is.
   ctx.onStop(Hooks.on('callSound', () => { if (win) win.send(); }));
 
   ctx.hooks.provide('phoneCalls', () => !stopped); // hub.policy: the phone sends its calls only while this runs
@@ -160,10 +164,12 @@ exports.activate = async (ctx, o = {}) => {
     if (was) { pause.onCall(null); Hooks.emit('phoneCall', null, was); }
     if (win) win.dispose();
     win = null;
+    sound.stop(); // its sound too, before the phone is told: no calls, no sound here
     if (phone() && app.policy) app.policy(); // the phone stops sending its calls
   });
 
-  ctx.state(() => ({ call, ended, muted }));
+  ctx.state(() => ({ call, ended, muted, sound: sound.state() }));
+  ctx.handle('sound', (r) => sound.act(r)); // {a: 'here'|'phone'|'connect'|'check'|'settings'|'forget'} | {a: 'device', id}
   // The page: {t: 'call.log' | 'contacts' | 'call.do', …}, to the phone (only while Calls is on and a phone is there).
   ctx.handle('ask', (m) => {
     if (!m || typeof m !== 'object' || !ASKS.includes(m.t) || !on() || !phone()) return false;

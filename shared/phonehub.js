@@ -10,7 +10,7 @@
 // Each switch's feature is a plugin, which hub.policy asks (shared/app-hooks.js), so the phone offers it only
 // while that plugin runs:
 //   Calls (call.*, contacts, the call window)            shared/plugins/calls          phoneCalls
-//   the calls' sound over Bluetooth                      shared/plugins/call-sound     callSound (bt)
+//   the calls' sound over Bluetooth                      shared/plugins/calls (sound)  callSound (bt)
 //   Messages (sms.*)                                     shared/plugins/messages       phoneMessages
 //   Photos (media.*: the viewer's Copy, Share and Open)  shared/plugins/photos         phonePhotos
 //   Photo backup                                         shared/plugins/photo-backup   hubBackup (backup)
@@ -74,7 +74,7 @@ class PhoneHub extends EventEmitter {
       Hooks.emit('settings', 'hub'); // the plugins follow their switch
       this.emit('change');
     });
-    // Forget on the phone: it forgot this computer (the Call sound plugin forgets it too); a Save's exception goes.
+    // Forget on the phone: it forgot this computer (the Calls plugin's sound forgets it too); a Save's exception goes.
     on(T.HUB_BT, (m) => m.unpair && this.emit('unasked'));
   }
 
@@ -108,7 +108,7 @@ class PhoneHub extends EventEmitter {
       t: T.HUB_POLICY,
       calls: !!(s.calls && Hooks.call('phoneCalls')), messages: !!(s.messages && Hooks.call('phoneMessages')),
       media: !!(s.media && Hooks.call('phonePhotos')), files: !!(s.files && Hooks.call('phoneFiles')),
-      backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(s.calls && Hooks.call('callSound')), // bt: be this computer's hands-free (the Call sound plugin, where it can)
+      backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(s.calls && Hooks.call('callSound')), // bt: be this computer's hands-free (the Calls plugin's sound, where it can)
     });
   }
 
@@ -127,7 +127,7 @@ class PhoneHub extends EventEmitter {
         Hooks.emit('settings', 'hub'); // the plugins follow their switch
         return this.emit('change');
       case 'opt':
-        if (typeof r.callAudio === 'boolean') s.callAudio = r.callAudio; // Calls › Talk and listen here (the Call sound plugin)
+        if (typeof r.callAudio === 'boolean') s.callAudio = r.callAudio; // Calls › Talk and listen here (the Calls plugin's sound)
         if (typeof r.callPause === 'boolean') s.callPause = r.callPause; // Calls › Pause what plays here (the Calls plugin, shared/plugins/calls/callpause.js)
         this.save();
         if (this.phone) this.policy();

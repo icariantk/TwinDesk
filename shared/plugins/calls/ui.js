@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Calls page (Mac, PC and Linux): the Calls plugin's (manifest ui, ./main.js), the app's page as it was. The phone's
 // calls here — the one going on, calling a name or a number, the sound over Bluetooth (this computer as the phone's
-// headset: the Call sound plugin, shared/plugins/call-sound, its state and actions through TdPlugin) and the call
+// headset: ./sound.js, its state in Calls' state.sound and its actions through 'sound') and the call
 // history. The call and its actions are the plugin's (TdPlugin('calls')); its switches and the phone's permissions
 // stay the Phone hub's (s.hub).
 'use strict';
@@ -40,9 +40,9 @@
       default: return tr(a.message || '');
     }
   };
-  // Call sound's state ({audio, can, limit, store, btSettings, pairWatch, device}; none while it's off) and its actions.
-  const sound = (s) => (window.TdPlugin && window.TdPlugin('call-sound').state(s)) || {};
-  const soundDo = (r) => window.TdPlugin && window.TdPlugin('call-sound').call('do', r);
+  // Its sound (./sound.js: {audio, can, limit, store, btSettings, pairWatch, device}; none while Calls is off) and its actions.
+  const sound = (s) => (C(s) && C(s).sound) || {};
+  const soundDo = (r) => Calls.call('sound', r);
   const audioPairHow = (a) => window.I18n && window.I18n.locale !== 'en' && a && a.ui
     ? tr('In Settings › Bluetooth & devices: Add device › Bluetooth, then pick {phone} (the one with a phone icon)', { phone: a.ui.phoneName || tr('the phone') })
     : tr((a && a.pairHow) || '');
