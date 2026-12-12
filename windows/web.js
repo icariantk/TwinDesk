@@ -5,12 +5,13 @@
 // the file-paste shortcut.
 // setupWeb(c): c.settings(), c.save(), c.pushState(), c.t, c.device() → {id, name}, c.helper, c.smb,
 //   c.notifs, c.fileClip, c.vdd? and c.pcScreen? (Extend), c.kvm() (home or not), c.devctl(),
-//   c.loadVcam?(). Returns webwire's {hub, view(), actions, shutdown()}; the actions are ipc handlers.
+//   c.loadVcam?(). Returns webwire's {hub, view(), actions, shutdown()}: made by the TwinDesk Web plugin
+//   (shared/plugins/web) through the main's 'web' service, which serves the actions to the window.
 'use strict';
 
 const os = require('os');
 const path = require('path');
-const { app, ipcMain, shell, Notification, screen: displays } = require('electron');
+const { app, shell, Notification, screen: displays } = require('electron');
 const P = require('../shared/protocol.js');
 const { receivedDir } = require('../shared/received.js');
 const { DevLocal } = require('../shared/devlocal.js');
@@ -109,7 +110,6 @@ function setupWeb(c) {
     vcam: c.loadVcam || null,
     fileClip: c.fileClip && c.fileClip.offerLocal ? c.fileClip : null,
   });
-  for (const [name, fn] of Object.entries(web.actions)) ipcMain.handle(name, (_e, arg) => fn(arg));
   return web;
 }
 

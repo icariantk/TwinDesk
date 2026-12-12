@@ -110,6 +110,13 @@ holds the watch (`shared/plugins/battery-alerts/watch.js`, was `shared/battery-a
 Notifications page, which stays the app's setting (`settings.notifs.batteryAlerts`, synced by pairs). The mains still
 hear the phones, each their own way, and tell it through the `phoneBattery` hook; `hud.window()` shows the window
 when an alert is clicked.
+Then TwinDesk Web (Wave 3's last): the plugin starts it when it's turned on and shuts it down when it's turned off;
+the engine stays the app's (`shared/web/`), as each system gives it its own screen, sound, input and Extend
+(`linux/web.js`, `windows/web.js`, the Mac mains' `setupWeb`), so each main serves only its maker (`web` {make, stop}).
+Its window part stays `shared/ui-web.js`, which the shells call to place web devices' tiles and pages; it reads the
+plugin's state (webwire's view) and calls the plugin's actions (webwire's `web*`), no longer the app's ipc. Its shutdown
+now lets go of everything it made (its capture and receive windows, their ipc listeners, the notifications' listener),
+so it can start afresh. AirPlay & SMB's shared folder is TwinDesk Web's (its actions), so it shows while the plugin runs.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether
