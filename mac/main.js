@@ -639,13 +639,13 @@ function updateTray() {
   const g = (svc && link && link.view()) || { status: {}, hosts: [] };
   const again = !c && g.hosts.length && (g.status.state === 'stopped' || !!g.status.busy);
   const key = JSON.stringify([c && c.name, c && c.transport, phone, again, where, k.linked, k.ble, svc && svc.kvm.locked, settings.keys.lockKeys, k.driveOther, k.beDriven, settings.sharing.on, displayMode(),
-    !!(svc && svc.pcView.isOpen), phoneView, settings.clipboard.enabled, settings.audio.send, settings.app.hud, k.keyboard, settings.files.dragEdge, settings.files.shortcuts, settings.files.copyKeys, (plugins ? plugins.trayItems('rezume') : []).map((i) => i.label),
+    !!(svc && svc.pcView.isOpen), phoneView, settings.clipboard.enabled, !!(svc && svc.clipboard.switchedOff), settings.audio.send, settings.app.hud, k.keyboard, settings.files.dragEdge, settings.files.shortcuts, settings.files.copyKeys, (plugins ? plugins.trayItems('rezume') : []).map((i) => i.label),
     found.map((d) => [d.id, d.name, d.os]), updates && updates.status.available && updates.status.latest]);
   if (key === trayKey) return;
   trayKey = key;
   tray.setToolTip(c ? `TwinDesk: ${c.name}` : 'TwinDesk');
   const model = {
-    off: modulesAtStart, // General › Modules
+    off: !!(svc && svc.clipboard.switchedOff) ? [...modulesAtStart, 'clipboard'] : modulesAtStart, // General › Modules, and Clipboard while its plugin is off: their items aren't there
     t,
     connected: !!c,
     status: c ? t('Connected to {name}', { name: c.name }) + (c.transport === 'ble' ? ' · ' + t('Bluetooth') : '') : t('Not connected'),
@@ -1096,6 +1096,8 @@ app.whenReady().then(() => {
   Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o), window: () => showWindow() }); // window(): a battery alert's click (Notifications)
   // The Notifications plugin (shared/plugins/notifications) switches notification sync on and off (notifs.js setOff).
   Hooks.serve('notifs', { on: (v) => svc.notifs.setOff(!v) });
+  // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
+  Hooks.serve('clipboard', { on: (v) => svc.clipboard.setOff(!v) });
   Hooks.serve('rezume', {
     link: {
       on: (t, fn) => peer.on(`t:${t}`, (m) => fn(m)),

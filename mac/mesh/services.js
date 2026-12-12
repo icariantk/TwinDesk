@@ -63,6 +63,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
     activePair: (id) => meshHub.sessions.get(id)?.linkUp ? hostPair(id) : guestPair(id),
     knownPair: (id, pair) => pair === guestPair(id) || pair === hostPair(id),
   });
+  clipboard.switchedOff = true; // until the Clipboard plugin turns it on (Hooks 'clipboard')
   // Files from every device, each on its own peer: the computer driving this Mac isn't selected here (dropset.js).
   // A phone's Send to another computer of the mesh: taken here and passed on (shared/files-relay.js).
   let fileSend = null;

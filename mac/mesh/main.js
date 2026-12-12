@@ -707,7 +707,7 @@ function updateTray() {
   const found = (state.found || []).filter((d) => !c || d.id !== c.id);
   const other = c ? name : t('Other Computer');
   tray.setContextMenu(Menu.buildFromTemplate(trayMenu.template({
-    off: modulesAtStart, // General › Modules: menus of modules that are off aren't there
+    off: !!(svc && svc.clipboard.switchedOff) ? [...modulesAtStart, 'clipboard'] : modulesAtStart, // General › Modules, and Clipboard while its plugin is off: their items aren't there
     t,
     connected: !!c,
     status: c ? t('Connected to {name}', { name: c.name }) + (c.rttMs != null ? ' · ' + t('{ms} ms', { ms: c.rttMs }) : '') : t('Not connected'),
@@ -1211,6 +1211,8 @@ app.whenReady().then(() => {
   Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o), window: () => showWindow() }); // window(): a battery alert's click (Notifications)
   // The Notifications plugin (shared/plugins/notifications) switches notification sync on and off (notifs.js setOff).
   Hooks.serve('notifs', { on: (v) => svc.notifs.setOff(!v) });
+  // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
+  Hooks.serve('clipboard', { on: (v) => svc.clipboard.setOff(!v) });
   const rzUnit = () => (svc.rzSolo.id() ? svc.phone.unit(svc.rzSolo.id()) : null);
   const toPartner = () => { const to = svc.rzSolo.id(); return !!to && (hub.selectedId === to || !!hub.select(to)); };
   Hooks.serve('rezume', {

@@ -61,6 +61,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
   });
 
   const clipboard = new Clipboard(server, helper, s, clipboardPair);
+  clipboard.switchedOff = true; // until the Clipboard plugin turns it on (Hooks 'clipboard')
   const drop = new Drop({ server, helper, displays, getSettings: s });
   const fileSend = new FileSend(server, s, { outboxFile: require('path').join(require('electron').app.getPath('userData'), 'outbox.json') });
   kvm = new Kvm({ server, helper, getSettings: s, clipboard, input, drop, fileSend });
