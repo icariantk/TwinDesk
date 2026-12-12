@@ -141,6 +141,9 @@ Then Remote: the engine (`shared/phone-remote.js`) stays the app's, since Keyboa
 on, the plugin tells the app Remote runs (`remote` {running(v)}); while it's off Remote and Real gamepad read off
 (the engine's `remoteOff()`), the phone hears so and what it held is let go, the settings kept; voice typing goes on.
 The Remote page (`shared/ui-remote.js`) is there while the plugin runs.
+Then Debug: only its page, as General › Modules' Debug was. `shared/meshdebug.js`, the permission asks and whether
+other devices may debug this one stay the app's; the plugin holds nothing, and the page and General's Debug card are
+there while it runs.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether
