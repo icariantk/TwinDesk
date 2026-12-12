@@ -55,6 +55,7 @@ const trayMenu = require('../../shared/traymenu.js');
 const I18n = require('../../shared/i18n.js');
 const Look = require('../../shared/look.js');
 let pcNowRef = null; // what plays here (shared/pcnow.js), for Calls › Pause what plays here
+let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let i18n = I18n.create('en');
 const t = (...args) => i18n.t(...args);
 let qrPair = null; // Connection's phone pairing QR code: {nonce, until}
@@ -310,7 +311,7 @@ function publishState() {
     if (settings) state.modules = require('../../shared/modules.js').view(settings.modules, modulesAtStart); // General › Modules
     state.remote = svc && svc.remotes && svc.remotes.view ? svc.remotes.view // Remote tab: the active phone's
       : svc ? { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: false, live: false, busy: '', message: '', name: '' } } : null;
-    state.camera = svc ? { on: settings.camera.on !== false, from: settings.camera.from || '' } : null; // the switch and Receive's pick; sharing's state is the Camera sharing plugin's
+    state.camera = svc ? { on: settings.camera.on !== false, from: settings.camera.from || '' } : null; // the switch and Receive's pick; sharing's state is the Camera plugin's
     state.vcam = svc && svc.vcam ? svc.vcam.view() : svc ? { checked: true, supported: true, on: false } : null;
     // ReZume tab; mesh: why it isn't here (only with one phone, shared/rezume-solo.js)
     state.chats = chats ? chats.view() : null; // Messages' WhatsApp, Instagram… conversations
@@ -1109,7 +1110,7 @@ app.whenReady().then(() => {
       bridge.wired = svc.wired;
       // A drop on this phone's window goes to this phone, not to the selected device (#313).
       const fileSend = { sendBatch: (...a) => { const f = scoped.id && svc.fileSend.unit(scoped.id); return f ? f.sendBatch(...a) : null; } };
-      const views = new PhoneViews({ bridge, phone: ph, getSettings: () => settings, server: scoped, fileSend });
+      const views = new PhoneViews({ bridge, phone: ph, getSettings: () => settings, cameraOff: () => !cameraPlugin, server: scoped, fileSend });
       return { phone: ph, bridge, views };
     },
     onUnit: (u) => {
@@ -1248,7 +1249,7 @@ app.whenReady().then(() => {
     shelf: { dock: dockShelf(), badge: path.join(__dirname, '..', 'assets', 'sidebar-icon@4x.png') },
     solo: { blocked: () => svc.rzSolo.blocked(), view: () => svc.rzSolo.view(), choose: (id) => svc.rzSolo.choose(id) },
   });
-  // Camera tab: the selected computer's camera here and this Mac's there (the Camera sharing plugin, shared/plugins/cam-share, over
+  // Camera tab: the selected computer's camera here and this Mac's there (the Camera plugin, shared/plugins/camera, over
   // peer: the selected device), a phone's through its own stack (phoneview.js openCamera), loaded
   // only while Camera is on. Camera › Virtual camera (shared/vcam.js, ../vcam.js): the running
   // camera's picture also goes to a camera apps can pick.
@@ -1269,14 +1270,26 @@ app.whenReady().then(() => {
     return svc.vcam;
   };
   // Camera's virtual camera, while Camera is on; sharing this Mac's camera (to every computer picked, and the one
-  // picked at the top here) is the Camera sharing plugin's (shared/plugins/cam-share), on the mesh served here.
-  svc.loadCamera = () => { if (settings.camera.on !== false) svc.loadVcam(); };
-  Hooks.serve('camera', { on: () => settings.camera.on !== false, hub });
+  // picked at the top here) is the Camera plugin's (shared/plugins/camera), on the mesh served here.
+  const cameraOn = () => cameraPlugin && settings.camera.on !== false; // Camera's switch, while the Camera plugin runs
+  svc.loadCamera = () => { if (cameraOn()) svc.loadVcam(); };
+  Hooks.serve('camera', {
+    on: cameraOn,
+    hub,
+    // The Camera plugin turned on or off: Camera as if its switch were (its setting kept).
+    running: (on) => {
+      cameraPlugin = !!on;
+      if (cameraOn()) svc.loadCamera();
+      else for (const u of svc.phone.all || []) for (const v of u.views.list()) if (v.kind === 'camera') u.views.close(v.id);
+      tellPhones();
+      pushState();
+    },
+  });
 
   svc.cam = () => ({ vcam: svc.vcam || null });
   // Receive: whose camera shows here (Camera's picker at the top), whatever the sidebar selects.
   svc.setCameraFrom = (id) => {
-    if (Hooks.call('cameraFrom', id)) return undefined; // Camera sharing's, while it runs
+    if (Hooks.call('cameraFrom', id)) return undefined; // the Camera plugin's sharing, while it runs
     settings.camera.from = typeof id === 'string' ? id.slice(0, 80) : '';
     store.saveSettings(settings);
     pushState();
@@ -1285,7 +1298,7 @@ app.whenReady().then(() => {
   svc.setCamera = (on) => {
     settings.camera.on = !!on;
     store.saveSettings(settings);
-    Hooks.emit('settings', 'camera'); // the Camera sharing plugin loads, or stops what it runs
+    Hooks.emit('settings', 'camera'); // the Camera plugin's sharing loads, or stops what it runs
     if (on) svc.loadCamera();
     else {
       for (const u of svc.phone.all || []) for (const v of u.views.list()) if (v.kind === 'camera') u.views.close(v.id);

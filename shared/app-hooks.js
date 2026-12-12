@@ -28,7 +28,8 @@
 //   rezume    what ReZume needs of the app (shared/plugins/rezume/main.js says what)
 //   phones    the phone's session, the PhoneSet, the Bluetooth speaker backend (shared/plugins/phone-media)
 //   gamepad   the virtual controller driver, Multi-device's input lanes (shared/plugins/pad-share)
-//   camera    Camera's switch, the link or the mesh (shared/plugins/cam-share)
+//   camera    running(v): the Camera plugin on or off (Camera as if its switch were off while it's off); on():
+//             Camera's switch while it runs; the link or the mesh (shared/plugins/camera)
 //   phoneLink the phone's session as Calls and Messages have it, USB debugging, the cable (shared/plugins/phone-internet),
 //             the file receiver, what the phone said it can, hub.policy (shared/plugins/photo-backup), the shared
 //             folders' mounter, chooser, default folder, certificate and Wi-Fi Direct (shared/plugins/phone-folders),

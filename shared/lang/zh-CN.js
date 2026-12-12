@@ -2866,7 +2866,7 @@
   "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "手机上正在播放的内容及其在“手机”页面上的控制，以及将这台电脑用作手机的蓝牙音箱。",
   "Controller sharing": "共享手柄",
   "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "插在一台电脑上的游戏手柄可在另一台电脑上使用，在那里作为 Xbox 360 或 DualShock 4 手柄。",
-  "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "一台电脑的摄像头在另一台电脑上使用，iPhone 的也可以：在“摄像头”标签页中、在窗口中，以及作为那里的虚拟摄像头。",
+  "One device's camera on another: a computer's or an iPhone's in the Camera tab, in a window and as the virtual camera there, and a phone's camera here.": "在另一台设备上使用一台设备的摄像头：电脑或 iPhone 的摄像头显示在“摄像头”标签页、窗口中，并作为那里的虚拟摄像头；手机的摄像头也可在这里使用。",
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "插在一台电脑上的手柄可在另一台电脑上使用，在那里作为 Xbox 360 或 DualShock 4 手柄。",
   "Camera sharing is off: turn it on in Plugins": "共享摄像头已关闭：请在 Plugins 中打开",
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "从这台电脑在另一台电脑上打开终端，或从另一台电脑在这台电脑上打开，无需密码：在任何终端中输入 `ssh twindesk`。从“通用 › 模块”移来。",
