@@ -220,8 +220,15 @@ function startWeb(o) {
       const c = cfg();
       return { ...v, cfg: { on: !!c.on, port: hub.port, screen: c.screen !== false, control: c.control !== false, camera: c.camera !== false, mic: c.mic !== false }, extend: !!(o.extend && o.extend.can()), displays: displaysList(), media: media ? media.state() : null, remote: remote ? remote.view : null, audio: o.capture.engines ? { engines: o.capture.engines.list(), engine: o.capture.engines.get(), mute: !!o.capture.engines.mute(), restart: !!(o.capture.engines.restart && o.capture.engines.restart()) } : null, share: o.share ? o.share.view() : null };
     },
+    // Quitting, or TwinDesk Web turned off (the plugin): everything it made let go of, so it can start afresh.
     shutdown() {
       try { hub.stop(); } catch (_) {}
+      if (hub.notifSource) hub.notifSource.removeListener('notif', hub.onNotif);
+      for (const t of hub.alertTimers.values()) clearTimeout(t);
+      hub.alertTimers.clear();
+      for (const x of [capture, camRecv]) { try { x.dispose(); } catch (_) {} }
+      if (media) media.active(false);
+      if (remote && remote.release) { try { remote.release(); } catch (_) {} }
     },
   };
 }

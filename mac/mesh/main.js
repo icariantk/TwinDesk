@@ -313,7 +313,6 @@ function publishState() {
     state.camera = svc ? { on: settings.camera.on !== false, from: settings.camera.from || '' } : null; // the switch and Receive's pick; sharing's state is the Camera sharing plugin's
     state.vcam = svc && svc.vcam ? svc.vcam.view() : svc ? { checked: true, supported: true, on: false } : null;
     // ReZume tab; mesh: why it isn't here (only with one phone, shared/rezume-solo.js)
-    state.web = web ? web.view() : { cfg: { ...settings.web }, devices: [] }; // TwinDesk Web
     state.chats = chats ? chats.view() : null; // Messages' WhatsApp, Instagram… conversations
     if (svc) {
       const { secret, ...smb } = settings.smb; // never send the share password to the window
@@ -1385,7 +1384,9 @@ app.whenReady().then(() => {
   updates.start();
   Look.applyTheme(nativeTheme, settings.ui.theme);
   nativeTheme.on('updated', () => pushState());
-  setupWeb();
+  // TwinDesk Web (the TwinDesk Web plugin, shared/plugins/web): made when the plugin turns on (setupWeb), shut down
+  // when it turns off.
+  Hooks.serve('web', { make: () => { if (!web) setupWeb(); return web; }, stop: stopWeb });
   actions = setupIpc({ sendScreenState: () => sendScreenState(), iosScreen: (pid) => { const k = mesh.known().find((x) => x.id === pid); svc.phoneViews.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone')); }, dbg: () => dbg, applyLocalApi, devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, unlocker: () => unlocker,
     syncAction: (f, dir, on) => SYNC_ACTIONS[f] && SYNC_ACTIONS[f](dir, on), // the matrix: the selected device's cell is the settings
     state, settings, pushState, onLanguage: changeLanguage, onLook: applyLook, t, server: peer, pairing, discovery, link: links, ...svc, hub, layoutSync, autoJoin, phoneHub: loadHub, showFileShelf, proximityLock, login, refreshPermissions, updates });
@@ -1743,7 +1744,7 @@ app.on('open-url', (e, url) => {
 // TwinDesk Web in Multi-device: the same server, pairings and pages as the one-to-one app (one
 // userData), with this Mac's screen mirrored (Extend stays the mesh's), its sound, input and the rest.
 function setupWeb() {
-  const { ipcMain, shell } = require('electron');
+  const { shell } = require('electron');
   const { startWeb } = require('../../shared/web/webwire.js');
   const { Input } = require('../input');
   const { PhoneRemote } = require('../../shared/phone-remote.js');
@@ -1802,8 +1803,19 @@ function setupWeb() {
     },
     fileClip: svc.fileClip && svc.fileClip.offerLocal ? svc.fileClip : null,
   });
-  if (svc.smb.on) svc.smb.on('change', () => web.hub.running && web.hub._all(web.hub._mount()));
-  for (const [name, fn] of Object.entries(web.actions)) ipcMain.on(name, (_e, arg) => fn(arg));
+  webSmb = () => web && web.hub.running && web.hub._all(web.hub._mount());
+  if (svc.smb.on) svc.smb.on('change', webSmb);
+}
+
+// TwinDesk Web turned off (the plugin): shut down, its listener on the shared folder off.
+let webSmb = null;
+function stopWeb() {
+  if (webSmb && svc.smb.removeListener) svc.smb.removeListener('change', webSmb);
+  webSmb = null;
+  if (web) web.shutdown();
+  web = null;
+  deckWebBus = null;
+  pushState();
 }
 
 app.on('activate', showWindow);

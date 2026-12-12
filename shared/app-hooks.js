@@ -33,6 +33,8 @@
 //             the file receiver, what the phone said it can, hub.policy (shared/plugins/photo-backup), the shared
 //             folders' mounter, chooser, default folder, certificate and Wi-Fi Direct (shared/plugins/phone-folders),
 //             callaudio.js's maker, Bluetooth settings and a Save's unasked() (shared/plugins/calls/sound.js)
+//   web       make() → TwinDesk Web on this computer (shared/web/webwire.js, with each system's pieces), stop():
+//             the TwinDesk Web plugin (shared/plugins/web)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
 //             Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.

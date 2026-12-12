@@ -665,10 +665,21 @@ function start() {
     },
   });
   updates.start();
-  // TwinDesk Web (../web.js): the same server and pairings as the one-to-one app (one userData).
-  // The Deck plugin (shared/plugins/deck) joins TwinDesk Web's Deck bus (deck).
-  web = require('../web').setupWeb({ deck: (bus) => { deckWebBus = bus; Hooks.emit('deckWeb', bus); }, settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip,
-    kvm: () => kvm, devctl: () => devctl });
+  // TwinDesk Web (the TwinDesk Web plugin, shared/plugins/web): made with this computer's pieces (web.js) when the
+  // plugin turns on, shut down when it turns off. The Deck plugin (shared/plugins/deck) joins its Deck bus (deck).
+  Hooks.serve('web', {
+    make: () => {
+      if (!web) web = require('../web').setupWeb({ deck: (bus) => { deckWebBus = bus; Hooks.emit('deckWeb', bus); }, settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip,
+        kvm: () => kvm, devctl: () => devctl });
+      return web;
+    },
+    stop: () => {
+      if (web) web.shutdown();
+      web = null;
+      deckWebBus = null;
+      pushState();
+    },
+  });
   historyKeeper = new (require('../../shared/histkeeper.js').HistoryKeeper)({ dir: app.getPath('userData'), clip, notifs, changed: pushState });
   loadCamera(); // only while it's on
   Hooks.serve('camera', { on: () => !!settings.camera.on, hub }); // for the plugins (Camera sharing)
@@ -1649,7 +1660,6 @@ function buildState() {
     keys: settings.keys,
     monitor: settings.monitor,
     clipboard: { ...settings.clipboard, ...clip.view },
-    web: web ? web.view() : { cfg: { ...settings.web }, devices: [] }, // TwinDesk Web
     ui: settings.ui,
     look: Look.view(settings.ui, systemPreferences),
     app: settings.app,

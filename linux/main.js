@@ -465,10 +465,21 @@ function start() {
     },
   });
   updates.start();
-  // TwinDesk Web (web.js): an iPhone's (or any browser's) own pages here, beside the one session.
-  // The Deck plugin (shared/plugins/deck) joins TwinDesk Web's Deck bus (deck).
-  web = require('./web').setupWeb({ deck: (bus) => { deckWebBus = bus; Hooks.emit('deckWeb', bus); }, settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip, vdd, pcScreen,
-    kvm: () => kvm, devctl: () => devctl, loadVcam });
+  // TwinDesk Web (the TwinDesk Web plugin, shared/plugins/web): made with this computer's pieces (web.js) when the
+  // plugin turns on, shut down when it turns off. The Deck plugin (shared/plugins/deck) joins its Deck bus (deck).
+  Hooks.serve('web', {
+    make: () => {
+      if (!web) web = require('./web').setupWeb({ deck: (bus) => { deckWebBus = bus; Hooks.emit('deckWeb', bus); }, settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip, vdd, pcScreen,
+        kvm: () => kvm, devctl: () => devctl, loadVcam });
+      return web;
+    },
+    stop: () => {
+      if (web) web.shutdown();
+      web = null;
+      deckWebBus = null;
+      pushState();
+    },
+  });
   const ipc = setupIpc({
     ownSound: () => ownSound, // This device's extra speakers
     showFileShelf, // File Shelf (shared/file-shelf.js)
@@ -1323,7 +1334,6 @@ function buildState() {
     monitor: settings.monitor,
     clipboard: { ...settings.clipboard, ...clip.view, needsWlClipboard: wlClipboardMissing },
     camera: { on: !!settings.camera.on }, // the switch; sharing's state is the Camera sharing plugin's
-    web: web ? web.view() : { cfg: { ...settings.web }, devices: [] }, // TwinDesk Web
     vcam: vcam ? vcam.view() : { checked: true, supported: true, on: false },
     remote: phoneRemote ? phoneRemote.view : phoneServer ? REMOTE_OFF : null,
     ui: settings.ui,

@@ -316,7 +316,6 @@ function pushState() {
     state.hub = phoneHub ? phoneHub.view : { ...settings.hub, connected: false };
     if (updates) state.updates = updates.view;
     state.localApi = svc && svc.localApi ? svc.localApi.view() : null;
-    state.web = web ? web.view() : { cfg: { ...settings.web }, devices: [] }; // TwinDesk Web (shared/web/webwire.js)
     if (pairSync) pairSync.check();
     sendScreenState();
     if (win && !win.isDestroyed()) win.webContents.send('state', state);
@@ -1175,7 +1174,10 @@ app.whenReady().then(() => {
   nativeTheme.on('updated', () => pushState());
   // The system accent colour changed (General › Appearance › System follows it).
   try { systemPreferences.subscribeNotification('AppleColorPreferencesChangedNotification', () => pushState()); } catch {}
-  setupWeb();
+  // TwinDesk Web (the TwinDesk Web plugin, shared/plugins/web): made when the plugin turns on (setupWeb), shut down
+  // when it turns off.
+  Hooks.serve('web', { make: () => { if (!web) setupWeb(); return web; }, stop: stopWeb });
+  app.on('before-quit', () => { if (web) web.shutdown(); });
   actions = setupIpc({
     unlocker: () => unlocker,
     state,
@@ -1557,7 +1559,7 @@ function loadHub() {
 // TwinDesk Web (shared/web/webwire.js): this Mac as a page for iPhones, iPads and any browser, its own
 // server beside the TwinDesk session. Each web device has its own pages in the sidebar.
 function setupWeb() {
-  const { ipcMain, screen, shell } = require('electron');
+  const { screen, shell } = require('electron');
   const { startWeb } = require('../shared/web/webwire.js');
   const { Input } = require('./input');
   const { PhoneRemote } = require('../shared/phone-remote.js');
@@ -1647,9 +1649,19 @@ function setupWeb() {
     },
   });
   // The shared folder's sign-in changed (AirPlay & SMB): the pages that show it hear.
-  svc.smb.on('change', () => web.hub.running && web.hub._all(web.hub._mount()));
-  for (const [name, fn] of Object.entries(web.actions)) ipcMain.on(name, (_e, arg) => fn(arg));
-  app.on('before-quit', () => web.shutdown());
+  webSmb = () => web && web.hub.running && web.hub._all(web.hub._mount());
+  svc.smb.on('change', webSmb);
+}
+
+// TwinDesk Web turned off (the plugin): shut down, its listener on the shared folder off.
+let webSmb = null;
+function stopWeb() {
+  if (webSmb && svc.smb.removeListener) svc.smb.removeListener('change', webSmb);
+  webSmb = null;
+  if (web) web.shutdown();
+  web = null;
+  deckWebBus = null;
+  pushState();
 }
 
 // The Deck (shared/plugins/deck): its engine (shared/deck.js) made on this computer only when the plugin asks, and the
