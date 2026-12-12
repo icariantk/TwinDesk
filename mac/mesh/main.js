@@ -1208,7 +1208,9 @@ app.whenReady().then(() => {
   // ReZume and other plugins (shared/plugins/rezume): what only this Mac has, served once (shared/app-hooks.js).
   // A document goes through Files, which is the selected device's: the device ReZume is with is selected
   // for it (as crossing to it with the pointer does).
-  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o), window: () => showWindow() }); // window(): Phone battery alerts' click
+  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o), window: () => showWindow() }); // window(): a battery alert's click (Notifications)
+  // The Notifications plugin (shared/plugins/notifications) switches notification sync on and off (notifs.js setOff).
+  Hooks.serve('notifs', { on: (v) => svc.notifs.setOff(!v) });
   const rzUnit = () => (svc.rzSolo.id() ? svc.phone.unit(svc.rzSolo.id()) : null);
   const toPartner = () => { const to = svc.rzSolo.id(); return !!to && (hub.selectedId === to || !!hub.select(to)); };
   Hooks.serve('rezume', {

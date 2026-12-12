@@ -70,7 +70,7 @@ UI.tab({
         sw.set(!limited && get(s));
         sw.disable(!set || !!limited);
         r.setHint(limited);
-        r.hidden = !phone && UI.isPhone(s);
+        r.hidden = (!phone && UI.isPhone(s)) || (tab === 'notifications' && !!window.TdPlugin && !window.TdPlugin('notifications').state(s)); // the Notifications plugin off
       };
       return r;
     };

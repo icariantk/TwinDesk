@@ -105,8 +105,8 @@ Then Phone apps (an Android phone's Apps page and Install Apps, .apk files over 
 installer (`shared/plugins/phone-apps/install.js`, was `shared/apkinstall.js`) and what it shows; each main serves only
 the phone's bridge now (`phoneLink.apps()`). The phone's windows, its app list with icons and the right-click menu stay
 the app's, as the Phone page opens apps with them too. General › Modules' Phone apps became the plugin's on and off.
-Then Phone battery alerts (a desktop alert when a phone's battery falls to 15% or is full while charging): the plugin
-holds the watch (`shared/plugins/battery-alerts/watch.js`, was `shared/battery-alerts.js`) and its switch on the
+Then Phone battery alerts (a desktop alert when a phone's battery falls to 15% or is full while charging; later merged
+into Notifications): the plugin held the watch (`shared/plugins/battery-alerts/watch.js`, was `shared/battery-alerts.js`) and its switch on the
 Notifications page, which stays the app's setting (`settings.notifs.batteryAlerts`, synced by pairs). The mains still
 hear the phones, each their own way, and tell it through the `phoneBattery` hook; `hud.window()` shows the window
 when an alert is clicked.
@@ -117,6 +117,13 @@ Its window part stays `shared/ui-web.js`, which the shells call to place web dev
 plugin's state (webwire's view) and calls the plugin's actions (webwire's `web*`), no longer the app's ipc. Its shutdown
 now lets go of everything it made (its capture and receive windows, their ipc listeners, the notifications' listener),
 so it can start afresh. AirPlay & SMB's shared folder is TwinDesk Web's (its actions), so it shows while the plugin runs.
+Then Notifications (Wave 4's first), with Phone battery alerts merged in, as both live on the one page: the plugin
+switches notification sync on and off (each main makes its `notifs.js` off and serves `notifs` {on(v)}; off, the engine
+reads, sends and shows nothing and tells every device it takes none, while `settings.notifs` stays as it was) and holds
+the battery alerts (`shared/plugins/notifications/battery.js`, was the Phone battery alerts plugin's `watch.js`). The
+engine, its history, Reply and Multi-device's pool stay the app's, as do the Notifications page (`ui-notifs.js`), whose
+tab is there only while the plugin runs, and Overview's Notifications rows. General › Modules' Notifications became the
+plugin's on and off.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

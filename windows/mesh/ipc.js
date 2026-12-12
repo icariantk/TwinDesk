@@ -81,7 +81,7 @@ function setupIpc(ctx) {
   handle('forget', () => {
     ctx.proximityLock?.cancel();
     const id = hub.selectedId;
-    if (id) require('../../shared/app-hooks.js').call('phoneBattery', 'forget', id); // Phone battery alerts forgets it
+    if (id) require('../../shared/app-hooks.js').call('phoneBattery', 'forget', id); // Notifications' battery alerts forget it
     link.forget();
     require('../../shared/app-hooks.js').emit('forgotten', id); // the Terminal plugin: it may not log in any more
     if (id) kvm.forgetDevice(id);
@@ -101,7 +101,7 @@ function setupIpc(ctx) {
   handle('respondPair', (allow) => link.respondPair(allow === true)); // host: Allow / Deny
   handle('forgetGuest', (id) => {
     if (typeof id !== 'string') return false;
-    require('../../shared/app-hooks.js').call('phoneBattery', 'forget', id); // Phone battery alerts forgets it
+    require('../../shared/app-hooks.js').call('phoneBattery', 'forget', id); // Notifications' battery alerts forget it
     return link.forgetGuest(id);
   });
   // Devices (docs/mesh.md): the selected one takes the one-to-one features; Forget drops one device.
@@ -110,7 +110,7 @@ function setupIpc(ctx) {
   handle('forgetPeer', (id) => {
     if (typeof id !== 'string') return;
     const deviceId = id.slice(0, 64);
-    require('../../shared/app-hooks.js').call('phoneBattery', 'forget', deviceId); // Phone battery alerts forgets it
+    require('../../shared/app-hooks.js').call('phoneBattery', 'forget', deviceId); // Notifications' battery alerts forget it
     // Drop the pairing before removing it from the layout.
     ctx.proximityLock?.forget(deviceId);
     hub.forgetPeer(deviceId);
@@ -269,7 +269,7 @@ function setupIpc(ctx) {
     if (partial && typeof partial.batteryAlerts === 'boolean') p.batteryAlerts = partial.batteryAlerts;
     Object.assign(p, require('../../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
     change('notifs', p, () => {
-      require('../../shared/app-hooks.js').emit('settings', 'notifs'); // Phone battery alerts follows its switch
+      require('../../shared/app-hooks.js').emit('settings', 'notifs'); // Notifications' battery alerts follow its switch
       notifs.applySettings();
     });
   });

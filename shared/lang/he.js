@@ -3784,5 +3784,5 @@
   "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "לוח, התראות, קבצים ושיחות בעמוד אחד, החדשים קודם, ממה שכבר יש בחלון הזה.",
   "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "אריחים בטלפון או במכשיר TwinDesk Web שמפעילים קיצורי דרך, מדיה, צליל, חלונות ועוד במחשב הזה.",
   "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.": "האפליקציות של טלפון Android במחשב הזה, כל אחת נפתחת בחלון משלה, ואפליקציות Android ‏(.apk) שמותקנות בטלפון מכאן.",
-  "A desktop alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "התראה בשולחן העבודה כשהסוללה של טלפון מחובר יורדת ל-15% או מגיעה ל-100% בזמן טעינה.",
+  "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "ראו את ההתראות של מכשיר אחד במכשירים האחרים, עם השבה וסגירה, וקבלו התראה כשהסוללה של טלפון מחובר יורדת ל-15% או מגיעה ל-100% בטעינה.",
 });

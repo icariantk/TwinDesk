@@ -3,8 +3,14 @@
 // as native notifications. Sending needs Full Disk Access (there is no API for it on macOS).
 'use strict';
 
+// The Notifications plugin (shared/plugins/notifications) switches it: its state, null while it's off. TdPlugin
+// (shared/plugin-ui.js) loads after the page scripts.
+const NotifsPlugin = () => (window.TdPlugin ? window.TdPlugin('notifications') : null);
+window.addEventListener('DOMContentLoaded', () => { if (NotifsPlugin()) NotifsPlugin().places(['notifications']); });
+
 UI.tab({
   id: 'notifications',
+  hidden: (s) => !!NotifsPlugin() && !NotifsPlugin().state(s), // the Notifications plugin off: no page (shared/plugins/notifications)
   group: 'Share',
   order: 45,
   title: I18n.t('Notifications'),
@@ -40,8 +46,8 @@ UI.tab({
       takeAll: (on) => api.setNotifs({ takeAll: on }),
     }) : null;
     if (across) across.el.hidden = true;
-    // The phone's own battery, not the other device's notifications (the Phone battery alerts plugin's,
-    // shared/plugins/battery-alerts/ui.js). Stays on the page when notification sync is off (that hides the body below).
+    // The phone's own battery, not the other device's notifications (the Notifications plugin's,
+    // shared/plugins/notifications/ui.js). Stays on the page when notification sync is off (that hides the body below).
     const battery = UI.batteryAlertsCard ? UI.batteryAlertsCard(I18n.t('Phone battery alerts')) : null;
     if (battery && page && body.parentNode && typeof body.parentNode.insertBefore === 'function') page.insertBefore(battery.el, body);
     else if (battery) body.append(battery.el);
