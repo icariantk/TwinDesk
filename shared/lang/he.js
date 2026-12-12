@@ -3786,4 +3786,5 @@
   "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.": "האפליקציות של טלפון Android במחשב הזה, כל אחת נפתחת בחלון משלה, ואפליקציות Android ‏(.apk) שמותקנות בטלפון מכאן.",
   "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "ראו את ההתראות של מכשיר אחד במכשירים האחרים, עם השבה וסגירה, וקבלו התראה כשהסוללה של טלפון מחובר יורדת ל-15% או מגיעה ל-100% בטעינה.",
   "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.": "העתיקו במכשיר אחד והדביקו באחר: טקסט ותמונות, עם היסטוריה ותור לזמן שהם מנותקים.",
+  "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "שמעו את הצליל של מכשיר אחד במכשיר אחר, שתפו מיקרופון, והשמיעו את הצליל של המכשיר הזה ברמקולים נוספים שלו.",
 });

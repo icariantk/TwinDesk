@@ -70,9 +70,11 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
 
   const apps = new Apps({ server, helper, displays, stream, getSettings: s });
   const audio = new Audio({ server, hub, stream, getSettings: s, saveSettings: () => store.saveSettings(s()) }); // save: the mixer's routes
+  audio.switchedOff = true; // until the Audio plugin turns it on (Hooks 'audio')
   // This Mac's sound on more of its own speakers (Audio › This device › Choose devices), from the helper's capture,
   // which leaves TwinDesk out: nothing played here is heard again.
   const ownSound = new (require('../shared/own-sound.js').OwnSound)({ settings: s, save: () => store.saveSettings(s()), onChange: () => audio.emit('change'), capture: hub, dir: __dirname, unsupported: 'The Mac’s sound capture isn’t running (Screen Recording for TwinDesk?), so nothing plays on more speakers' });
+  ownSound.switchedOff = true; // until the Audio plugin turns it on (Hooks 'audio')
   ownSound.apply();
   const pcView = new PcView({ server, getSettings: s, saveSettings: () => store.saveSettings(s()) });
   const pcApps = new PcApps({ server, getSettings: s });
