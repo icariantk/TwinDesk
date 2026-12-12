@@ -1099,14 +1099,6 @@ app.whenReady().then(() => {
   });
   // The Deck: the Deck plugin's (shared/plugins/deck), served below (Hooks 'deck'); each phone joins it as it comes ('phoneUnit').
   const { PcNow } = require('../../shared/pcnow.js');
-  // Phone battery on this Mac (shared/battery-alerts.js): each phone's phone.info already carries the level.
-  {
-    const { createPhoneBatteryWatch, showMacNotification } = require('../../shared/battery-alerts.js');
-    svc.batteryAlerts = createPhoneBatteryWatch({
-      getEnabled: () => !!(settings.notifs && settings.notifs.batteryAlerts),
-      notify: (alert) => showMacNotification(alert, { Notification, t, onClick: () => showWindow() }),
-    });
-  }
   svc.phone = new PhoneSet({
     hub, link: phoneDir, raw: server, discovery, pairing, wired: svc.wired,
     make: (scoped) => {
@@ -1134,18 +1126,18 @@ app.whenReady().then(() => {
       };
       let activeBatteryCtx = null;
       u.link.on('client', (view) => {
-        if (activeBatteryCtx) { svc.batteryAlerts.end(activeBatteryCtx); activeBatteryCtx = null; }
+        if (activeBatteryCtx) { Hooks.call('phoneBattery', 'end', activeBatteryCtx); activeBatteryCtx = null; }
         const ctx = batteryCtx(view);
-        if (ctx) { activeBatteryCtx = ctx; svc.batteryAlerts.begin(ctx); }
+        if (ctx) { activeBatteryCtx = ctx; Hooks.call('phoneBattery', 'begin', ctx); }
       });
       u.link.on('closed', (view) => {
-        if (activeBatteryCtx) { svc.batteryAlerts.end(activeBatteryCtx); activeBatteryCtx = null; }
-        else if (view && view.deviceId) svc.batteryAlerts.end(view);
+        if (activeBatteryCtx) { Hooks.call('phoneBattery', 'end', activeBatteryCtx); activeBatteryCtx = null; }
+        else if (view && view.deviceId) Hooks.call('phoneBattery', 'end', view);
       });
       u.link.on(`t:${P.T.PHONE_INFO}`, (msg, view) => {
         if (!view || view.authed === false) return;
         const ctx = batteryCtx(view);
-        if (ctx) svc.batteryAlerts.info(msg, ctx);
+        if (ctx) Hooks.call('phoneBattery', 'info', msg, ctx);
       });
       // The phone's Keyboard page names this Mac's hotkey (double-tap = everything back here).
       u.link.on('client', () => u.link.sendToClient({ t: 'phone.mac', hotkey: P.hotkeyName(settings.keys.hotkey || P.HOTKEY_MAC) }));
@@ -1217,7 +1209,7 @@ app.whenReady().then(() => {
   // ReZume and other plugins (shared/plugins/rezume): what only this Mac has, served once (shared/app-hooks.js).
   // A document goes through Files, which is the selected device's: the device ReZume is with is selected
   // for it (as crossing to it with the pointer does).
-  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o) });
+  Hooks.serve('hud', { show: (kind, o) => hud && hud.show(kind, o), window: () => showWindow() }); // window(): Phone battery alerts' click
   const rzUnit = () => (svc.rzSolo.id() ? svc.phone.unit(svc.rzSolo.id()) : null);
   const toPartner = () => { const to = svc.rzSolo.id(); return !!to && (hub.selectedId === to || !!hub.select(to)); };
   Hooks.serve('rezume', {
@@ -1830,7 +1822,6 @@ app.on('before-quit', () => {
   }
   proximityLock?.shutdown();
   if (web) web.shutdown();
-  if (svc && svc.batteryAlerts) svc.batteryAlerts.reset();
   if (svc && svc.mic) svc.mic.shutdown();
   fileShelf?.shutdown();
   quitting = true;

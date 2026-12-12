@@ -2887,4 +2887,5 @@
   "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.",
   "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.",
   "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.": "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.",
+  "A desktop alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "A desktop alert when a connected phone's battery falls to 15% or reaches 100% while charging.",
 });

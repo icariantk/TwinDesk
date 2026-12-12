@@ -96,7 +96,7 @@ function setupIpc(ctx) {
   handle('respondPair', (allow) => link.respondPair(allow === true)); // host: Allow / Deny
   handle('forgetGuest', (id) => {
     if (typeof id !== 'string') return false;
-    ctx.batteryAlerts.forget(id);
+    require('../shared/app-hooks.js').call('phoneBattery', 'forget', id); // Phone battery alerts forgets it
     return link.forgetGuest(id);
   });
   handle('openMonitor', () => screen.open(false));
@@ -270,7 +270,7 @@ function setupIpc(ctx) {
     if (partial && typeof partial.batteryAlerts === 'boolean') p.batteryAlerts = partial.batteryAlerts;
     Object.assign(p, require('../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
     change('notifs', p, () => {
-      ctx.batteryAlerts.setting(settings.notifs.batteryAlerts);
+      require('../shared/app-hooks.js').emit('settings', 'notifs'); // Phone battery alerts follows its switch
       notifs.applySettings();
     });
   });

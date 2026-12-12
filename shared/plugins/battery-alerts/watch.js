@@ -1,8 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Opt-in desktop alerts for a connected phone's battery. No protocol of its own: the phone already
-// sends battery and charging in phone.info. One alert per discharge cycle at or below 15% (not
-// charging), and one per charge cycle when it reaches 100% while charging. Each cycle re-arms
-// only after the level has left that zone. State belongs to one authenticated session
+// Phone battery alerts' watch (./main.js): desktop alerts for a connected phone's battery. No protocol of
+// its own: the phone already sends battery and charging in phone.info. One alert per discharge cycle at
+// or below 15% (not charging), and one per charge cycle when it reaches 100% while charging. Each cycle
+// re-arms only after the level has left that zone. State belongs to one authenticated session
 // (device id + session). A phone that connects already full and plugged in does not alert.
 'use strict';
 
