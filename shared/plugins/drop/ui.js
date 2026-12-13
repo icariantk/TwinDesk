@@ -12,7 +12,9 @@
   P.places(['drop']);
   const tr = (k, v) => I18n.t(k, v);
   const api = () => UI.api; // the app's own helpers (pathsOf, copyText)
-  const call = (a) => Promise.resolve(P.call('act', a)).catch(() => null);
+  // Its act's answer: TdPlugin(id).call gives the host's {ok, value} (shared/plugin-host.js act 'call'); the page reads
+  // the value. Read as it came, the room had no items: "No messages yet" with a conversation there.
+  const call = (a) => Promise.resolve(P.call('act', a)).then((r) => (r && r.ok ? r.value : null)).catch(() => null);
   const bytes = (n) => (UI.bytes ? UI.bytes(n) : `${Math.round(n / 1024)} KB`);
   const clock = (at) => (UI.clock ? UI.clock(at) : new Date(at).toLocaleString());
 
