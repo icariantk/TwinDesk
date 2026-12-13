@@ -142,6 +142,12 @@ function migrateTest() {
 (async () => {
   await roomTest();
   migrateTest();
+  // The page reads its act's value: TdPlugin(id).call gives the host's {ok, value}. Read as it came, the page
+  // showed "No messages yet" over a full conversation (since Drop became a plugin).
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'plugins', 'drop', 'ui.js'), 'utf8');
+  assert.match(ui, /P\.call\('act', a\)\)\.then\(\(r\) => \(r && r\.ok \? r\.value : null\)\)/, 'the page unwraps {ok, value}');
+  const r = await (async () => { const h = host('dd', { drop: { on: true } }); h.start(); await tick(20); const v = await h.act({ do: 'call', id: 'drop', op: 'act', args: { do: 'view' } }); h.stopAll(); return v; })();
+  assert.ok(r.ok && Array.isArray(r.value.items), 'what the page gets: {ok, value: {items, …}}');
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('plugin-drop: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -136,7 +136,8 @@ UI.tab({
     const backupBtn = UI.button(tr('Back up texts and calls…'), async () => {
       backupBtn.disabled = true;
       backupNote.textContent = tr('Backing up…');
-      const r = await Msg.call('backup').catch((e) => ({ ok: false, error: String(e && e.message) }));
+      const got = await Msg.call('backup').catch((e) => ({ ok: false, error: String(e && e.message) }));
+      const r = got && got.ok && got.value ? got.value : got; // the host's {ok, value}: the backup's own answer inside
       backupBtn.disabled = false;
       backupNote.textContent = r && r.ok ? tr('Saved {messages} messages from {threads} conversations and {calls} calls', { messages: r.messages, threads: r.threads, calls: r.calls })
         : r && r.canceled ? '' : tr(String((r && r.error) || 'The backup didn’t finish'));
