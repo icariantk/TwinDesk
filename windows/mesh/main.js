@@ -680,6 +680,7 @@ function start() {
   // Send window (shared/sendwin.js): Control+Alt+M sends the window in front to the computer picked in a menu at the
   // pointer, moved or shown there, without dragging it past an edge.
   sendWin = require('../../shared/sendwin.js').sendWin({
+    shortcuts: () => (plugins ? plugins.shortcuts : null), // its keys in Plugins › Keyboard shortcuts (shared/plugin-shortcuts.js)
     t, rtl: () => require('../../shared/i18n.js').isRtl(i18n.locale),
     front: async () => {
       const r = await helper.request('windows').catch(() => null); // front to back

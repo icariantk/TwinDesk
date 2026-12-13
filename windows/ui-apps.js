@@ -92,6 +92,9 @@ UI.tab({
       moveSw.disable(noMove);
       moveKeyRow.hidden = !s.pcApps.moveWindows || noMove;
       sendRow.hidden = !sendKey || !s.pcApps.moveWindows || noMove;
+      // Its keys as set in Plugins › Keyboard shortcuts (shared/plugin-shortcuts.js), the ones it came with until changed.
+      const sendKeys = window.TdShortcutText ? window.TdShortcutText(s, 'app/sendwin') : null;
+      if (sendKeys !== null) sendRow.setHint(sendKeys ? t('Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here', { key: sendKeys }) : t('Give it keys in Plugins › Keyboard shortcuts'));
       const vdd = (s.pcScreen && s.pcScreen.vdd) || {};
       const hasDriver = !!(s.pcScreen && (s.pcScreen.vddInstalled || vdd.installed));
       parkSw.set(hasDriver && !!s.pcApps.parkVirtual);

@@ -51,6 +51,7 @@ function fakeMesh() {
 }
 
 const notified = [];
+let copied = ''; // what's on the computers' clipboard (ctx.clipboard)
 const electron = {
   dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) },
   shell: { openPath: () => {}, showItemInFolder: () => {} },
@@ -62,7 +63,7 @@ function host(name, legacy) {
   const dir = path.join(tmp, name);
   fs.mkdirSync(dir, { recursive: true });
   const h = new PluginHost({ system: 'linux', version: '3.3.4', bundledDir: BUNDLED, dataDir: dir, log: quiet, push: () => {},
-    services: { electron, notify: (t, b) => notified.push([name, t, b]), id: () => name, name: () => name.toUpperCase(), legacy: () => legacy } });
+    services: { electron, notify: (t, b) => notified.push([name, t, b]), id: () => name, name: () => name.toUpperCase(), legacy: () => legacy, clipboard: { read: async () => copied, write() {} } } });
   return h;
 }
 
@@ -106,6 +107,23 @@ async function roomTest() {
   // Members: every device the mesh knows, the one not connected too.
   assert.ok(va.members.some((m) => m.id === 'ff' && m.online === false), 'a device the mesh knows, not connected');
   assert.ok(B.view().state.drop.unread > 0);
+  // Its shortcut (Plugins › Keyboard shortcuts): what's copied, to the device picked, or to every one.
+  copied = 'https://example.com/tab';
+  const one = await A.act({ do: 'call', id: 'drop', op: 'sendCopied', args: { device: 'bb', by: 'shortcut' } });
+  assert.ok(one.ok && one.value.ok, JSON.stringify(one));
+  await tick(30);
+  const vb2 = (await B.act({ do: 'call', id: 'drop', op: 'act', args: { do: 'view' } })).value;
+  assert.ok(vb2.items.some((x) => x.text === 'https://example.com/tab' && x.to === 'bb'), 'B has it, to B');
+  assert.ok(notified.some(([who, t, body]) => who === 'aa' && t === 'Drop' && /BB/.test(body)), 'A says where it went');
+  copied = 'to all';
+  assert.ok((await A.act({ do: 'call', id: 'drop', op: 'sendCopied', args: { device: '', by: 'shortcut' } })).value.ok, 'no device: every one');
+  await tick(30);
+  assert.ok(C.view().items.some((x) => x.text === 'to all'), 'everyone has it');
+  copied = '   ';
+  assert.deepStrictEqual((await A.act({ do: 'call', id: 'drop', op: 'sendCopied', args: { by: 'shortcut' } })).value, { ok: false, why: 'Nothing copied to send' });
+  await A.act({ do: 'call', id: 'drop', op: 'act', args: { do: 'set', on: false } });
+  copied = 'x';
+  assert.deepStrictEqual((await A.act({ do: 'call', id: 'drop', op: 'sendCopied', args: { by: 'shortcut' } })).value, { ok: false, why: 'Drop is off: turn it on in Drop first' });
   void far;
   A.stopAll(); B.stopAll();
 }
