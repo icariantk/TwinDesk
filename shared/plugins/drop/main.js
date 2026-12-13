@@ -54,5 +54,20 @@ exports.activate = (ctx, { host = dropHost } = {}) => {
   });
   ctx.state(() => drop.state());
   ctx.handle('act', (a) => drop.act(a));
+  // Its shortcut (Plugins › Keyboard shortcuts): what's copied here goes to the device picked there ('' for every one), as
+  // a message typed in Drop would. Said in a notification when it can't, as no page is in front.
+  ctx.handle('sendCopied', async (a) => {
+    const text = ctx.clipboard ? String((await ctx.clipboard.read()) || '').trim() : '';
+    if (!text) return { ok: false, why: 'Nothing copied to send' };
+    const to = a && typeof a.device === 'string' && a.device ? a.device : '*';
+    const r = await drop.act({ do: 'send', to, text });
+    const WHY = { off: 'Drop is off: turn it on in Drop first', empty: 'Nothing copied to send', big: 'Too big to send through Drop' };
+    if (r && !r.ok) return { ok: false, why: WHY[r.why] || 'Not sent' };
+    if (r && r.ok && ctx.notify && a && a.by === 'shortcut') {
+      const d = to === '*' ? null : ctx.devices.list().find((x) => x.id === to);
+      ctx.notify('Drop', ctx.t('Sent to {name}', { name: d ? d.name : ctx.t('every device') }));
+    }
+    return r;
+  });
   ctx.onStop(() => drop.flush());
 };

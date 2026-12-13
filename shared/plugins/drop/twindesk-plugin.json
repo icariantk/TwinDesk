@@ -9,7 +9,8 @@
   "main": "main.js",
   "pair": "both",
   "default": true,
-  "needs": ["devices", "electron", "notify"],
+  "needs": ["devices", "electron", "notify", "clipboard"],
+  "shortcuts": [{ "op": "sendCopied", "label": "Send what’s copied", "device": true }],
   "messages": ["drop"],
   "ui": ["ui.js", "ui.css"]
 }

@@ -12,6 +12,8 @@
 //   send(id, win, {show}): Promise<boolean>; say(text): a notification when it didn't go
 //   raise(w)?: the menu brought in front past the system's focus rule (Windows: the helper's winRaise; by the time
 //     the window in front is known, Windows no longer lets the shortcut's app take the focus)
+//   shortcuts?(): the app's Shortcuts (shared/plugin-shortcuts.js, the plugin host's): there, Send window is one of
+//     the list, its keys the person's to change (Control+Alt+M at first); without it, Control+Alt+M as before
 //   sw.sync(on): the shortcut held (Move windows on and a computer connected) or let go; sw.error: why it isn't
 'use strict';
 
@@ -35,7 +37,7 @@ function items(win, devices, accepts, t = fill) {
 
 const OPEN_MS = 20000; // a menu that never got the focus (so no click elsewhere closes it) goes by itself
 
-function sendWin({ front, devices, accepts, send, say, raise, t = fill, rtl = () => false, log = (m) => console.log('[sendwin] ' + m), electron = require('electron') }) {
+function sendWin({ front, devices, accepts, send, say, raise, shortcuts = () => null, t = fill, rtl = () => false, log = (m) => console.log('[sendwin] ' + m), electron = require('electron') }) {
   const { globalShortcut, BrowserWindow, screen, app } = electron;
   let held = false;
   let menu = null; // the menu's window while it's open
@@ -101,7 +103,21 @@ function sendWin({ front, devices, accepts, send, say, raise, t = fill, rtl = ()
   }
 
   api.pop = pop;
+  let listed = null; // the Shortcuts it's in
   api.sync = (on) => {
+    const list = shortcuts();
+    if (list) {
+      if (listed !== list) {
+        listed = list;
+        list.app({ key: 'app/sendwin', label: 'Send window', keys: KEY, run: () => pop().catch(() => { menu = null; }) });
+      }
+      list.setActive('app/sendwin', !!on);
+      held = !!on;
+      api.error = list.errorOf('app/sendwin');
+      const v = list.view().find((x) => x.key === 'app/sendwin');
+      api.key = v ? v.keys : KEY;
+      return;
+    }
     if (!!on === held) return;
     held = !!on;
     if (!held) { try { globalShortcut.unregister(KEY); } catch (_) { /* gone */ } api.error = ''; return; }

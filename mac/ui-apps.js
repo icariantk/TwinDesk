@@ -90,6 +90,9 @@ UI.tab({
       moveKey.set(a.moveKey || 'MetaRight');
       moveKeyRow.hidden = !a.moveWindows;
       sendRow.hidden = !sendKey || !a.moveWindows;
+      // Its keys as set in Plugins › Keyboard shortcuts (shared/plugin-shortcuts.js), the ones it came with until changed.
+      const sendKeys = window.TdShortcutText ? window.TdShortcutText(s, 'app/sendwin') : null;
+      if (sendKeys !== null) sendRow.setHint(sendKeys ? I18n.t('Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here', { key: sendKeys }) : I18n.t('Give it keys in Plugins › Keyboard shortcuts'));
       moveRow.setHint(a.moveWindows && !s.permissions.accessibility ? I18n.t('Needs Accessibility (General)') : I18n.t('Drag a window past the edge with the key held: it opens on {name} and leaves this screen. Drag it back or close it there to bring it home'));
       offerRow.setHint(!a.offer ? ''
         : !s.permissions.accessibility ? I18n.t('Needs Accessibility (General)')
