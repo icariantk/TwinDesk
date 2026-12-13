@@ -120,6 +120,18 @@ for (const bad of ['M', 'Shift+M', 'Control+Alt', 'Control+Control+M', 'Hyper+M'
   assert.strictEqual(gs.held.size, 0, 'quitting: everything let go');
 }
 
+// An app action that can't run says why (ReZume's Send with nothing open), through say().
+{
+  const gs = fakeKeys();
+  const said = [];
+  const s = new Shortcuts({ gs, chosen: () => ({ 'app/rezume-send': { keys: 'Control+Alt+R' } }), log: () => {}, say: (title, text) => said.push([title, text]) });
+  s.app({ key: 'app/rezume-send', label: 'Send what’s open here (ReZume)', keys: '', run: async () => ({ ok: false, why: 'Nothing open here to send' }) });
+  s.setActive('app/rezume-send', true);
+  assert.ok(gs.held.has('Control+Alt+R'), 'the person’s key, no default');
+  gs.press('Control+Alt+R');
+  setImmediate(() => assert.deepStrictEqual(said, [['Send what’s open here (ReZume)', 'Nothing open here to send']]));
+}
+
 // ---- in the host ----
 
 (async () => {
