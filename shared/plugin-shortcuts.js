@@ -11,6 +11,7 @@
 //   s.plugins([{key, label, source, sourceName, keys, device, trusted, run(device)}])   the running plugins' actions
 //   s.view(devices) → [{key, label, source, sourceName, keys, default, custom, device, deviceId, deviceName, active, error}]
 //   s.set(key, {keys?, device?}) → {ok, error?}     keys: an accelerator, '' (none) or null (the default)
+// An action's run may answer {ok: false, why}: said through say(title, text) (a notification), as nothing is in front.
 'use strict';
 
 const MODS = { control: 'Control', ctrl: 'Control', commandorcontrol: 'CommandOrControl', cmdorctrl: 'CommandOrControl', command: 'Command', cmd: 'Command', alt: 'Alt', option: 'Alt', altgr: 'AltGr', shift: 'Shift', super: 'Super', meta: 'Super' };
@@ -50,13 +51,14 @@ function accelerator(raw) {
 const fill = (text, vars) => String(text).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m));
 
 class Shortcuts {
-  constructor({ gs = null, chosen = () => ({}), save = () => {}, push = () => {}, log = console.log, t = fill } = {}) {
+  constructor({ gs = null, chosen = () => ({}), save = () => {}, push = () => {}, log = console.log, t = fill, say = null } = {}) {
     this.gs = gs;
     this.chosen = chosen;
     this.save = save;
     this.push = push;
     this.log = log;
     this.t = t;
+    this.say = say;
     this.apps = new Map(); // key -> {key, label, keys, run, active}
     this.plugged = []; // the running plugins' actions
     this.held = new Map(); // accelerator -> key, registered now
@@ -135,7 +137,9 @@ class Shortcuts {
     if (!a || !a.active) return;
     this.log(`[shortcuts] ${this.keysOf(a)}: ${a.label}${a.device ? ` → ${this.deviceOf(a) || 'every device'}` : ''}`);
     try {
-      Promise.resolve(a.run(this.deviceOf(a))).catch((e) => this.log(`[shortcuts] ${a.label}: ${(e && e.message) || e}`));
+      Promise.resolve(a.run(this.deviceOf(a))).then((r) => {
+        if (r && r.ok === false && r.why && this.say) this.say(this.t(a.label), this.t(r.why));
+      }, (e) => this.log(`[shortcuts] ${a.label}: ${(e && e.message) || e}`));
     } catch (e) { this.log(`[shortcuts] ${a.label}: ${(e && e.message) || e}`); }
   }
 

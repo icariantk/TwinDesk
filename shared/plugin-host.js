@@ -177,6 +177,7 @@ class PluginHost {
       push: () => this.push(),
       log: this.log,
       ...(services.t ? { t: services.t } : {}),
+      say: (title, text) => { if (this.services.notify) this.services.notify(title, text); },
     });
   }
 
