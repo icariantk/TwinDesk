@@ -480,6 +480,17 @@ class PluginHost {
       }
     }
     for (const [id, p] of this.plugins) if (!seen.has(id)) { this._stop(p); this.plugins.delete(id); }
+    this._pagesChanged();
+  }
+
+  // The window's sidebar has a tab per plugin page, made when it loads (pageQuery): a plugin with a page
+  // installed, received through the mesh or removed since needs the window loaded again (onPages).
+  _pagesChanged() {
+    const pages = this.pageQuery();
+    if (this.pagesWere !== undefined && pages !== this.pagesWere && this.onPages) {
+      try { this.onPages(pages); } catch (e) { this.log(`[plugins] the window’s pages: ${errText(e)}`); }
+    }
+    this.pagesWere = pages;
   }
 
   // Two switches: enabled (the Plugins page: its page in the sidebar) and on (its page's switch: it runs).
@@ -1324,6 +1335,7 @@ class PluginHost {
     delete this.cfg.grants[p.m.id];
     delete this.cfg.grantFor[p.m.id];
     this._save();
+    this._pagesChanged();
     this._sayHi();
     this.push();
     return { ok: true };
@@ -1605,6 +1617,17 @@ function start(o, getWin) {
     push: o.push,
   });
   ipcMain.handle('plugin', (_e, a) => host.act(a));
+  // A plugin page added or gone (installed, sent through the mesh, removed): the window loaded again with the
+  // new list, the rest of its URL (language, look, modules) kept. Switching plugins on and off needs none.
+  host.onPages = (pages) => {
+    const w = getWin();
+    if (!w || w.isDestroyed()) return; // the next window is made with them
+    const url = new URL(w.webContents.getURL());
+    if ((url.searchParams.get('plugins') || '') === pages) return;
+    url.searchParams.set('plugins', pages);
+    host.log(`[plugins] the sidebar’s plugin pages changed: the window loads again`);
+    w.loadURL(url.toString());
+  };
   host.indicator = electronIndicator(host, { open: () => { const w = getWin(); if (w && !w.isDestroyed()) { w.show(); w.focus(); } } });
   app.on('before-quit', () => { host.stopAll(); host.services.power.stop(); });
   app.on('will-quit', () => host.shortcuts.stop());
