@@ -459,7 +459,7 @@ class PluginHost {
     for (const [dir, source] of [[this.bundledDir, 'bundled'], [this.userDir, 'user']]) {
       if (!dir) continue;
       let names = [];
-      try { names = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort(); } catch (_) { continue; }
+      try { names = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.')).map((d) => d.name).sort(); } catch (_) { continue; }
       for (const name of names) {
         const pdir = path.join(dir, name);
         let raw;
@@ -1242,7 +1242,9 @@ class PluginHost {
     const files = Array.isArray(d.files) ? d.files : [];
     if (!files.length || files.length > SHARE_FILES || !Buffer.isBuffer(bin)) throw new Error('no files');
     if (files.reduce((n, f) => n + (Number(f && f.size) || 0), 0) !== bin.length) throw new Error('the files don’t add up');
-    const tmp = path.join(this.userDir, `.incoming-${id}-${process.pid}-${Date.now()}`);
+    // Unpacked outside the person's plugins: a folder there would be found by the scan Install runs (and taken
+    // for the plugin, deleted right after).
+    const tmp = path.join(this.dataDir, 'plugin-incoming', `${id}-${process.pid}-${Date.now()}`);
     try {
       let at = 0;
       for (const f of files) {
@@ -1288,7 +1290,7 @@ class PluginHost {
     const bufs = [];
     const walk = (dir, pre, depth) => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-        if (['.git', '.test-data'].includes(e.name) || e.name.startsWith('.incoming-')) continue;
+        if (['.git', '.test-data'].includes(e.name)) continue;
         const f = path.join(dir, e.name);
         if (e.isDirectory()) { if (depth < 8) walk(f, `${pre}${e.name}/`, depth + 1); continue; }
         if (!e.isFile()) continue;

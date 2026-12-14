@@ -106,7 +106,12 @@ const MAIN = (word) => `exports.activate = (ctx) => { ctx.handle('${word}', asyn
     assert.deepStrictEqual((await B.act({ do: 'call', id: 'hello', op: 'hi' })).value, { said: 'hi' });
     const bv = B.view().list.find((p) => p.id === 'hello');
     assert.deepStrictEqual([bv.source, bv.enabled, bv.on, bv.running], ['user', true, true, true]);
-    assert.ok(!fs.readdirSync(path.join(tmp, 'AMX', 'plugins')).some((x) => x.startsWith('.incoming-')), 'no folder left behind');
+    assert.strictEqual(B.plugins.get('hello').dir, path.join(tmp, 'AMX', 'plugins', 'hello'), 'found in its own folder, not the one it came in');
+    assert.deepStrictEqual(fs.readdirSync(path.join(tmp, 'AMX', 'plugins')), ['hello'], 'nothing else in the plugins folder');
+    assert.deepStrictEqual(fs.readdirSync(path.join(tmp, 'AMX', 'plugin-incoming')), [], 'the unpacked copy gone');
+    // Loaded again there (its files read afresh): still runs, from its own folder.
+    B._stop(B.plugins.get('hello'));
+    assert.ok(B._run(B.plugins.get('hello')) && B.plugins.get('hello').live, 'loads again after the copy it came in is gone');
     await until(() => ((A.peerStates.get('amx-id') || {}).hello || {}).state === 'on');
     dv = await ok('plugin_devices', { id: 'hello' });
     assert.deepStrictEqual(dv.devices, [{ name: 'AMX', has: '1.0.0', on: true }]);
