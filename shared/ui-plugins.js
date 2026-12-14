@@ -756,12 +756,30 @@
           return row;
         }));
       };
-      body.append(list, shortcutsCard, add, systems);
+      // An sms: or tel: link opened while Messages or Calls is off (the mains' openPhoneLink): said here, at its
+      // switch, and gone once that plugin runs.
+      const linkNote = UI.note('warn', '', lit);
+      linkNote.hidden = true;
+      linkNote.setAttribute('role', 'status');
+      let linkFor = '';
+      if (UI.api.onPhoneLink) UI.api.onPhoneLink((l) => {
+        if (!l || !/^[a-z][a-z0-9-]{1,39}$/.test(l.off || '')) return;
+        const p = ((UI.state && UI.state.plugins && UI.state.plugins.list) || []).find((x) => x.id === l.off);
+        linkFor = l.off;
+        linkNote.set(t('{name} is off. Switch it on here, then open the link again.', { name: p ? tx(p, p.name) : l.off }));
+        const row = list.querySelector(`.row[data-plugin="${l.off}"]`);
+        if (!row) return;
+        row.scrollIntoView({ block: 'center' });
+        const sw = row.querySelector('[role="switch"], input');
+        if (sw) sw.focus();
+      });
+      body.append(linkNote, list, shortcutsCard, add, systems);
       let key = '';
       let scKey = '';
       return (s) => {
         const v = s && s.plugins;
         if (!v) return;
+        if (linkFor && (v.list.find((p) => p.id === linkFor) || {}).running) { linkFor = ''; linkNote.set(''); }
         const sk = JSON.stringify(v.shortcuts || null) + JSON.stringify(v.list.map((p) => [p.id, p.bundled, p.name]));
         if (sk !== scKey && !recording && !editing(scBox)) keepFocus(scBox, () => { scKey = sk; drawShortcuts(v); });
         const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.enabled, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : [p.settings, remoteKey(p)]]));
@@ -781,7 +799,9 @@
             }, 'small'), t('Remove {name}', { name: tx(p, p.name) })));
             const meta = `${p.version}${p.author ? ' · ' + p.author : ''}${p.source === 'user' ? ' · ' + t('added by you') : ''}`;
             controls.unshift(UI.el('span', { class: `value${!p.ok || p.error ? ' bad' : p.running ? ' good' : ''}`, text: statusOf(p) }));
-            return UI.row(tx(p, p.name), [tx(p, p.description), meta, capsText(p)].filter(Boolean).join(' — '), controls, lit);
+            const row = UI.row(tx(p, p.name), [tx(p, p.description), meta, capsText(p)].filter(Boolean).join(' — '), controls, lit);
+            row.dataset.plugin = p.id; // an sms: or tel: link while its plugin is off comes here (below)
+            return row;
           });
           // A plugin without a page of its own: its settings and Other devices here, a card each.
           const own = v.list.filter((p) => !p.page).flatMap((p) => [
