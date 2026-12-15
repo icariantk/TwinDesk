@@ -124,6 +124,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await callN('stop', {});
     await until(() => calls().length > before && calls().slice(-1)[0].prompt.includes(`conversation ${a2.conversation}`), 5000, 'then it goes on');
 
+    // ---- answered while its asker waited: no callback (it has the answer already) ----
+    await until(() => !pageN()[0].chat.busy, 5000);
+    await callN('ask_wait', { timeout: 0 });
+    const inline = await ask({ prompt: 'slow', wait: 5 });
+    assert.strictEqual(inline.status, 'done');
+    await sleep(300);
+    assert.deepStrictEqual((await callN('ask_wait', { timeout: 0 })).events, [], 'no event for it');
+    assert.strictEqual((await callN('ask_status', { conversation: inline.conversation })).asks[0].status, 'done', 'still listed');
+    assert.deepStrictEqual([(await callN('ask_status', { computer: 'Ryzen9' })).asks.length > 0, (await callN('ask_status', { computer: 'AMX' })).asks.length], [true, 0], 'filtered by computer');
+
     // ---- an agent outside TwinDesk (the MCP server): ask_wait gets it ----
     await until(() => !pageN()[0].chat.busy, 5000);
     const b = await ask({ prompt: 'slow', wait: 0 });
