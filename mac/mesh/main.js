@@ -44,6 +44,7 @@ const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, systemPreferen
 
 // ../main.js has set the command-line switches (WebRTC, autoplay) and the user data folder before handing over.
 if (!app.requestSingleInstanceLock()) {
+  require('../../shared/applog.js').handover(); // the "started" line above was this start's
   app.quit();
   process.exit(0);
 }

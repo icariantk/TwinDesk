@@ -124,6 +124,7 @@ require('../shared/plugin-frame.js').register(); // plugins' own pages (tdplugin
 // Multi-device switched on (multi.js, docs/multi-device.md): mesh/main.js runs instead of everything below.
 if (require('./multi').on()) return void require('./mesh/main.js');
 if (!app.requestSingleInstanceLock()) {
+  require('../shared/applog.js').handover(); // the "started" line above was this start's
   app.quit();
 } else {
   Menu.setApplicationMenu(null); // its accelerators would steal keys meant for the other computer
