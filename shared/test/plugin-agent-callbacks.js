@@ -196,6 +196,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     st = (await callN('ask_status', {})).asks;
     assert.ok(st.some((x) => x.conversation === a.conversation && x.status === 'done'), 'from asks.json');
 
+    // ---- readers: the channel and an agent each get every event; the setting turns the channel off ----
+    assert.deepStrictEqual(await callN('channel', {}), { on: true }, 'Send answers to Claude Code: on by default');
+    await callN('ask_wait', { timeout: 0, consumer: 'channel' }); // its place: from now on
+    await callN('ask_wait', { timeout: 0 });
+    const both = await ask({ prompt: 'slow', wait: 0 });
+    const viaCh = await callN('ask_wait', { timeout: 6, consumer: 'channel' });
+    const viaMcp = await callN('ask_wait', { timeout: 6 });
+    assert.deepStrictEqual([viaCh.events.map((e) => e.conversation), viaMcp.events.map((e) => e.conversation)], [[both.conversation], [both.conversation]], 'neither takes them from the other');
+    assert.deepStrictEqual((await callN('ask_wait', { timeout: 0, consumer: 'channel' })).events, [], 'once each');
+    const late = await callN('ask_wait', { timeout: 0, consumer: 'later' });
+    assert.ok(late.events.some((e) => e.conversation === both.conversation), 'a new reader gets the last minutes’ too');
+    assert.ok((await N.act({ do: 'setting', id: 'agent', key: 'channel', value: false })).ok !== false);
+    assert.deepStrictEqual([(await callN('channel', {})).on, (await callN('ask_wait', { timeout: 0, consumer: 'channel' })).off], [false, true]);
+    // The page: the commands for Claude Code, the second one only with the setting on.
+    let ccard = pageN().find((c) => c.title === 'Claude Code');
+    assert.match(ccard.rows[1].hint, /^claude mcp add twindesk -s user -e ELECTRON_RUN_AS_NODE=1 -- .+server\.js"?$/);
+    assert.strictEqual(ccard.rows[2].hint, 'claude');
+    await N.act({ do: 'setting', id: 'agent', key: 'channel', value: true });
+    ccard = pageN().find((c) => c.title === 'Claude Code');
+    assert.strictEqual(ccard.rows[2].hint, 'claude --dangerously-load-development-channels server:twindesk');
+
     // ---- the MCP server's channel: what an event says in the session ----
     const { channelText } = require('../../tools/twindesk-mcp/server.js');
     assert.strictEqual(channelText({ event: 'ended', status: 'done', device: 'Ryzen9', conversation: 'c-1234567', title: 'slow', answer: 'ok' }),

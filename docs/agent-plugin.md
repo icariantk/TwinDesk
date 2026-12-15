@@ -167,12 +167,17 @@ any agent using TwinDesk's MCP server (Claude Code in a terminal on nitro).
   continued, so answers travel back along the chain.
 - **Stalled:** a working ask with no sign of life for 5 minutes continues its conversation to decide
   (`agent_ask_read`, then `agent_ask_stop` or leave it); it's checked again 5 minutes later.
-- **Agents outside TwinDesk** (no `back`): their events wait for `agent_ask_wait`. With `TWINDESK_MCP_CHANNEL=1`
-  the MCP server also declares a Claude Code channel (`experimental: {"claude/channel": {}}`, research
-  preview). It long-polls `ask_wait` itself and sends each event as `notifications/claude/channel`, which puts it
-  into the session as it happens, even while idle. Claude Code delivers it only when started with
-  `claude --dangerously-load-development-channels server:twindesk`; under `-p` and the Agent SDK it does
-  nothing. In that session the channel takes the events, so `agent_ask_wait` sees none.
+- **Agents outside TwinDesk** (no `back`), such as Claude Code in a terminal: their events wait for `agent_ask_wait`.
+  Each reader has its own place in the queue (`consumer`), so one doesn't take events from another; a new reader
+  starts with the last 15 minutes' events.
+- **Claude Code channel:** Agent › Settings › Claude Code › *Send answers to Claude Code* (on by default) makes
+  the MCP server declare a Claude Code channel (`experimental: {"claude/channel": {}}`, research preview). It
+  long-polls `ask_wait` as the `channel` reader and sends each event as `notifications/claude/channel`, which puts
+  it into the session as it happens, even while idle. The same card shows the two commands: `claude mcp add
+  twindesk -s user -e ELECTRON_RUN_AS_NODE=1 -- <TwinDesk> <server.js>` once, then
+  `claude --dangerously-load-development-channels server:twindesk`. Without that flag, under `-p`, and in the Agent SDK,
+  Claude Code ignores it. TwinDesk's own agents don't need it: their conversation is continued instead, and their
+  MCP servers get `TWINDESK_MCP_CHANNEL=0`. `TWINDESK_MCP_CHANNEL=1` or `0` overrides the setting.
 - **No circles:** the agent's MCP server gets `TWINDESK_AGENT_VIA` (the devices the request came through) and
   adds it to its `agent_ask` calls; a computer already in the chain refuses, and a request goes through 3
   computers at most. At most 2 asked requests run at once beside the chat.

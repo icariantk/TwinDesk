@@ -13,7 +13,7 @@
 // with a `device` argument for the ones that work on other devices of the mesh.
 // TWINDESK_MCP_DENY: tools left out, by name, comma-separated; `prefix*` leaves out every one that starts
 // so (the Agent plugin, shared/plugins/agent, keeps commands and updates from its agent this way).
-// TWINDESK_MCP_CHANNEL=1: a Claude Code channel (claude/channel, research preview): the answers of this computer's
+// The Agent plugin's Send answers to Claude Code (on by default; TWINDESK_MCP_CHANNEL=1 or 0 overrides it): a Claude Code channel (claude/channel, research preview): the answers of this computer's
 // asks of other computers' agents (agent_ask) are pushed into the session as they end or stall, from agent_ask_wait.
 // Claude Code delivers them only when started with --dangerously-load-development-channels server:twindesk.
 // TWINDESK_AGENT_VIA: the devices a request from another computer's agent came through (the Agent plugin sets
@@ -329,8 +329,16 @@ async function follow(job, wait) {
 
 // ---- the channel (TWINDESK_MCP_CHANNEL=1) ----
 
-const CHANNEL = process.env.TWINDESK_MCP_CHANNEL === '1';
 let channelOn = false;
+// Whether to open the channel: the environment says (the Agent's own agents: 0), else the Agent plugin's setting.
+async function channelWanted() {
+  const env = process.env.TWINDESK_MCP_CHANNEL;
+  if (env === '1' || env === '0') return env === '1';
+  try {
+    const r = await Promise.race([call('POST', 'plugins/agent/channel', {}), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 3000))]);
+    return !!(r && r.on);
+  } catch (_) { return false; } // TwinDesk not running, or the Agent off: no channel
+}
 // What an ask's event says in the session.
 function channelText(e) {
   const what = e.event === 'stalled' ? `has shown no sign of life for ${Math.round((e.idle_s || 0) / 60)} min${e.step ? ` (in ${e.step})` : ''}`
@@ -345,7 +353,8 @@ async function channel(wait = (ms) => new Promise((r) => setTimeout(r, ms))) {
   channelOn = true;
   for (;;) {
     let r;
-    try { r = await call('POST', 'plugins/agent/tools/ask_wait', { args: { timeout: 110 } }); } catch (_) { await wait(30000); continue; } // TwinDesk or Agent off: again later
+    try { r = await call('POST', 'plugins/agent/tools/ask_wait', { args: { timeout: 110, consumer: 'channel' } }); } catch (_) { await wait(30000); continue; } // TwinDesk or Agent off: again later
+    if (r && r.data && r.data.off) { await wait(30000); continue; } // Send answers to Claude Code switched off
     for (const e of (r && r.data && Array.isArray(r.data.events) ? r.data.events : [])) {
       process.stdout.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/claude/channel', params: {
         content: channelText(e),
@@ -366,10 +375,11 @@ async function handle(msg) {
   if (id === undefined) return; // a notification (initialized, cancelled): nothing to answer
   try {
     if (method === 'initialize') {
-      if (CHANNEL) channel();
+      const chan = await channelWanted();
+      if (chan) channel();
       return reply(id, {
         protocolVersion: (params && params.protocolVersion) || '2025-06-18',
-        capabilities: { tools: {}, ...(CHANNEL ? { experimental: { 'claude/channel': {} } } : {}) },
+        capabilities: { tools: {}, ...(chan ? { experimental: { 'claude/channel': {} } } : {}) },
         serverInfo: { name: 'twindesk', version: VERSION },
         instructions: 'Debug every device of the TwinDesk mesh from this computer. Start with mesh_devices. A device answers only if it lets this computer debug it (its Debug tab). Tools named <plugin>_<op> belong to TwinDesk plugins switched on here.',
       });

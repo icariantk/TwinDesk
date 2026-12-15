@@ -52,6 +52,8 @@ const STALL_MS = num('TWINDESK_AGENT_STALL_MS', 5 * 60 * 1000); // no sign of li
 const POLL_MS = num('TWINDESK_AGENT_POLL_MS', 60 * 1000); // the asker asks how its working asks are going
 const OUT_MAX = 100; // asks of other computers remembered
 const WAKE_MAX = 20; // callbacks continuing one conversation in an hour, at most
+const EVENTS_MAX = 200; // ask_wait's events kept
+const EVENTS_NEW_MS = 15 * 60 * 1000; // a new reader of them starts with this long's
 const WAIT_LONG = 110; // s: ask_wait blocks at most (the MCP server waits 150 s for TwinDesk)
 const cutText = (s, n) => { s = String(s || ''); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 // Told to an agent working for another computer's agent, after its instructions.
@@ -243,6 +245,7 @@ exports.activate = (ctx) => {
       args: [file],
       env: {
         ELECTRON_RUN_AS_NODE: '1',
+        TWINDESK_MCP_CHANNEL: '0', // its answers continue its conversation here; the channel is for Claude Code
         TWINDESK_MCP_DENY: [...(s.reach === 'all' ? [] : DENY_USE), ...(s.makePlugins && ctx.plugins ? [] : MAKE_TOOLS)].join(','),
         ...(via && via.length ? { TWINDESK_AGENT_VIA: via.join(',') } : {}),
         ...(conv ? { TWINDESK_AGENT_CONV: conv } : {}),
@@ -544,8 +547,16 @@ exports.activate = (ctx) => {
   };
   const keepOut = () => { if (!outCancel) outCancel = ctx.after(300, () => { outCancel = null; writeOut(); }); };
   ctx.onStop(() => { if (outCancel) writeOut(); for (const w of [...waiters]) w(); }); // kept; ask_wait answers at once
-  const events = []; // for ask_wait: what happened to asks without a conversation here
+  const events = []; // for ask_wait: what happened to asks without a conversation here (the last EVENTS_MAX)
   let seq = 0;
+  // Each one reading them (ask_wait's consumer: 'mcp', an agent calling it; 'channel', the MCP server's Claude
+  // Code channel) has its own place, so one doesn't take them from another. A new one starts with the last
+  // EVENTS_NEW_MS's, not the whole history.
+  const cursors = new Map();
+  const cursorOf = (who) => {
+    if (!cursors.has(who)) { const recent = events.find((e) => e.at > Date.now() - EVENTS_NEW_MS); cursors.set(who, recent ? recent.seq - 1 : seq); }
+    return cursors.get(who);
+  };
   const waiters = new Set();
   const pending = new Map(); // conversation here -> callbacks waiting for its run to end
   const wakes = new Map(); // conversation here -> times it was continued by a callback (the last hour's)
@@ -568,7 +579,7 @@ exports.activate = (ctx) => {
       wake(x.back, text);
     } else {
       events.push(ev);
-      if (events.length > 200) events.shift();
+      if (events.length > EVENTS_MAX) events.shift();
       for (const w of waiters) w();
       if (kind !== 'stalled' && ctx.notify) ctx.notify('Agent', `${x.name}’s agent ${what}: ${brief(x.title, 80)}`);
     }
@@ -667,18 +678,24 @@ exports.activate = (ctx) => {
   // Blocks until an ask without a conversation here ends or stalls (or `timeout` s): the callbacks of an agent
   // outside TwinDesk. Each event is given once.
   ctx.handle('ask_wait', async (a) => {
+    const who = typeof (a && a.consumer) === 'string' && /^[a-z]{1,20}$/.test(a.consumer) ? a.consumer : 'mcp';
+    if (who === 'channel' && !ctx.settings().channel) return { events: [], off: true, note: 'Send answers to Claude Code is off (Agent › Settings)' };
     const ms = Math.max(0, Math.min(WAIT_LONG, Number.isFinite(Number(a && a.timeout)) ? Number(a.timeout) : WAIT_LONG)) * 1000;
-    if (!events.length && ms) {
+    const fresh = () => events.filter((e) => e.seq > cursorOf(who));
+    if (!fresh().length && ms) {
       await new Promise((res) => {
         const done = () => { waiters.delete(done); cancel(); res(); };
         const cancel = ctx.after(ms, done);
         waiters.add(done);
       });
     }
-    const got = events.splice(0, events.length);
+    const got = fresh();
+    if (got.length) cursors.set(who, got[got.length - 1].seq);
     const working = [...outbox.values()].filter((x) => x.status === 'working' && !x.back).map(outView);
     return { events: got, working, ...(got.length ? {} : { note: working.length ? 'nothing new yet: call again to keep waiting' : 'no ask of this computer is working' }) };
   });
+  // Whether the MCP server opens a Claude Code channel (tools/twindesk-mcp, Local API: POST /v1/plugins/agent/channel).
+  ctx.handle('channel', async () => ({ on: !!ctx.settings().channel }));
   // The page's Stop for one of this computer's asks.
   ctx.handle('out_stop', async (a) => {
     const x = outbox.get(`${a && a.device}/${a && a.conversation}`);
@@ -940,6 +957,24 @@ exports.activate = (ctx) => {
     };
   };
 
+  // Claude Code on this computer: TwinDesk's MCP server, and the channel that brings it answers by itself.
+  const claudeCode = (s) => {
+    const q = (x) => (/[\s"'()&]/.test(x) ? `"${x}"` : x);
+    const server = path.resolve(serverPath(ctx.dir));
+    const add = `claude mcp add twindesk -s user -e ELECTRON_RUN_AS_NODE=1 -- ${q(process.execPath)} ${q(server)}`;
+    const run = 'claude --dangerously-load-development-channels server:twindesk';
+    return {
+      title: 'Claude Code', tab: 'Settings',
+      note: { kind: 'info', text: 'Claude Code in a terminal can use your mesh through TwinDesk’s tools too, and ask the agents on your other computers. Run the first command once; start Claude Code with the second to get their answers as they come (Claude Code’s channels, a research preview; not with claude -p).' },
+      rows: [
+        { setting: 'channel' },
+        { label: 'Once: add TwinDesk’s tools', hint: add },
+        { label: s.channel ? 'Then start Claude Code with' : 'Then start Claude Code', hint: s.channel ? run : 'claude' },
+        { label: 'Needs', hint: 'General › Local API on (in Multi-device). In Claude Code, /mcp shows twindesk connected.' },
+      ],
+    };
+  };
+
   ctx.page(() => {
     const s = ctx.settings();
     const id = P.PROVIDERS[s.provider] ? s.provider : 'claude';
@@ -1000,6 +1035,7 @@ exports.activate = (ctx) => {
           ...(ctx.plugins ? [{ setting: 'makePlugins' }] : []),
         ],
       },
+      claudeCode(s),
       ...(ctx.plugins && s.makePlugins ? [yours()] : []),
     ];
   });

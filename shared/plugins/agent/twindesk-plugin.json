@@ -1,7 +1,7 @@
 {
   "id": "agent",
   "name": "Agent",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "An AI agent inside TwinDesk: tell it what to do and it uses your mesh through TwinDesk's own tools (Computer use, the devices' status and logs). Claude (Claude Code's Agent SDK) or Codex, signed in with your own account.",
   "author": "TwinDesk",
   "engines": { "api": 1, "twindesk": ">=3.3.4" },
@@ -25,6 +25,7 @@
       { "value": "all", "label": "Also run commands, update and restart TwinDesk on devices" }
     ] },
     { "key": "maxTurns", "type": "number", "label": "Steps at most, each run", "default": 60, "min": 1, "max": 500 },
+    { "key": "channel", "type": "bool", "label": "Send answers to Claude Code", "hint": "When an ask of another computer's agent that Claude Code started ends or stalls, TwinDesk's MCP server puts it into that Claude Code session by itself (a Claude Code channel). TwinDesk's own agent gets its answers either way.", "default": true },
     { "key": "makePlugins", "type": "bool", "label": "Make plugins", "hint": "The agent reads the skills for making plugins, writes plugins into your plugins folder, tests them and switches them on. They run inside TwinDesk.", "default": false }
   ],
   "tools": [
