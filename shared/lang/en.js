@@ -4062,5 +4062,21 @@
   "Ping every device": "Ping every device",
   "Send what’s copied": "Send what’s copied",
   "Drop is off: turn it on in Drop first": "Drop is off: turn it on in Drop first",
-  "Too big to send through Drop": "Too big to send through Drop"
+  "Too big to send through Drop": "Too big to send through Drop",
+  "your iPhone or iPad": "your iPhone or iPad",
+  "TwinDesk has expired on {device}": "TwinDesk has expired on {device}",
+  "{name} has expired on {device}": "{name} has expired on {device}",
+  "{count} apps have expired on {device}": "{count} apps have expired on {device}",
+  "It won’t open until it’s signed again, so it can’t refresh itself.": "It won’t open until it’s signed again, so it can’t refresh itself.",
+  "They won’t open until they’re signed again.": "They won’t open until they’re signed again.",
+  "Expired: {apps}.": "Expired: {apps}.",
+  "Refresh all signs every app on the device again from {computer}. The apps and their data stay.": "Refresh all signs every app on the device again from {computer}. The apps and their data stay.",
+  "Sign in and refresh all": "Sign in and refresh all",
+  "{computer} doesn’t see {device} right now. Connect it by cable, unlock it and tap Trust; with Wi-Fi sync on it also works without the cable.": "{computer} doesn’t see {device} right now. Connect it by cable, unlock it and tap Trust; with Wi-Fi sync on it also works without the cable.",
+  "No Apple session is saved on {computer}. Sign in once; with Keep a copy on, later refreshes need no password.": "No Apple session is saved on {computer}. Sign in once; with Keep a copy on, later refreshes need no password.",
+  "With the saved session ({account}). No password is needed.": "With the saved session ({account}). No password is needed.",
+  "Through TwinDesk on the iPhone.": "Through TwinDesk on the iPhone.",
+  "There’s nothing to refresh on the device": "There’s nothing to refresh on the device",
+  "Click to refresh it and your other apps from this computer. Their data stays.": "Click to refresh it and your other apps from this computer. Their data stays.",
+  "Connect it by cable or Wi-Fi sync, then refresh it from TwinDesk iPhone on this computer.": "Connect it by cable or Wi-Fi sync, then refresh it from TwinDesk iPhone on this computer."
 });

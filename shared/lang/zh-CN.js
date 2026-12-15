@@ -4063,5 +4063,21 @@
   "Ping every device": "Ping 所有设备",
   "Send what’s copied": "发送复制的内容",
   "Drop is off: turn it on in Drop first": "Drop 已关闭：请先在 Drop 中开启",
-  "Too big to send through Drop": "太大，无法通过 Drop 发送"
+  "Too big to send through Drop": "太大，无法通过 Drop 发送",
+  "your iPhone or iPad": "你的 iPhone 或 iPad",
+  "TwinDesk has expired on {device}": "{device} 上的 TwinDesk 已过期",
+  "{name} has expired on {device}": "{device} 上的 {name} 已过期",
+  "{count} apps have expired on {device}": "{device} 上有 {count} 个应用已过期",
+  "It won’t open until it’s signed again, so it can’t refresh itself.": "重新签名之前它无法打开，所以无法自行刷新。",
+  "They won’t open until they’re signed again.": "重新签名之前它们无法打开。",
+  "Expired: {apps}.": "已过期：{apps}。",
+  "Refresh all signs every app on the device again from {computer}. The apps and their data stay.": "“全部刷新”会从 {computer} 重新签名设备上的每个应用。应用及其数据都会保留。",
+  "Sign in and refresh all": "登录并全部刷新",
+  "{computer} doesn’t see {device} right now. Connect it by cable, unlock it and tap Trust; with Wi-Fi sync on it also works without the cable.": "{computer} 现在看不到 {device}。请用数据线连接、解锁并轻点“信任”；开启 Wi-Fi 同步后不接线也可以。",
+  "No Apple session is saved on {computer}. Sign in once; with Keep a copy on, later refreshes need no password.": "{computer} 上没有保存 Apple 会话。请登录一次；开启“保留副本”后，之后的刷新无需密码。",
+  "With the saved session ({account}). No password is needed.": "使用已保存的会话（{account}）。无需密码。",
+  "Through TwinDesk on the iPhone.": "通过 iPhone 上的 TwinDesk。",
+  "There’s nothing to refresh on the device": "设备上没有需要刷新的内容",
+  "Click to refresh it and your other apps from this computer. Their data stays.": "点按即可从这台电脑刷新它和你的其他应用。它们的数据会保留。",
+  "Connect it by cable or Wi-Fi sync, then refresh it from TwinDesk iPhone on this computer.": "请用数据线或 Wi-Fi 同步连接，然后在这台电脑的 TwinDesk iPhone 中刷新。"
 });

@@ -983,6 +983,7 @@ app.whenReady().then(() => {
     },
     near: { list: () => (svc.ble ? svc.ble.list() : []), invite: (devId) => svc.ble && svc.ble.invite(devId) }, // iPhones linked over Bluetooth
     usbSerials: () => (svc.iosNet ? svc.iosNet.view.devices.filter((d) => d.app).map((d) => d.serial) : []),
+    open: () => goTab('iossign'), // TwinDesk expired on the device: its notification opens this page
   });
   // The other side runs an older TwinDesk (shared/appinfo.js): say so once.
   svc.devctl.on('outdated', (o) => {

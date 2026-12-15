@@ -4062,5 +4062,21 @@
   "Ping every device": "Tüm cihazlara ping at",
   "Send what’s copied": "Kopyalananı gönder",
   "Drop is off: turn it on in Drop first": "Drop kapalı: önce Drop'tan açın",
-  "Too big to send through Drop": "Drop ile göndermek için çok büyük"
+  "Too big to send through Drop": "Drop ile göndermek için çok büyük",
+  "your iPhone or iPad": "iPhone’unuz veya iPad’iniz",
+  "TwinDesk has expired on {device}": "TwinDesk’in {device} üzerindeki süresi doldu",
+  "{name} has expired on {device}": "{name} uygulamasının {device} üzerindeki süresi doldu",
+  "{count} apps have expired on {device}": "{device} üzerinde {count} uygulamanın süresi doldu",
+  "It won’t open until it’s signed again, so it can’t refresh itself.": "Yeniden imzalanana kadar açılmaz, bu yüzden kendini yenileyemez.",
+  "They won’t open until they’re signed again.": "Yeniden imzalanana kadar açılmazlar.",
+  "Expired: {apps}.": "Süresi dolanlar: {apps}.",
+  "Refresh all signs every app on the device again from {computer}. The apps and their data stay.": "Tümünü yenile, cihazdaki her uygulamayı {computer} üzerinden yeniden imzalar. Uygulamalar ve verileri kalır.",
+  "Sign in and refresh all": "Giriş yap ve tümünü yenile",
+  "{computer} doesn’t see {device} right now. Connect it by cable, unlock it and tap Trust; with Wi-Fi sync on it also works without the cable.": "{computer} şu anda {device} cihazını görmüyor. Kabloyla bağlayın, kilidini açın ve Güven’e dokunun; Wi-Fi eşzamanlama açıksa kablosuz da olur.",
+  "No Apple session is saved on {computer}. Sign in once; with Keep a copy on, later refreshes need no password.": "{computer} üzerinde kayıtlı Apple oturumu yok. Bir kez giriş yapın; Bir kopya sakla açıkken sonraki yenilemeler parola istemez.",
+  "With the saved session ({account}). No password is needed.": "Kayıtlı oturumla ({account}). Parola gerekmez.",
+  "Through TwinDesk on the iPhone.": "iPhone’daki TwinDesk üzerinden.",
+  "There’s nothing to refresh on the device": "Cihazda yenilenecek bir şey yok",
+  "Click to refresh it and your other apps from this computer. Their data stays.": "Onu ve diğer uygulamalarınızı bu bilgisayardan yenilemek için tıklayın. Verileri kalır.",
+  "Connect it by cable or Wi-Fi sync, then refresh it from TwinDesk iPhone on this computer.": "Kabloyla veya Wi-Fi eşzamanlamayla bağlayın, sonra bu bilgisayardaki TwinDesk iPhone’dan yenileyin."
 });

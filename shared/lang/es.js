@@ -4060,5 +4060,21 @@
   "Ping every device": "Hacer ping a todos los dispositivos",
   "Send what’s copied": "Enviar lo copiado",
   "Drop is off: turn it on in Drop first": "Drop está desactivado: actívalo primero en Drop",
-  "Too big to send through Drop": "Demasiado grande para enviarlo por Drop"
+  "Too big to send through Drop": "Demasiado grande para enviarlo por Drop",
+  "your iPhone or iPad": "tu iPhone o iPad",
+  "TwinDesk has expired on {device}": "TwinDesk ha caducado en {device}",
+  "{name} has expired on {device}": "{name} ha caducado en {device}",
+  "{count} apps have expired on {device}": "{count} apps han caducado en {device}",
+  "It won’t open until it’s signed again, so it can’t refresh itself.": "No se abrirá hasta que se vuelva a firmar, así que no puede renovarse sola.",
+  "They won’t open until they’re signed again.": "No se abrirán hasta que se vuelvan a firmar.",
+  "Expired: {apps}.": "Caducadas: {apps}.",
+  "Refresh all signs every app on the device again from {computer}. The apps and their data stay.": "Renovar todo vuelve a firmar cada app del dispositivo desde {computer}. Las apps y sus datos se conservan.",
+  "Sign in and refresh all": "Iniciar sesión y renovar todo",
+  "{computer} doesn’t see {device} right now. Connect it by cable, unlock it and tap Trust; with Wi-Fi sync on it also works without the cable.": "{computer} no ve {device} ahora. Conéctalo por cable, desbloquéalo y toca Confiar; con la sincronización por Wi-Fi también funciona sin cable.",
+  "No Apple session is saved on {computer}. Sign in once; with Keep a copy on, later refreshes need no password.": "No hay ninguna sesión de Apple guardada en {computer}. Inicia sesión una vez; con Guardar una copia activado, las siguientes renovaciones no piden contraseña.",
+  "With the saved session ({account}). No password is needed.": "Con la sesión guardada ({account}). No hace falta contraseña.",
+  "Through TwinDesk on the iPhone.": "A través de TwinDesk en el iPhone.",
+  "There’s nothing to refresh on the device": "No hay nada que renovar en el dispositivo",
+  "Click to refresh it and your other apps from this computer. Their data stays.": "Haz clic para renovarla junto con tus otras apps desde este ordenador. Sus datos se conservan.",
+  "Connect it by cable or Wi-Fi sync, then refresh it from TwinDesk iPhone on this computer.": "Conéctalo por cable o sincronización Wi-Fi y luego renuévala desde TwinDesk iPhone en este ordenador."
 });
