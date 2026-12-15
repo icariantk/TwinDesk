@@ -1233,6 +1233,16 @@ class Kvm {
     this._busyId = partner || null;
   }
 
+  // The log's copy of a message with the names in: the window fills {Name}, {name} and {me} itself (in its language),
+  // but the log printed them as they are ("{Name} stopped answering").
+  _logNames(t) {
+    if (!String(t).includes('{')) return t;
+    const s = this.partner ? this.hub.sessions.get(this.partner) : null;
+    const name = (s && s.displayName && s.displayName()) || this.partner || 'the other computer';
+    const me = (this.hub.device && this.hub.device.name) || 'this computer';
+    return String(t).replace(/\{(me|name|Name)\}/g, (m, k) => (k === 'me' ? me : name));
+  }
+
   _setMode(mode, message) {
     const was = this.mode;
     this.mode = mode;
@@ -1251,7 +1261,7 @@ class Kvm {
       if (mode !== 'home') this.keys.refresh();
     }
     if (mode !== 'driving') this.moves.drop();
-    if (was !== mode) console.log('[kvm] ' + was + ' -> ' + mode + ' (partner ' + (this.partner || '-') + ')' + (message ? ': ' + message : ''));
+    if (was !== mode) console.log('[kvm] ' + was + ' -> ' + mode + ' (partner ' + (this.partner || '-') + ')' + (message ? ': ' + this._logNames(message) : ''));
     if (mode === 'home') this.partner = null;
     if (was !== mode && this.onWhere) this.onWhere(mode, was); // the switching popup (main.js)
     if (mode === 'home' && this.dragPending) { // went home before releasing: the files don't go
