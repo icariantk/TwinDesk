@@ -1,12 +1,13 @@
 {
   "id": "agent",
   "name": "Agent",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "An AI agent inside TwinDesk: tell it what to do and it uses your mesh through TwinDesk's own tools (Computer use, the devices' status and logs). Claude (Claude Code's Agent SDK) or Codex, signed in with your own account.",
   "author": "TwinDesk",
   "engines": { "api": 1, "twindesk": ">=3.3.4" },
   "platforms": ["mac", "win", "linux"],
   "main": "main.js",
+  "pair": { "mode": "both", "devices": "computers" },
   "needs": ["exec", "net"],
   "wants": ["localApi", "notify", "open", "plugins"],
   "page": { "title": "Agent", "icon": "message", "desc": "Tell an AI agent what to do on your computers." },
@@ -38,6 +39,10 @@
     { "op": "plugin_load", "description": "Loads a plugin afresh in TwinDesk: found again, stopped, its files read again, then switched on (on: false leaves it off). Gives its state: running, its error, its handlers, its last log lines.", "input": { "type": "object", "properties": { "id": { "type": "string" }, "on": { "type": "boolean", "description": "Switch it on (default) or off" } }, "required": ["id"] } },
     { "op": "plugin_devices", "description": "The other computers of the mesh that run plugins, and which version of a plugin each has (has: '' when it hasn't got it) and whether it's on there.", "input": { "type": "object", "properties": { "id": { "type": "string", "description": "The plugin's id" } }, "required": ["id"] } },
     { "op": "plugin_share", "description": "Sends one of the person's plugins through the mesh and installs it on other computers (all of them that run plugins, or `devices`), switched on unless on is false; a newer version replaces the one there. Each computer installs it only if its person allowed this one: one answering 'not allowed' needs device_request what=plugin.install plugin=<id> first, then plugin_share again. Gives each computer's result.", "input": { "type": "object", "properties": { "id": { "type": "string" }, "devices": { "type": "array", "items": { "type": "string" }, "description": "Computers' names or ids; every computer that runs plugins if left out" }, "on": { "type": "boolean", "description": "Switch it on there (default true)" } }, "required": ["id"] } },
-    { "op": "plugin_state", "description": "One plugin's state in TwinDesk: on, running, why it can't run, its error, its handlers and tools, its last log lines (ctx.log and errors).", "input": { "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] } }
+    { "op": "plugin_state", "description": "One plugin's state in TwinDesk: on, running, why it can't run, its error, its handlers and tools, its last log lines (ctx.log and errors).", "input": { "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] } },
+    {"op": "ask", "remote": true, "description": "Ask the agent on another computer of the mesh (device) to do or check something there by itself: read its logs and settings, look at its screen, run its own checks, and answer. It works with that computer's own agent, sign-in and limits. Without conversation a new one starts; with the conversation id an earlier ask gave, it goes on from where that one was, with all it did and found (after restarts too). Waits up to `wait` seconds (default 90, at most 100) for the answer; if it isn't done by then, status is working and agent_ask_read waits again. Give the whole task in prompt: the other agent sees only this conversation. That computer must allow this one (its Agent page, Other devices; or device_request what=plugin.grant plugin=agent).", "input": {"type": "object", "properties": {"prompt": {"type": "string", "description": "What the agent there should do or find out, completely"}, "conversation": {"type": "string", "description": "An id from an earlier agent_ask on that device (c-…): continue that conversation"}, "wait": {"type": "number", "minimum": 0, "maximum": 100, "description": "Seconds to wait for the answer (default 90)"}}, "required": ["prompt"]}},
+    {"op": "ask_read", "remote": true, "description": "An ask's conversation on another computer (device): its status (working, done, failed, stopped), the latest answer and the steps it took; waits up to `wait` seconds (default 90) while it still works. With history, its earlier asks and answers too, to recall what it was doing.", "input": {"type": "object", "properties": {"conversation": {"type": "string", "description": "The id agent_ask gave (c-…)"}, "wait": {"type": "number", "minimum": 0, "maximum": 100}, "history": {"type": "boolean", "description": "Also its earlier asks and answers"}}, "required": ["conversation"]}},
+    {"op": "asks", "remote": true, "description": "The conversations this computer started with the agent on another computer (device), newest first: id, title (the first ask), status, last change. To pick one up again: agent_ask_read with history, then agent_ask with its conversation.", "input": {"type": "object", "properties": {}}},
+    {"op": "ask_stop", "remote": true, "description": "Stops the agent on another computer (device) working on one of this computer's asks.", "input": {"type": "object", "properties": {"conversation": {"type": "string"}}, "required": ["conversation"]}}
   ]
 }

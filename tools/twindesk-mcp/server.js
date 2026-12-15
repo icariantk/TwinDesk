@@ -13,6 +13,8 @@
 // with a `device` argument for the ones that work on other devices of the mesh.
 // TWINDESK_MCP_DENY: tools left out, by name, comma-separated; `prefix*` leaves out every one that starts
 // so (the Agent plugin, shared/plugins/agent, keeps commands and updates from its agent this way).
+// TWINDESK_AGENT_VIA: the devices a request from another computer's agent came through (the Agent plugin sets
+// it for the agent working on it), added to its agent_ask calls.
 'use strict';
 
 const fs = require('fs');
@@ -289,6 +291,12 @@ async function runPluginTool(t, args) {
   const a = { ...(args || {}) };
   const device = typeof a.device === 'string' ? a.device : undefined;
   delete a.device;
+  // Agents asking agents (shared/plugins/agent): an agent working for another computer has the devices its
+  // request came through in TWINDESK_AGENT_VIA; its own asks carry them on (never set by the agent itself).
+  if (t.plugin === 'agent' && t.op === 'ask') {
+    delete a.via;
+    if (process.env.TWINDESK_AGENT_VIA) a.via = process.env.TWINDESK_AGENT_VIA.split(',').filter(Boolean);
+  }
   const r = await call('POST', `plugins/${t.plugin}/tools/${t.op}`, { device, args: a });
   const content = [];
   if (r.bin && /^image\//.test(r.mime || '')) content.push({ type: 'image', data: r.bin, mimeType: r.mime });

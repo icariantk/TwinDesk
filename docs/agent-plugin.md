@@ -129,6 +129,33 @@ and its entries (the last 300). The page has three tabs: **Chat**, **Conversatio
 - After a restart the newest conversation of the chosen provider is open again, to go on from.
 - Ops: `conversations` → `{open, list}`, `convo_open {id}`, `convo_delete {id}` (refused while it works).
 
+## Agents asking agents
+
+The agent on one computer can hand a task to the agent on another: nitro's asks Ryzen9's to read its event
+log and say what stopped the service, and Ryzen9's works on it there, with its own tools, and answers. So can
+any agent using TwinDesk's MCP server (Claude Code in a terminal on nitro).
+
+| Tool (MCP) | What it does on the computer asked (`device`) |
+|---|---|
+| `agent_ask {prompt, conversation?, wait?}` | Runs the request in a conversation of its own there: new, or the one `conversation` names. Waits up to `wait` s (≤ 100) and gives `{conversation, status, answer, steps}`. |
+| `agent_ask_read {conversation, wait?, history?}` | The latest answer (waiting while it works), and with `history` its earlier asks and answers. |
+| `agent_asks` | The conversations this computer started there, newest first. |
+| `agent_ask_stop {conversation}` | Stops one. |
+
+- **Who allows it:** they are the plugin's remote tools, so the computer asked runs them only for a device its
+  person allowed: Agent › Other devices, or an ask answered For an hour / Always / Don't allow
+  (`device_request what=plugin.grant plugin=agent`). Stop on that page takes it back and stops what's running.
+- **Within its own limits:** the agent there runs with that computer's provider, sign-in, The agent may,
+  Make plugins and Steps at most. Its instructions get a section saying who asked, and that only its final
+  message goes back.
+- **Memory:** each request is a conversation file there (`conversations/<id>.json`) with `from: {id, name}`, kept
+  and continued like the chat's (the provider's session is resumed). Only the device that started one may read or
+  continue it. Conversations shows them with "Asked by …", working ones with Stop; the person may Continue one
+  in Chat once it's done. After a restart the chat opens the newest of the person's own, never an asked one.
+- **No circles:** the agent's MCP server gets `TWINDESK_AGENT_VIA` (the devices the request came through) and
+  adds it to its `agent_ask` calls; a computer already in the chain refuses, and a request goes through 3
+  computers at most. At most 2 asked requests run at once beside the chat.
+
 ## Running it
 
 - One run at a time. **Stop** aborts it (the SDK's `AbortController`, or the `AbortSignal` of a Codex turn).
