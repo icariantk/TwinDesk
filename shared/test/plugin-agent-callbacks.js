@@ -199,8 +199,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.strictEqual(st[0].status, 'working', 'back');
     await N.tool('agent', 'ask_stop', 'Ryzen9', { conversation: g.conversation });
 
-    // ---- kept: nitro's Agent off and on again still knows its asks ----
+    // ---- Ryzen9's Agent restarted: agent_asks still says how each ended (not "idle") ----
     await sleep(500);
+    await R.act({ do: 'set', id: 'agent', on: false });
+    assert.ok((await R.act({ do: 'set', id: 'agent', on: true })).ok);
+    await until(() => (N.peers.get('dev-r') || {}).agent, 3000);
+    const after = (await N.tool('agent', 'asks', 'Ryzen9', {})).body.data.conversations;
+    const byId = Object.fromEntries(after.map((c) => [c.conversation, c.status]));
+    assert.deepStrictEqual([byId[a.conversation], byId[g.conversation], byId[q.conversation]], ['done', 'stopped', 'stopped'], JSON.stringify(after));
+
+    // ---- kept: nitro's Agent off and on again still knows its asks ----
     await N.act({ do: 'set', id: 'agent', on: false });
     assert.ok((await N.act({ do: 'set', id: 'agent', on: true })).ok);
     st = (await callN('ask_status', {})).asks;

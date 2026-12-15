@@ -154,12 +154,17 @@ exports.activate = (ctx) => {
     } catch (_) { return null; }
   };
   const fromOf = (c) => (c && c.from && typeof c.from.id === 'string' ? { id: c.from.id, name: String(c.from.name || c.from.id).slice(0, 80) } : null);
-  const meta = (c, count) => ({ id: c.id, title: String(c.title || '').slice(0, 80), provider: c.provider, created: c.created, updated: c.updated, count, ...(fromOf(c) ? { from: fromOf(c) } : {}) });
+  // How its last run ended, from its entries: kept in the list, so it's known without loading it (agent_asks).
+  const outcome = (entries) => {
+    const e = [...(entries || [])].reverse().find((x) => x.kind === 'done' || x.kind === 'error');
+    return !e ? 'idle' : e.kind === 'error' ? 'failed' : e.text === 'stopped' ? 'stopped' : 'done';
+  };
+  const meta = (c, entries) => ({ id: c.id, title: String(c.title || '').slice(0, 80), provider: c.provider, created: c.created, updated: c.updated, count: entries.length, status: outcome(entries), ...(fromOf(c) ? { from: fromOf(c) } : {}) });
   for (const f of (() => { try { return fs.readdirSync(convDir()); } catch (_) { return []; } })()) {
     const id = f.replace(/\.json$/, '');
     if (!CONV.test(id)) continue;
     const c = readConv(id);
-    if (c) index.set(id, meta(c, c.entries.length));
+    if (c) index.set(id, meta(c, c.entries));
   }
   const newId = () => `c-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const persist = (r) => {
@@ -179,7 +184,7 @@ exports.activate = (ctx) => {
   const save = (r = chat) => {
     if (!r.conv) return;
     r.conv.updated = Date.now();
-    index.set(r.conv.id, meta(r.conv, r.log.length));
+    index.set(r.conv.id, meta(r.conv, r.log));
     if (!later.has(r)) later.set(r, ctx.after(400, () => { later.delete(r); persist(r); }));
   };
   const close = () => { saveNow(); conv = null; log = []; state.session = ''; };
@@ -436,10 +441,7 @@ exports.activate = (ctx) => {
       ...(err ? { error: err } : {}),
     };
   };
-  const statusOf = (r) => (r.running ? 'working' : (() => {
-    const last = [...r.log].reverse().find((e) => e.kind === 'done' || e.kind === 'error');
-    return !last ? 'idle' : last.kind === 'error' ? 'failed' : last.text === 'stopped' ? 'stopped' : 'done';
-  })());
+  const statusOf = (r) => (r.running ? 'working' : outcome(r.log));
   const WAIT_MAX = 100; // s: a remote tool's answer is awaited for 130 s at most (shared/plugin-host.js)
   const waitFor = async (r, secs) => {
     const ms = Math.max(0, Math.min(WAIT_MAX, Number.isFinite(Number(secs)) ? Number(secs) : 90)) * 1000;
@@ -493,7 +495,7 @@ exports.activate = (ctx) => {
       device: me(),
       conversations: list.map((c) => {
         const r = conv && conv.id === c.id ? chat : asked.get(c.id);
-        return { conversation: c.id, title: c.title, updated: new Date(c.updated).toISOString(), entries: c.count, status: r ? statusOf(r) : 'idle' };
+        return { conversation: c.id, title: c.title, updated: new Date(c.updated).toISOString(), entries: c.count, status: r ? statusOf(r) : c.status };
       }),
       ...(list.length ? {} : { note: `this computer hasn’t asked ${me()}’s agent anything yet` }),
     };
