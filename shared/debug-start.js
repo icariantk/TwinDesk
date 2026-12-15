@@ -151,7 +151,7 @@ function startDebug(opts) {
     .part('kvm', async () => {
       const k = opts.kvm && opts.kvm();
       if (!k) return null;
-      return { mode: k.mode, partner: k.partner ? nameOf(k.partner) : null, paused: !!k.paused, onBle: !!k.onBle, view: k.view ? k.view() : null };
+      return { mode: k.mode, partner: k.partner ? nameOf(k.partner) : null, paused: !!k.paused, onBle: !!k.onBle, view: typeof k.view === 'function' ? k.view() : (k.view || null) };
     });
   if (opts.shadow) local.part('graph', async () => ({ ...opts.shadow.last }));
   // Debug's plugins (device_plugins): every device this one knows and whether each plugin works with it.
