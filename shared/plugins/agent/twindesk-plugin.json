@@ -1,7 +1,7 @@
 {
   "id": "agent",
   "name": "Agent",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "An AI agent inside TwinDesk: tell it what to do and it uses your mesh through TwinDesk's own tools (Computer use, the devices' status and logs). Claude (Claude Code's Agent SDK) or Codex, signed in with your own account.",
   "author": "TwinDesk",
   "engines": { "api": 1, "twindesk": ">=3.3.4" },
@@ -45,7 +45,7 @@
     {"op": "ask_read", "remote": true, "description": "An ask's conversation on another computer (device): its status (working, done, failed, stopped), the latest answer and the steps it took; waits up to `wait` seconds (default 90) while it still works. With history, its earlier asks and answers too, to recall what it was doing.", "input": {"type": "object", "properties": {"conversation": {"type": "string", "description": "The id agent_ask gave (c-…)"}, "wait": {"type": "number", "minimum": 0, "maximum": 100}, "history": {"type": "boolean", "description": "Also its earlier asks and answers"}}, "required": ["conversation"]}},
     {"op": "asks", "remote": true, "description": "The conversations this computer started with the agent on another computer (device), newest first: id, title (the first ask), status, last change. To pick one up again: agent_ask_read with history, then agent_ask with its conversation.", "input": {"type": "object", "properties": {}}},
     {"op": "ask_stop", "remote": true, "description": "Stops the agent on another computer (device) working on one of this computer's asks.", "input": {"type": "object", "properties": {"conversation": {"type": "string"}}, "required": ["conversation"]}},
-    {"op": "ask_status", "description": "This computer's asks of other computers' agents (agent_ask), as last heard, newest first: device, conversation, title, status (working, done, failed, stopped, unreachable), and while working how long it's been at it, how long since its last sign of life (idle_s) and the tool it's in; the answer or error once over. fresh: ask the working ones now. TwinDesk checks the working ones every minute by itself.", "input": {"type": "object", "properties": {"device": {"type": "string", "description": "Only this device's (name or id)"}, "conversation": {"type": "string"}, "fresh": {"type": "boolean"}}}},
+    {"op": "ask_status", "description": "This computer's asks of other computers' agents (agent_ask), as last heard, newest first: device, conversation, title, status (working, done, failed, stopped, unreachable), and while working how long it's been at it, how long since its last sign of life (idle_s) and the tool it's in; the answer or error once over. fresh: ask the working ones now. TwinDesk checks the working ones every minute by itself.", "input": {"type": "object", "properties": {"computer": {"type": "string", "description": "Only the asks of this computer (its name or id)"}, "conversation": {"type": "string"}, "fresh": {"type": "boolean"}}}},
     {"op": "ask_wait", "description": "Waits (up to timeout seconds, default and at most 110) until one of this computer's asks ends (done, failed, stopped) or stalls (no sign of life for 5 minutes, again every 5 minutes after), and gives those events once each, with the answer: the callback of an agent outside TwinDesk. Call it again to keep waiting. (TwinDesk's own Agent doesn't need it: its conversation is continued with the answer by itself.)", "input": {"type": "object", "properties": {"timeout": {"type": "number", "minimum": 0, "maximum": 110}}}}
   ]
 }

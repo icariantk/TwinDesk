@@ -444,7 +444,11 @@ exports.activate = (ctx) => {
   const waitFor = async (r, secs) => {
     const ms = Math.max(0, Math.min(WAIT_MAX, Number.isFinite(Number(secs)) ? Number(secs) : 90)) * 1000;
     if (!r.running || !ms) return;
-    await Promise.race([r.running.done, new Promise((res) => { const c = ctx.after(ms, res); r.running.done.then(c, c); })]);
+    const run = r.running;
+    run.waiting = (run.waiting || 0) + 1; // someone has the answer at its end: the asker needs no callback for it
+    try {
+      await Promise.race([run.done, new Promise((res) => { const c = ctx.after(ms, res); run.done.then(c, c); })]);
+    } finally { run.waiting -= 1; }
   };
   const report = (r, first) => ({ conversation: r.conv.id, device: me(), status: statusOf(r), ...answerOf(r, first),
     ...(r.running ? { working_s: Math.round((Date.now() - r.running.t0) / 1000), note: `still working: agent_ask_read with this conversation waits for the answer` } : {}) });
@@ -514,7 +518,7 @@ exports.activate = (ctx) => {
   // there whether to stop it or let it go on (checked again STALL_MS later). Asks without a conversation here (an
   // agent outside TwinDesk, through the MCP server) wait in a queue for ask_wait instead.
   const tell = (to, d) => { try { if (ctx.peer) ctx.peer.send(to, 'ask.update', d); } catch (e) { ctx.log(`ask.update: ${e.message}`); } };
-  const told = (r, run) => tell(run.from.id, { conversation: r.conv.id, title: r.conv.title, status: statusOf(r), back: run.back, ...answerOf(r, r.log.findLastIndex((e) => e.kind === 'you')) });
+  const told = (r, run) => tell(run.from.id, { conversation: r.conv.id, title: r.conv.title, status: statusOf(r), back: run.back, ...(run.waiting ? { waited: true } : {}), ...answerOf(r, r.log.findLastIndex((e) => e.kind === 'you')) });
   const liveOf = (r) => (r.running ? { idle_s: Math.round((Date.now() - r.running.lastAt) / 1000), working_s: Math.round((Date.now() - r.running.t0) / 1000), step: r.running.step } : {});
   if (ctx.peer) {
     ctx.peer.on('ask.status', async (d, from) => {
@@ -633,7 +637,7 @@ exports.activate = (ctx) => {
     });
     if (d.status === 'working' && typeof d.back === 'string' && CONV.test(d.back)) x.back = d.back;
     if (d.status === 'working' && was !== 'working') { x.nextStall = Date.now() + STALL_MS; x.answer = ''; x.error = ''; x.reacted = false; }
-    if (ENDED.includes(x.status) && !x.reacted) { x.reacted = true; react(x, 'ended'); }
+    if (ENDED.includes(x.status) && !x.reacted) { x.reacted = true; if (!d.waited) react(x, 'ended'); } // waited: its asker got the answer itself
     keepOut();
     ctx.refresh();
   };
@@ -661,7 +665,7 @@ exports.activate = (ctx) => {
     ...(x.status === 'working' ? { idle_s: x.idle_s || 0, working_s: x.working_s || 0, ...(x.step ? { step: x.step } : {}) } : {}),
     ...(x.answer ? { answer: x.answer } : {}), ...(x.error ? { error: x.error } : {}), ...(x.back ? { continues: x.back } : {}) });
   const pick = (a) => {
-    const dev = a && a.device ? String(a.device).toLowerCase() : '';
+    const dev = a && a.computer ? String(a.computer).toLowerCase() : ''; // (not `device`: that would run it there)
     return [...outbox.values()].filter((x) => (!dev || x.device.toLowerCase() === dev || String(x.name || '').toLowerCase() === dev)
       && (!(a && a.conversation) || x.conversation === a.conversation)).sort((p, q) => q.updated - p.updated);
   };
