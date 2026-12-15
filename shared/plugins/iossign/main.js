@@ -39,6 +39,7 @@ exports.activate = async (ctx, { create = host.create } = {}) => {
     app: { getPath: () => ctx.dataDir() }, safeStorage,
     link: g.link(phones.link), near: phones.near, usbSerials: phones.usbSerials,
     onChange: () => ctx.refresh(),
+    t: ctx.t, open: phones.open, // TwinDesk expired on a device: a notification, whose click opens this page
   });
   ctx.onStop(() => sign.close());
   ctx.state(() => sign.view);

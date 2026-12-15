@@ -339,6 +339,7 @@ function start() {
     link,
     near: { list: () => (bleHost ? bleHost.list() : []), invite: (devId) => bleHost && bleHost.invite(devId) }, // iPhones linked over Bluetooth
     usbSerials: () => (iosNet ? iosNet.view.devices.filter((x) => x.app).map((x) => x.serial) : []),
+    open: () => goTab('iossign'), // TwinDesk expired on the device: its notification opens this page
   });
   // The other side runs an older TwinDesk (shared/appinfo.js): say so once.
   devctl.on('outdated', (o) => {

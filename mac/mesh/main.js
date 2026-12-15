@@ -1132,6 +1132,7 @@ app.whenReady().then(() => {
     link: svc.anyPhone.link,
     near: { list: () => (svc.ble ? svc.ble.list() : []), invite: (devId) => svc.ble && svc.ble.invite(devId) }, // iPhones linked over Bluetooth
     usbSerials: () => (svc.iosNet ? svc.iosNet.view.devices.filter((d) => d.app).map((d) => d.serial) : []),
+    open: () => goTab('iossign'), // TwinDesk expired on the device: its notification opens this page
   });
   // The Deck: the Deck plugin's (shared/plugins/deck), served below (Hooks 'deck'); each phone joins it as it comes ('phoneUnit').
   const { PcNow } = require('../../shared/pcnow.js');

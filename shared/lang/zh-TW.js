@@ -4061,5 +4061,21 @@
   "Ping every device": "Ping 所有裝置",
   "Send what’s copied": "傳送複製的內容",
   "Drop is off: turn it on in Drop first": "Drop 已關閉：請先在 Drop 中開啟",
-  "Too big to send through Drop": "太大，無法透過 Drop 傳送"
+  "Too big to send through Drop": "太大，無法透過 Drop 傳送",
+  "your iPhone or iPad": "你的 iPhone 或 iPad",
+  "TwinDesk has expired on {device}": "{device} 上的 TwinDesk 已過期",
+  "{name} has expired on {device}": "{device} 上的 {name} 已過期",
+  "{count} apps have expired on {device}": "{device} 上有 {count} 個 App 已過期",
+  "It won’t open until it’s signed again, so it can’t refresh itself.": "重新簽署之前它無法開啟，所以無法自行更新。",
+  "They won’t open until they’re signed again.": "重新簽署之前它們無法開啟。",
+  "Expired: {apps}.": "已過期：{apps}。",
+  "Refresh all signs every app on the device again from {computer}. The apps and their data stay.": "「全部更新」會從 {computer} 重新簽署裝置上的每個 App。App 及其資料都會保留。",
+  "Sign in and refresh all": "登入並全部更新",
+  "{computer} doesn’t see {device} right now. Connect it by cable, unlock it and tap Trust; with Wi-Fi sync on it also works without the cable.": "{computer} 現在看不到 {device}。請用傳輸線連接、解鎖並點一下「信任」；開啟 Wi-Fi 同步後不接線也可以。",
+  "No Apple session is saved on {computer}. Sign in once; with Keep a copy on, later refreshes need no password.": "{computer} 上沒有儲存 Apple 工作階段。請登入一次；開啟「保留副本」後，之後的更新不需要密碼。",
+  "With the saved session ({account}). No password is needed.": "使用已儲存的工作階段（{account}）。不需要密碼。",
+  "Through TwinDesk on the iPhone.": "透過 iPhone 上的 TwinDesk。",
+  "There’s nothing to refresh on the device": "裝置上沒有需要更新的內容",
+  "Click to refresh it and your other apps from this computer. Their data stays.": "按一下即可從這台電腦更新它和你的其他 App。它們的資料會保留。",
+  "Connect it by cable or Wi-Fi sync, then refresh it from TwinDesk iPhone on this computer.": "請用傳輸線或 Wi-Fi 同步連接，然後在這台電腦的 TwinDesk iPhone 中更新。"
 });

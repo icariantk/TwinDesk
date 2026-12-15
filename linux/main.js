@@ -321,6 +321,7 @@ function start() {
     link,
     near: { list: () => (bleHost ? bleHost.list() : []), invite: (devId) => bleHost && bleHost.invite(devId) }, // iPhones linked over Bluetooth
     usbSerials: () => (iosNet ? iosNet.view.devices.filter((x) => x.app).map((x) => x.serial) : []),
+    open: () => goTab('iossign'), // TwinDesk expired on the device: its notification opens this page
   });
   // The other side runs an older TwinDesk (shared/appinfo.js): say so once.
   devctl.on('outdated', (o) => {
@@ -1434,7 +1435,7 @@ function peerView() {
 function missing() {
   const m = [];
   if (session.type !== 'x11' && session.type !== 'wayland') m.push('session');
-  if (session.type === 'wayland' && !system.inputAccess().uinput) m.push('input');
+  if (session.type === 'wayland' && system.inputMissing(system.inputAccess())) m.push('input');
   if (fw.ok === false && !fw.checking) m.push('firewall');
   const h = kvm.view().helper;
   if (session.type === 'x11' && h && h !== 'starting') m.push('helper');
@@ -1447,7 +1448,8 @@ function setupShows(miss) {
     settings.setup.done = true;
     saveSettings();
   }
-  return miss.includes('session') || (!settings.setup.done && !fw.checking && miss.some((x) => !settings.setup.skipped.includes(x)));
+  return miss.includes('session') || (!settings.setup.done && !fw.checking && miss.some((x) => !settings.setup.skipped.includes(x)))
+    || (miss.includes('input') && !settings.setup.skipped.includes('input') && system.inputAccess().stale);
 }
 
 // General › Advanced › Engines in use (shared/engines.js), while connected. screenStats: the
