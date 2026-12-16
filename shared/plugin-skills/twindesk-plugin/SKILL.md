@@ -65,7 +65,8 @@ repo's tests enforce (off means out of memory, the sidebar animation, window scr
 - **Ask for little.** No capability "just in case". `net` and `exec` are declared, not enforced (plugins
   run in TwinDesk's process today), so a plugin that uses the network or runs programs must say so.
 - **Data is JSON, small.** A `peer` message is at most 256 KB; bytes (a picture) go with `ctx.bin()`.
-- **Its files** go in `ctx.dataDir()`, never next to its code or in TwinDesk's own folder.
+- **What it saves** goes in `ctx.dataDir()`, never next to its code or in TwinDesk's own folder. What it
+  carries (scripts, pictures) is in its folder under real names: see 4.
 - **Words**: short, plain, sentence case, no jargon; buttons are verbs ("Ping now"); a status says what's
   true and what to do ("Off on Ryzen9: turn it on there"). Use `{names}` with `vars` for names, so the
   sentence can be translated around them.
@@ -76,7 +77,24 @@ repo's tests enforce (off means out of memory, the sidebar animation, window scr
 - **Errors**: `activate` throwing stops the plugin and shows the error on its page. Throw with a sentence
   a person can act on. `ctx.handle` errors come back to the button or the Local API as that sentence.
 
-## 4. Before you say it's done
+## 4. Its files
+
+A plugin carries its files as what they are, under their real names:
+
+- **Code and data as text**, any ending: `.js`, `.json`, `.html`, `.css`, `.md`, and the scripts it runs
+  (`.py`, `.cs`, `.ps1`, `.sh`, `.swift`, `.applescript` …). A script is shown to the person on the Plugins page
+  ("Programs it carries"), with its language. A plugin that carries one, or whose code requires
+  `child_process`, asks for `exec` in `needs`.
+- **Pictures, sounds and fonts** as the real files (`png`, `jpg`, `gif`, `webp`, `ico`, `wav`, `mp3`, `ogg`,
+  `woff`, `woff2`, `ttf`, `otf`): `assets/cat.png`, loaded by `main.js` from `ctx.dir` or by `page.html` with
+  `<img src="assets/cat.png">`. The Agent writes them with `plugin_write` and `encoding: "base64"`; the first
+  bytes must match the ending.
+- **Never** compiled programs (`.exe`, `.dll`, `.so`, `.dylib`, `.node` …): nobody can read them. Carry the
+  source and build or run it at run time (C# through PowerShell's `Add-Type`, Python with `python3`).
+- **Never in disguise**: no code renamed `.txt` (`helper.py.txt`), no picture kept as base64 text. The check
+  (`plugin_check`) says so in `notes`, and the review fails it.
+
+## 5. Before you say it's done
 
 Run the checklist in the `twindesk-plugin-review` skill (or go through reference/testing.md's list):
 manifest valid, capabilities minimal, everything undone on stop, page words and device names right, tests

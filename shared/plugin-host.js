@@ -42,6 +42,7 @@
 const fs = require('fs');
 const path = require('path');
 const M = require('./plugin-model.js');
+const FileTypes = require('./plugin-filetypes.js');
 const Seal = require('./seal.js');
 const DeckExt = require('./deck-ext.js');
 const Hooks = require('./app-hooks.js');
@@ -482,7 +483,9 @@ class PluginHost {
         let fit = M.fit(r.m, this.system, this.version);
         const owner = r.m.messages.map((x) => [x, [...this.plugins.values()].find((o) => o.m.id !== r.m.id && o.m.messages.includes(x))]).find(([, o]) => o);
         if (owner) fit = { ok: false, why: `${owner[0]}.* messages are ${owner[1].m.name}’s`, missing: [], granted: [] };
-        this.plugins.set(r.m.id, { m: r.m, dir: pdir, source, fit, error: '', live: had && had.dir === pdir && had.m.version === r.m.version ? had.live : null });
+        // The person's own: the programs it carries, shown with what it asks for (shared/plugin-filetypes.js).
+        const files = source === 'user' ? FileTypes.scan(pdir) : null;
+        this.plugins.set(r.m.id, { m: r.m, dir: pdir, source, fit, files, error: '', live: had && had.dir === pdir && had.m.version === r.m.version ? had.live : null });
       }
     }
     for (const [id, p] of this.plugins) if (!seen.has(id)) { this._stop(p); this.plugins.delete(id); }
@@ -1160,6 +1163,7 @@ class PluginHost {
       id: p.m.id, name: p.m.name, version: p.m.version, source: p.source, dir: p.dir, enabled: this.enabled(p), on: this.wanted(p), running: !!p.live,
       ok: p.fit.ok, why: p.fit.why, error: p.error, needs: p.m.needs, wants: p.m.wants, granted: p.fit.granted,
       page: p.m.page ? p.m.page.title : '', ops: p.live ? [...p.live.handlers.keys()] : [], tools: p.m.tools.map((t) => t.op),
+      ...(p.files ? { programs: p.files.programs } : {}),
       log: (this.trails.get(p.m.id) || []).slice(),
     });
     // A plugin's folder as Install and the scan read it: the manifest, its id free, the system, every .js parsed.
@@ -1196,7 +1200,12 @@ class PluginHost {
         }
       };
       walk(dir, 0);
-      return { ok: !problems.length, dir, problems, id: r.m.id, name: r.m.name, version: r.m.version, granted: fit.granted, missing: fit.missing || [] };
+      // What it carries: programs it runs must be asked for (exec), and files kept in disguise are said.
+      const files = FileTypes.scan(dir);
+      if (FileTypes.runsPrograms(files) && !FileTypes.asksExec(r.m)) {
+        problems.push(`it runs programs (${[...files.programs.map((x) => `${x.file}, ${x.lang}`), ...files.starts.map((x) => `${x} starts programs`)].join('; ')}) but doesn’t ask for it: add "exec" to needs in ${MANIFEST}`);
+      }
+      return { ok: !problems.length, dir, problems, notes: files.notes, programs: files.programs, id: r.m.id, name: r.m.name, version: r.m.version, granted: fit.granted, missing: fit.missing || [] };
     };
     return {
       dir: () => this.userDir,
@@ -1291,6 +1300,17 @@ class PluginHost {
       }
       p = this.plugins.get(id);
       this._trail(id, `${r.version} from ${this._nameOf(from)}${p && p.live ? ', on' : ''}`);
+      // Programs it didn't carry before: said here, so a later version can't add one unseen.
+      const was = new Set((had && had.files ? had.files.programs : []).map((x) => x.file));
+      const added = p && p.files ? p.files.programs.filter((x) => !was.has(x.file)) : [];
+      if (added.length) {
+        const list = added.map((x) => `${x.file} (${x.lang})`).join(', ');
+        this._trail(id, `carries programs: ${list}`);
+        if (this.services.notify) {
+          const t = this.services.t || ((s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? String(v[k]) : m)));
+          this.services.notify(p.m.name, t('{plugin} from {device} carries programs it runs: {list}', { plugin: p.m.name, device: this._nameOf(from), list }));
+        }
+      }
       this.log(`[plugins] ${id} ${r.version}: installed from ${this._nameOf(from)}${wasOn ? ' (was on)' : ''}${p && p.live ? ', running' : ''}`);
       return { id, version: r.version, installed: true, running: !!(p && p.live), ok: !!(p && p.fit.ok), why: p ? p.fit.why : '', error: p ? p.error : '' };
     } finally {
@@ -1363,6 +1383,7 @@ class PluginHost {
         needs: p.m.needs, wants: p.m.wants, granted: p.fit.granted, page: p.m.page, places: p.m.places, pair: p.m.pair, settings: p.m.settings, values, cards,
         devices: [...this.peers.values()].filter((pl) => pl[p.m.id]).length,
         tools: p.m.tools.map((t) => ({ op: t.op, description: t.description, remote: t.remote })),
+        ...(p.files ? { programs: p.files.programs, unasked: FileTypes.runsPrograms(p.files) && !FileTypes.asksExec(p.m) } : {}),
         ...(p.m.tools.some((t) => t.remote) ? this._remoteView(p) : {}),
       });
     }

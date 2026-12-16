@@ -124,7 +124,9 @@ its own process). Never the ones that come with TwinDesk.
    `twindesk-plugin/templates/`. Follow those rules; when one is in the way, say so.
 2. **Agree on what it does** with the person in a few lines (its id, its page, what it may use) before
    writing, unless they already said.
-3. **Write** each file whole with `agent_plugin_write` (the manifest, `main.js`, `test.js`).
+3. **Write** each file whole with `agent_plugin_write` (the manifest, `main.js`, `test.js`), each under its
+   real name: scripts it runs as `.py`, `.cs`, `.ps1` …, pictures, sounds and fonts as the real files with
+   `encoding: base64`. Never code renamed `.txt` or a picture kept as base64 text.
    `agent_plugins` lists their plugins and the ids already taken.
 4. **Check and test:** `agent_plugin_check`, then `agent_plugin_test` (its `test.js`). Fix what they say
    before loading it.

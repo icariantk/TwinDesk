@@ -51,8 +51,9 @@ function fakeMesh() {
 const host = (name, system) => {
   const dir = path.join(tmp, name);
   fs.mkdirSync(dir, { recursive: true });
-  return new PluginHost({ system, version: '3.3.4', bundledDir: BUNDLED, userDir: path.join(dir, 'plugins'), dataDir: dir, services: { name: () => name }, push: () => {}, log: () => {} });
+  return new PluginHost({ system, version: '3.3.4', bundledDir: BUNDLED, userDir: path.join(dir, 'plugins'), dataDir: dir, services: { name: () => name, notify: (title, text) => notes.push({ on: name, title, text }) }, push: () => {}, log: () => {} });
 };
+const notes = []; // notifications, on either computer
 const until = async (fn, ms = 5000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); } };
 
 const MANIFEST = (version) => JSON.stringify({ id: 'hello', name: 'Hello', version, description: 'Says hello.', engines: { api: 1 }, platforms: ['mac', 'win', 'linux'], main: 'main.js', needs: [], page: { title: 'Hello', icon: 'apps' } });
@@ -131,6 +132,24 @@ const MAIN = (word) => `exports.activate = (ctx) => { ctx.handle('${word}', asyn
     assert.deepStrictEqual([r.results[0].ok, r.results[0].version, r.results[0].running], [true, '1.1.0', true]);
     assert.deepStrictEqual((await B.act({ do: 'call', id: 'hello', op: 'hey' })).value, { said: 'hey' });
     assert.strictEqual((await B.act({ do: 'call', id: 'hello', op: 'hi' })).ok, false, 'the old code is gone');
+    assert.deepStrictEqual(notes, [], 'no programs: nothing to say');
+
+    // A version that brings a program it didn't carry: installed (the person allowed its later versions), and
+    // said there, by name and language; the same program again says nothing.
+    const withExec = JSON.stringify({ ...JSON.parse(MANIFEST('1.2.0')), needs: ['exec'] });
+    await ok('plugin_write', { id: 'hello', file: 'twindesk-plugin.json', text: withExec });
+    await ok('plugin_write', { id: 'hello', file: 'helper/tool.ps1', text: 'Write-Output hi\n' });
+    r = await ok('plugin_share', { id: 'hello', devices: ['AMX'] });
+    assert.strictEqual(r.results[0].version, '1.2.0');
+    assert.deepStrictEqual(notes, [{ on: 'AMX', title: 'Hello', text: 'Hello from nitro carries programs it runs: helper/tool.ps1 (PowerShell)' }]);
+    assert.deepStrictEqual(B.view().list.find((x) => x.id === 'hello').programs, [{ file: 'helper/tool.ps1', lang: 'PowerShell' }]);
+    await ok('plugin_write', { id: 'hello', file: 'twindesk-plugin.json', text: JSON.stringify({ ...JSON.parse(withExec), version: '1.2.1' }) });
+    await ok('plugin_share', { id: 'hello', devices: ['AMX'] });
+    assert.strictEqual(notes.length, 1, 'the same programs: no second note');
+    await ok('plugin_delete', { id: 'hello', file: 'helper/tool.ps1' });
+    await ok('plugin_write', { id: 'hello', file: 'twindesk-plugin.json', text: MANIFEST('1.3.0') });
+    await ok('plugin_share', { id: 'hello', devices: ['AMX'] });
+    assert.deepStrictEqual(B.view().list.find((x) => x.id === 'hello').programs, [], 'gone with the version that dropped it');
 
     assert.strictEqual(reloads.length, 1, 'a newer version: the same pages, no reload');
     await B.act({ do: 'set', id: 'hello', on: false });
@@ -180,7 +199,7 @@ const MAIN = (word) => `exports.activate = (ctx) => { ctx.handle('${word}', asyn
       dbg.asks._onAsk({ t: 'perm.ask', req: 'r2', from: 'nitro-id', to: 'amx-id', what: 'plugin.install', args: { plugin: 'hello' }, why: 'the same plugin on every computer' }, 'nitro-id');
       const pend = dbg.view().requests.pending;
       assert.strictEqual(pend.length, 1);
-      assert.match(pend[0].label, /^install the plugin hello \(Hello 1\.1\.0 is here now\) from nitro, and its later versions, and switch it on: it runs inside TwinDesk here$/);
+      assert.match(pend[0].label, /^install the plugin hello \(Hello 1\.3\.0 is here now\) from nitro, and its later versions, and switch it on: it runs inside TwinDesk here$/);
       assert.ok((await dbg.perm({ answer: { id: pend[0].id, choice: 'hour' } })).ok);
       assert.deepStrictEqual([sent.pop().ok], [true], 'nitro hears yes');
       const g = B.installsView().find((x) => x.plugin === 'hello');

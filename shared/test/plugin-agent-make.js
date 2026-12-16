@@ -56,7 +56,7 @@ const MAIN = (word) => `exports.activate = (ctx) => {
     assert.strictEqual(sk.folder, userDir);
     assert.match((await ok('skills', { file: 'twindesk-plugin/templates/main.js' })).text, /activate/);
     await bad('skills', { file: '../plugins/agent/main.js' }, /path inside the folder/);
-    await bad('skills', { file: 'TwinDesk-plugin-guide.pdf' }, /only text files/);
+    await bad('skills', { file: 'TwinDesk-plugin-guide.pdf' }, /only the skills’ text files/);
 
     // Writing: only the person's plugins, inside their folder, text files.
     let list = await ok('plugins', {});
@@ -65,7 +65,7 @@ const MAIN = (word) => `exports.activate = (ctx) => {
     await bad('plugin_write', { id: 'agent', file: 'main.js', text: 'x' }, /comes with TwinDesk/);
     await bad('plugin_write', { id: 'Bad_Id', file: 'main.js', text: 'x' }, /plugin id/);
     for (const file of ['../evil.js', '/etc/x.js', 'a/../../b.js', 'node_modules/x.js', 'C:/x.js']) await bad('plugin_write', { id: 'hello', file, text: 'x' }, /path inside the folder/);
-    await bad('plugin_write', { id: 'hello', file: 'run.exe', text: 'x' }, /only text files/);
+    await bad('plugin_write', { id: 'hello', file: 'run.exe', text: 'x' }, /compiled program/);
     await bad('plugin_write', { id: 'hello', file: 'main.js' }, /the whole file/);
     await bad('plugin_read', { id: 'nope', file: 'main.js' }, /no plugin nope/);
     assert.ok(!fs.existsSync(path.join(tmp, 'evil.js')));
@@ -130,6 +130,62 @@ const MAIN = (word) => `exports.activate = (ctx) => {
     assert.ok(!c.ok && c.problems.some((x) => /Only plugins that come with TwinDesk can use: screen/.test(x)), c.problems.join(' | '));
     await ok('plugin_write', { id: 'other', file: 'twindesk-plugin.json', text: JSON.stringify(MANIFEST) });
     assert.ok((await ok('plugin_check', { id: 'other' })).problems.some((x) => /says id hello, but its folder is other/.test(x)));
+
+    // Its files as what they are (shared/plugin-filetypes.js): scripts under their names, pictures as pictures, and
+    // nothing compiled or in disguise.
+    const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex'), Buffer.from('0000000d4944415478da63f8cfc0f01f0005000201a5f1a8a40000000049454e44ae426082', 'hex')]);
+    await ok('plugin_write', { id: 'tools', file: 'twindesk-plugin.json', text: JSON.stringify({ ...MANIFEST, id: 'tools', name: 'Tools' }) });
+    await ok('plugin_write', { id: 'tools', file: 'main.js', text: MAIN('x') });
+    let fw = await ok('plugin_write', { id: 'tools', file: 'helper/draw.py', text: 'print("hi")\n' });
+    assert.deepStrictEqual([fw.type, fw.lang], ['text', 'Python']);
+    assert.match(fw.note, /Python program: .*asks for exec/, 'a script in a plugin that doesn’t ask for exec: said at once');
+    await ok('plugin_write', { id: 'tools', file: 'helper/Win.cs', text: 'class A {}\n' });
+    fw = await ok('plugin_write', { id: 'tools', file: 'assets/dot.png', text: PNG.toString('base64'), encoding: 'base64' });
+    assert.deepStrictEqual([fw.type, fw.mime, fw.bytes], ['asset', 'image/png', PNG.length]);
+    assert.ok(fs.readFileSync(path.join(userDir, 'tools', 'assets', 'dot.png')).equals(PNG), 'its bytes, not base64 text');
+    await bad('plugin_write', { id: 'tools', file: 'assets/fake.png', text: 'not a picture' }, /isn’t a \.png file/);
+    await bad('plugin_write', { id: 'tools', file: 'assets/x.png', text: 'a&b', encoding: 'base64' }, /isn’t base64/);
+    await bad('plugin_write', { id: 'tools', file: 'lib/tool.dat', text: Buffer.from('MZ\x90\x00').toString('base64'), encoding: 'base64' }, /compiled program/);
+    await bad('plugin_write', { id: 'tools', file: 'lib/blob.bin', text: Buffer.from([1, 0, 2, 255]).toString('base64'), encoding: 'base64' }, /isn’t text/);
+    await bad('plugin_write', { id: 'tools', file: 'x.js', text: 'x', encoding: 'hex' }, /encoding: utf8/);
+    await bad('plugin_write', { id: 'tools', file: 'assets/big.png', text: Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)]).toString('base64'), encoding: 'base64' }, /at most 2048 KB/);
+    const files = (await ok('plugin_files', { id: 'tools' })).files;
+    assert.deepStrictEqual(files.map((f) => [f.file, f.type, f.lang || '']), [['assets/dot.png', 'asset', ''], ['helper/draw.py', 'text', 'Python'], ['helper/Win.cs', 'text', 'C#'], ['main.js', 'text', ''], ['twindesk-plugin.json', 'text', '']]);
+    assert.deepStrictEqual(await ok('plugin_read', { id: 'tools', file: 'helper/draw.py' }), { file: 'helper/draw.py', text: 'print("hi")\n', lang: 'Python' });
+    const img = await call('plugin_read', { id: 'tools', file: 'assets/dot.png' });
+    assert.ok(img.ok && img.value, 'a picture read back');
+    fs.writeFileSync(path.join(userDir, 'tools', 'helper', 'old.dll'), Buffer.from('MZ\x90\x00'));
+    await bad('plugin_read', { id: 'tools', file: 'helper/old.dll' }, /compiled program: it can’t be read/);
+    // The check: programs listed, exec required, files in disguise noted.
+    fs.writeFileSync(path.join(userDir, 'tools', 'helper', 'cat.py.txt'), 'print(1)\n');
+    fs.writeFileSync(path.join(userDir, 'tools', 'sheet.txt'), Buffer.concat([PNG, Buffer.alloc(1200)]).toString('base64'));
+    c = await ok('plugin_check', { id: 'tools' });
+    assert.strictEqual(c.ok, false);
+    assert.ok(c.problems.some((x) => /runs programs \(.*helper\/draw\.py, Python.*\) but doesn’t ask for it: add "exec"/.test(x)), c.problems.join(' | '));
+    assert.deepStrictEqual(c.programs.map((x) => x.file), ['helper/draw.py', 'helper/old.dll', 'helper/Win.cs']);
+    assert.ok(c.notes.some((x) => /^helper\/cat\.py\.txt: a \.py file kept as \.txt: give it its own name \(cat\.py\)/.test(x)), c.notes.join(' | '));
+    assert.ok(c.notes.some((x) => /^sheet\.txt: base64 in a text file \(a \.png file\): keep it as the real file \(sheet\.png\)/.test(x)), c.notes.join(' | '));
+    await ok('plugin_write', { id: 'tools', file: 'twindesk-plugin.json', text: JSON.stringify({ ...MANIFEST, id: 'tools', name: 'Tools', needs: ['exec'] }) });
+    await ok('plugin_delete', { id: 'tools', file: 'helper/old.dll' });
+    c = await ok('plugin_check', { id: 'tools' });
+    assert.deepStrictEqual([c.ok, c.problems], [true, []], 'asking for exec is enough');
+    fw = await ok('plugin_write', { id: 'tools', file: 'helper/run.sh', text: 'echo hi\n' });
+    assert.ok(!fw.note, 'no note once it asks for exec');
+    // A plugin whose main starts programs without carrying any asks for exec too; its test may spawn freely.
+    await ok('plugin_write', { id: 'spawny', file: 'twindesk-plugin.json', text: JSON.stringify({ ...MANIFEST, id: 'spawny', name: 'Spawny' }) });
+    await ok('plugin_write', { id: 'spawny', file: 'test.js', text: "require('child_process');\n" });
+    await ok('plugin_write', { id: 'spawny', file: 'main.js', text: MAIN('x') });
+    assert.strictEqual((await ok('plugin_check', { id: 'spawny' })).ok, true, 'a test that spawns isn’t the plugin running programs');
+    await ok('plugin_write', { id: 'spawny', file: 'main.js', text: `const { spawn } = require('node:child_process');\n${MAIN('x')}` });
+    assert.ok((await ok('plugin_check', { id: 'spawny' })).problems.some((x) => /main\.js starts programs/.test(x)));
+    // The Plugins page: the programs it carries, and that it doesn't ask.
+    await ok('plugin_load', { id: 'tools' });
+    await ok('plugin_load', { id: 'spawny', on: false });
+    const v = host.view().list;
+    assert.deepStrictEqual(v.find((x) => x.id === 'tools').programs.map((x) => `${x.file} ${x.lang}`), ['helper/draw.py Python', 'helper/run.sh shell', 'helper/Win.cs C#']);
+    assert.strictEqual(v.find((x) => x.id === 'tools').unasked, false);
+    assert.strictEqual(v.find((x) => x.id === 'spawny').unasked, true);
+    assert.strictEqual(v.find((x) => x.id === 'agent').programs, undefined, 'bundled ones aren’t scanned');
 
     // The page: Your plugins, each with its state and Load again.
     await ok('plugin_write', { id: 'hello', file: 'main.js', text: MAIN('hi') });

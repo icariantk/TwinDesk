@@ -36,6 +36,29 @@ page, so when the set of plugin pages changes (a plugin with a page installed, r
 loaded by the Agent, or removed) the window loads again with the new list (`onPages` in
 `shared/plugin-host.js`). A folder copied in by hand shows after a restart.
 
+## What a plugin carries
+
+A plugin carries its files as what they are, under their real names:
+
+- **Code and data as text**, any ending: `.js`, `.json`, `.html`, `.css`, `.md`, and the scripts it runs
+  (`.py`, `.cs`, `.ps1`, `.sh`, `.swift`, `.applescript` …). A script is shown to the person on the Plugins page
+  ("Programs it carries"), with its language. A plugin that carries one, or whose code requires
+  `child_process`, asks for `exec` in `needs`.
+- **Pictures, sounds and fonts** as the real files (`png`, `jpg`, `gif`, `webp`, `ico`, `wav`, `mp3`, `ogg`,
+  `woff`, `woff2`, `ttf`, `otf`): `assets/cat.png`, loaded by `main.js` from `ctx.dir` or by `page.html` with
+  `<img src="assets/cat.png">`. The Agent writes them with `plugin_write` and `encoding: "base64"`; the first
+  bytes must match the ending.
+- **Never** compiled programs (`.exe`, `.dll`, `.so`, `.dylib`, `.node` …): nobody can read them. Carry the
+  source and build or run it at run time (C# through PowerShell's `Add-Type`, Python with `python3`).
+- **Never in disguise**: no code renamed `.txt` (`helper.py.txt`), no picture kept as base64 text. The check
+  (`plugin_check`) says so in `notes`, and the review fails it.
+
+`shared/plugin-filetypes.js` decides what a file is (by its ending and its first bytes). The Agent's `plugin_write`
+and `plugin_read` follow it; the check (`ctx.plugins.check`) lists the programs, refuses a plugin that runs
+programs without asking for `exec`, and gives `notes` on files in disguise. The person's plugins show their
+programs on the Plugins page, and one received through the mesh that brings programs it didn't carry before says
+so in a notification.
+
 ## Capabilities, and which systems give them
 
 A plugin lists what it can't work without in `needs`, and what it uses when it's there in `wants`. It

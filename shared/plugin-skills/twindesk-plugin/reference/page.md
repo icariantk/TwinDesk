@@ -59,7 +59,8 @@ TwinDesk.theme.dark;                                          // and CSS variabl
                                                               // --td-muted, --td-line, --td-good, --td-warn, --td-bad…
 ```
 
-- Its files come from `tdplugin://<id>/…`, only while it runs, only from its folder.
+- Its files come from `tdplugin://<id>/…`, only while it runs, only from its folder. Pictures, sounds and fonts
+  are real files there (`<img src="assets/cat.png">`, `url(assets/font.woff2)`), never base64 text decoded by hand.
 - TwinDesk sets its Content-Security-Policy: scripts, styles, pictures, fonts and media from its own files
   (inline too), and nothing else. **No network**: `fetch`, `XMLHttpRequest` and WebSockets are refused. What it
   needs from outside goes through its plugin: `TwinDesk.call(op)` to a `ctx.handle` that does it in `main.js`.
