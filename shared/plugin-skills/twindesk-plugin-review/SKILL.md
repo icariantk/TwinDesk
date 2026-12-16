@@ -31,7 +31,9 @@ repo): the bundled-only items apply only to the second.
 
 9. Everything registered through `ctx` (`handle`, `peer.on`, `every`, `after`, `page`), or undone in
    `ctx.onStop` / `dispose()` (servers, sockets, child processes, file watchers, listeners on anything long-lived).
-10. No files written outside `ctx.dataDir()`.
+10. No files written outside `ctx.dataDir()`. What it carries is under real names: scripts as `.py`, `.cs`, `.ps1` …
+    (never `x.py.txt`), pictures, sounds and fonts as the real files (never base64 in a `.txt`), and no compiled
+    programs. `plugin_check` has no `notes`, and every program it lists is one the plugin needs (`exec` asked for).
 11. Handlers validate their input and throw a sentence a person can act on; no unhandled promise rejections.
 12. Peer messages are small JSON (≤ 256 KB); bytes go with `ctx.bin`; questions have a timeout.
 13. Several devices: nothing assumes a single peer; messages go only to devices with `has: true`; devices coming

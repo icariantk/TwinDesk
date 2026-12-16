@@ -39,6 +39,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const P = require('./providers.js');
+const FileTypes = require('../../plugin-filetypes.js');
 
 const { spawn } = require('child_process');
 
@@ -86,8 +87,9 @@ const serverPath = (dir) => path.join(dir, '..', '..', '..', 'tools', 'twindesk-
 
 // The skills for making plugins (Plugins › Download skills for plugins), next to the plugins as in the repository.
 const skillsDir = (dir) => path.join(dir, '..', '..', 'plugin-skills');
-const TEXT = /\.(md|js|cjs|mjs|json|txt|css|html|svg)$/i; // what plugin_read, plugin_write and skills handle
-const MAX_FILE = 512 * 1024;
+const SKILL_TEXT = /\.(md|js|cjs|mjs|json|txt|css|html|svg)$/i; // the skills' files skills hands out
+const MAX_FILE = 512 * 1024; // a text file, read or written
+const MAX_ASSET = 2 * 1024 * 1024; // a picture, sound or font (shared/plugin-filetypes.js), read or written
 const MAX_FILES = 200;
 
 // A file's path inside a folder: relative, no .., not hidden git or node_modules.
@@ -97,6 +99,17 @@ function within(dir, file) {
     throw new Error(`a file's path inside the folder, like main.js or lib/x.js: ${file}`);
   }
   return path.join(dir, ...rel.split('/'));
+}
+
+// A plugin's manifest as written (before it's loaded), or null.
+function readManifest(dir) {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, 'twindesk-plugin.json'), 'utf8')); } catch (_) { return null; }
+}
+
+// A file's first bytes (what FileTypes.kind needs).
+function head(f) {
+  let fd;
+  try { fd = fs.openSync(f, 'r'); const b = Buffer.alloc(FileTypes.HEAD); return b.subarray(0, fs.readSync(fd, b, 0, FileTypes.HEAD, 0)); } catch (_) { return Buffer.alloc(0); } finally { if (fd !== undefined) fs.closeSync(fd); }
 }
 
 function listFiles(dir) {
@@ -109,7 +122,8 @@ function listFiles(dir) {
       if (e.isDirectory()) { if (depth < 5 && !['node_modules', '.git'].includes(e.name)) walk(path.join(d, e.name), `${pre}${e.name}/`, depth + 1); continue; }
       let size = 0;
       try { size = fs.statSync(path.join(d, e.name)).size; } catch (_) {}
-      out.push({ file: pre + e.name, size });
+      const k = FileTypes.kind(e.name, head(path.join(d, e.name)));
+      out.push({ file: pre + e.name, size, type: k.type, ...(k.lang ? { lang: k.lang } : {}) });
     }
   };
   walk(dir, '', 0);
@@ -781,18 +795,18 @@ exports.activate = (ctx) => {
     else if (!fs.existsSync(dir)) throw new Error(`there’s no plugin ${id} in ${top}`);
     return dir;
   };
-  const textFile = (f) => { if (!TEXT.test(f)) throw new Error(`only text files (.js, .json, .md, .txt, .css, .html, .svg): ${path.basename(f)}`); return f; };
+  const skillFile = (f) => { if (!SKILL_TEXT.test(f)) throw new Error(`only the skills’ text files (.md, .js, .json …): ${path.basename(f)}`); return f; };
 
   ctx.handle('skills', async (a) => {
     making();
     const dir = skillsDir(ctx.dir);
     if (!fs.existsSync(dir)) throw new Error('the skills for making plugins aren’t in this build');
     if (!a || !a.file) {
-      const files = listFiles(dir).filter((x) => TEXT.test(x.file));
+      const files = listFiles(dir).filter((x) => SKILL_TEXT.test(x.file)).map(({ file, size }) => ({ file, size }));
       return { files, skill: fs.readFileSync(path.join(dir, 'twindesk-plugin', 'SKILL.md'), 'utf8'), folder: ctx.plugins.dir(),
         note: 'Your plugins go in that folder, one per id, through plugin_write. Templates: twindesk-plugin/templates/. Before saying a plugin is done, go through twindesk-plugin-review/SKILL.md.' };
     }
-    const f = textFile(within(dir, a.file));
+    const f = skillFile(within(dir, a.file));
     if (!fs.existsSync(f)) throw new Error(`no ${a.file} in the skills: call skills without file for the list`);
     return { file: a.file, text: fs.readFileSync(f, 'utf8') };
   });
@@ -806,24 +820,43 @@ exports.activate = (ctx) => {
     };
   });
   ctx.handle('plugin_files', async (a) => ({ id: a.id, dir: folder(a.id), files: listFiles(folder(a.id)) }));
+  // Any file a plugin carries (shared/plugin-filetypes.js): text as text (scripts with their language), a picture as
+  // a picture the agent sees, a sound or font as base64; a compiled program not at all.
   ctx.handle('plugin_read', async (a) => {
-    const f = textFile(within(folder(a.id), a.file));
-    if (!fs.existsSync(f)) throw new Error(`no ${a.file} in ${a.id}`);
-    if (fs.statSync(f).size > MAX_FILE) throw new Error(`${a.file} is over ${MAX_FILE / 1024} KB`);
-    return { file: a.file, text: fs.readFileSync(f, 'utf8') };
+    const f = within(folder(a.id), a.file);
+    if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) throw new Error(`no ${a.file} in ${a.id}`);
+    const size = fs.statSync(f).size;
+    const k = FileTypes.kind(f, head(f));
+    if (k.type === 'compiled') throw new Error(`${a.file} is a compiled program: it can’t be read, only deleted`);
+    if (size > (k.type === 'asset' ? MAX_ASSET : MAX_FILE)) throw new Error(`${a.file} is over ${(k.type === 'asset' ? MAX_ASSET : MAX_FILE) / 1024} KB`);
+    const buf = fs.readFileSync(f);
+    if (k.type === 'asset') {
+      const info = { file: a.file, type: 'asset', mime: k.mime, bytes: buf.length };
+      return /^image\/(png|jpeg|gif|webp)$/.test(k.mime) ? ctx.bin(info, buf, k.mime) : { ...info, encoding: 'base64', base64: buf.toString('base64') };
+    }
+    if (!FileTypes.isText(buf)) throw new Error(`${a.file} isn’t text, nor a picture, sound or font TwinDesk knows`);
+    return { file: a.file, text: buf.toString('utf8'), ...(k.lang ? { lang: k.lang } : {}) };
   });
   ctx.handle('plugin_write', async (a) => {
-    const text = typeof (a && a.text) === 'string' ? a.text : null;
-    if (text === null) throw new Error('text: the whole file, as a string');
-    if (Buffer.byteLength(text) > MAX_FILE) throw new Error(`a file is at most ${MAX_FILE / 1024} KB`);
+    const raw = typeof (a && a.text) === 'string' ? a.text : null;
+    if (raw === null) throw new Error('text: the whole file, as a string (base64 with encoding: base64)');
+    const enc = (a && a.encoding) || 'utf8';
+    if (enc !== 'utf8' && enc !== 'base64') throw new Error('encoding: utf8 (text, the default) or base64 (a picture, sound or font)');
+    if (enc === 'base64' && !/^[A-Za-z0-9+/\s]*={0,2}\s*$/.test(raw)) throw new Error('text isn’t base64');
+    const buf = Buffer.from(raw, enc);
     const dir = folder(a.id, true);
-    const f = textFile(within(dir, a.file));
+    const f = within(dir, a.file);
+    const k = FileTypes.accept(f, buf);
+    const max = k.type === 'asset' ? MAX_ASSET : MAX_FILE;
+    if (buf.length > max) throw new Error(`${k.type === 'asset' ? 'a picture, sound or font' : 'a text file'} is at most ${max / 1024} KB`);
     if (!fs.existsSync(f) && listFiles(dir).length >= MAX_FILES) throw new Error(`a plugin has at most ${MAX_FILES} files`);
     fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.writeFileSync(f, text);
-    add('done', `wrote ${a.id}/${String(a.file).replace(/\\/g, '/')}`);
+    fs.writeFileSync(f, buf);
+    const rel = path.relative(dir, f).split(path.sep).join('/');
+    add('done', `wrote ${a.id}/${rel}`);
     const p = ctx.plugins.get(a.id);
-    return { ok: true, file: path.relative(dir, f).split(path.sep).join('/'), bytes: Buffer.byteLength(text), ...(p && p.running ? { note: 'it’s running with its old code: plugin_load to load this' } : {}) };
+    return { ok: true, file: rel, bytes: buf.length, type: k.type, ...(k.lang ? { lang: k.lang } : {}), ...(k.mime ? { mime: k.mime } : {}),
+      ...(k.lang && !FileTypes.asksExec(readManifest(dir)) ? { note: `a ${k.lang} program: the plugin runs it, so its manifest asks for exec` } : p && p.running ? { note: 'it’s running with its old code: plugin_load to load this' } : {}) };
   });
   ctx.handle('plugin_delete', async (a) => {
     const f = within(folder(a.id), a.file);

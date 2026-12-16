@@ -44,6 +44,7 @@ Two hosts on a fake mesh test messages between devices. A bundled plugin also ne
 ## Checklist before calling it done
 
 - [ ] Manifest valid; `needs` / `wants` minimal and honest (`net`, `exec` declared if used); `pair` and `platforms` right
+- [ ] Files under real names (SKILL.md › 4. Its files): `plugin_check` gives no `notes`; no compiled programs
 - [ ] Every timer, handler and listener through `ctx`, or undone in `ctx.onStop`
 - [ ] Its files only in `ctx.dataDir()`
 - [ ] Page words plain, devices named, no duplicate "off / not connected" note

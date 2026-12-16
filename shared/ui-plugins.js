@@ -511,6 +511,9 @@
     if (p.needs.length) parts.push(t('Needs: {list}', { list: names(p.needs) }));
     if (p.wants.length) parts.push(t('Uses when there: {list}', { list: names(p.wants) }));
     if (p.tools && p.tools.length) parts.push(t('Tools for agents: {list}', { list: p.tools.map((x) => x.op).join(', ') }));
+    // One of the person's own: the programs it carries (shared/plugin-filetypes.js), and whether it asked to run them.
+    if (p.programs && p.programs.length) parts.push(t('Programs it carries: {list}', { list: p.programs.map((x) => `${x.file} (${x.lang})`).join(', ') }));
+    if (p.unasked) parts.push(t('Runs programs, but doesn’t ask to'));
     return parts.join(' · ');
   };
   const statusOf = (p) => (!p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : p.running ? (p.devices ? t('On, and on {n} of your devices', { n: p.devices }) : t('On')) : p.enabled && p.page ? t('In the sidebar, off') : t('Off'));
