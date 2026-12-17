@@ -1,7 +1,7 @@
 {
   "id": "agent",
   "name": "Agent",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "An AI agent inside TwinDesk: tell it what to do and it uses your mesh through TwinDesk's own tools (Computer use, the devices' status and logs). Claude (Claude Code's Agent SDK) or Codex, signed in with your own account.",
   "author": "TwinDesk",
   "engines": { "api": 1, "twindesk": ">=3.3.4" },
@@ -9,7 +9,7 @@
   "main": "main.js",
   "pair": { "mode": "both", "devices": "computers" },
   "needs": ["exec", "net"],
-  "wants": ["localApi", "notify", "open", "plugins", "peer"],
+  "wants": ["localApi", "notify", "open", "files", "plugins", "peer"],
   "page": { "title": "Agent", "icon": "message", "desc": "Tell an AI agent what to do on your computers." },
   "settings": [
     { "key": "provider", "type": "choice", "label": "Agent", "default": "claude", "options": [

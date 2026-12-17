@@ -18,6 +18,7 @@ const os = require('os');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
+const Attach = require('./attach.js');
 
 const SERVER = 'twindesk'; // the MCP server's name, for each agent: Claude's tools are mcp__twindesk__<tool>
 
@@ -285,8 +286,11 @@ async function runClaude(o, emit) {
   const auth = String(o.auth || '').trim();
   if (auth.startsWith('sk-ant-oat')) { env.CLAUDE_CODE_OAUTH_TOKEN = auth; delete env.ANTHROPIC_API_KEY; } // claude setup-token
   else if (auth) { env.ANTHROPIC_API_KEY = auth; delete env.CLAUDE_CODE_OAUTH_TOKEN; }
+  // With files (attach.js): one user message of content blocks (text, image, document) instead of the text alone.
+  const files = o.files && o.files.length ? o.files : null;
+  const message = files ? { type: 'user', message: { role: 'user', content: Attach.claudeContent(files, o.prompt) }, parent_tool_use_id: null } : null;
   const q = query({
-    prompt: o.prompt,
+    prompt: message ? (async function* one() { yield message; }()) : o.prompt,
     options: {
       abortController: o.abort,
       cwd: o.workDir,
@@ -350,7 +354,10 @@ async function runCodex(o, emit) {
   };
   const thread = o.session ? codex.resumeThread(o.session, opts) : codex.startThread(opts);
   // Its instructions lead the conversation's first prompt (the SDK takes no system prompt).
-  const { events } = await thread.runStreamed(o.session ? o.prompt : `${o.system}\n\n---\n\n${o.prompt}`, { signal: o.abort.signal });
+  const lead = o.session ? '' : `${o.system}\n\n---`;
+  // With files (attach.js): its input list (the instructions, the files' text, the message; then the pictures by path).
+  const input = o.files && o.files.length ? Attach.codexInput(o.files, o.prompt, lead) : lead ? `${lead}\n\n${o.prompt}` : o.prompt;
+  const { events } = await thread.runStreamed(input, { signal: o.abort.signal });
   let session = o.session || '', text = '', usage = null, failed = '', turns = 0;
   for await (const ev of events) {
     if (ev.type === 'thread.started') { session = ev.thread_id; emit({ kind: 'session', id: session }); }

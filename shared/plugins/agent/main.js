@@ -40,6 +40,7 @@ const os = require('os');
 const path = require('path');
 const P = require('./providers.js');
 const FileTypes = require('../../plugin-filetypes.js');
+const Attach = require('./attach.js');
 
 const { spawn } = require('child_process');
 
@@ -280,14 +281,17 @@ exports.activate = (ctx) => {
     const s = ctx.settings();
     const id = P.PROVIDERS[s.provider] ? s.provider : 'claude';
     prompt = String(prompt || '').trim();
+    const files = o.files || [];
+    if (!prompt && files.length) prompt = files.length === 1 ? 'Look at the attached file.' : 'Look at the attached files.';
     if (!prompt) throw new Error(r.chat ? 'nothing to do: write what the agent should do' : 'nothing to do: prompt is what the agent there should do');
+    if (id === 'codex' && files.some((f) => f.kind === 'pdf')) throw new Error(`Codex can’t read PDFs (${files.find((f) => f.kind === 'pdf').name}): remove it, or switch the agent to Claude`);
     if (!P.installed(ctx.dataDir(), id)) throw new Error(`${P.PROVIDERS[id].name} isn’t installed ${r.chat ? 'here: press Install' : `on ${me()}: its person presses Install on its Agent page`}`);
     if (!fs.existsSync(apiFile())) throw new Error(r.chat ? 'TwinDesk’s Local API is off: turn on General › Local API (in Multi-device), then Run again' : `TwinDesk’s Local API is off on ${me()}, so its agent has no tools (there: General › Local API, or device_request what=localApi)`);
     if (r.chat && r.conv && r.conv.provider !== id) close(); // a conversation is one provider's: another provider starts a new one
     if (r.conv && r.conv.provider !== id) { r.conv.provider = id; r.session = ''; } // asked for again with another agent there: its context starts over
     if (!r.conv) {
       const t = Date.now();
-      r.conv = { id: newId(), title: prompt.replace(/\s+/g, ' ').slice(0, 80), provider: id, created: t, updated: t };
+      r.conv = { id: newId(), title: (o.typed === false && files.length ? files.map((f) => f.name).join(', ') : prompt).replace(/\s+/g, ' ').slice(0, 80), provider: id, created: t, updated: t };
       r.log = [];
       r.session = '';
     }
@@ -301,7 +305,7 @@ exports.activate = (ctx) => {
     const run = { provider: id, abort, t0, tools: 0, from: o.from || null, back: o.back || '', lastAt: t0, step: '' };
     r.running = run;
     const first = r.log.length; // where this run's entries start
-    addTo(r, 'you', prompt, { provider: id, ...(o.from ? { from: o.from.name } : {}), ...(o.callback ? { callback: true } : {}) });
+    addTo(r, 'you', o.typed === false ? '' : prompt, { provider: id, ...(o.from ? { from: o.from.name } : {}), ...(o.callback ? { callback: true } : {}), ...(files.length ? { files: files.map((f) => ({ name: f.name, kind: f.kind })) } : {}) });
     ctx.refresh();
     const emit = (ev) => {
       run.lastAt = Date.now();
@@ -323,7 +327,7 @@ exports.activate = (ctx) => {
     const done = (async () => {
       try {
         const res = await P.PROVIDERS[id].run({
-          dataDir: ctx.dataDir(), version: ctx.version, prompt, system, workDir, abort, mcp: server,
+          dataDir: ctx.dataDir(), version: ctx.version, prompt, files, system, workDir, abort, mcp: server,
           session: r.session, maxTurns: s.maxTurns,
           auth: id === 'claude' ? s.claudeAuth : s.openaiKey, model: id === 'claude' ? s.claudeModel : s.codexModel,
           log: (l) => ctx.log(`[${id}] ${l}`),
@@ -346,6 +350,7 @@ exports.activate = (ctx) => {
       } finally {
         for (const e of r.tools.values()) e.state = 'stopped';
         r.tools.clear();
+        for (const f of files) fs.rm(f.file, { force: true }, () => {}); // sent: the copies go
         r.running = null;
         saveNow(r);
         ctx.refresh();
@@ -356,7 +361,67 @@ exports.activate = (ctx) => {
     run.done = done;
     return { started: true, provider: id, session: r.session || 'new', conversation: r.conv.id };
   }
-  const run = (prompt) => start(chat, prompt).then(({ conversation, ...x }) => x);
+  // Files added to the next message (Attach, a drop, a paste): copies in <data>/attach, sent with it and then
+  // deleted. Only from the person (the file picker) or as bytes (a drop or paste in the window, the Local API):
+  // never a path, so nothing that calls this plugin can make it read a file the person didn't give.
+  const attachDir = path.join(ctx.dataDir(), 'attach');
+  try { fs.rmSync(attachDir, { recursive: true, force: true }); } catch (_) { /* left from before: gone */ }
+  const attached = [];
+  const addFile = (name, buf) => {
+    const base = path.basename(String(name || 'file')).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 120) || 'file';
+    if (attached.length >= Attach.LIMITS.count) throw new Error(`a message has at most ${Attach.LIMITS.count} files`);
+    const k = Attach.recognize(base, buf);
+    if (attached.reduce((n, f) => n + f.size, 0) + buf.length > Attach.LIMITS.total) throw new Error(`the files of one message are at most ${Attach.LIMITS.total / 1024 / 1024} MB`);
+    fs.mkdirSync(attachDir, { recursive: true });
+    const id = `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const file = path.join(attachDir, `${id}-${base}`);
+    fs.writeFileSync(file, buf);
+    const f = { id, name: base, size: buf.length, file, ...k };
+    attached.push(f);
+    return f;
+  };
+  const view = (f) => ({ id: f.id, name: f.name, kind: f.kind, size: f.size, ...(f.lang ? { lang: f.lang } : {}) });
+  ctx.handle('attach', async (a) => {
+    a = a || {};
+    if (a.remove) {
+      const i = attached.findIndex((f) => f.id === a.remove);
+      if (i >= 0) fs.rm(attached.splice(i, 1)[0].file, { force: true }, () => {});
+      ctx.refresh();
+      return { files: attached.map(view) };
+    }
+    if (a.clear) {
+      for (const f of attached.splice(0)) fs.rm(f.file, { force: true }, () => {});
+      ctx.refresh();
+      return { files: attached.map(view) };
+    }
+    const added = [];
+    const refused = [];
+    if (a.pick) {
+      if (!ctx.pickFiles) throw new Error('picking files isn’t there in this TwinDesk');
+      for (const p of (await ctx.pickFiles()) || []) {
+        try {
+          const st = fs.statSync(p);
+          if (!st.isFile()) throw new Error(`${path.basename(p)} isn’t a file`);
+          if (st.size > Attach.LIMITS.pdf) throw new Error(`${path.basename(p)} is too big for the agent`);
+          added.push(view(addFile(p, fs.readFileSync(p))));
+        } catch (e) { refused.push(e.message); }
+      }
+    } else if (typeof a.data === 'string') {
+      if (!/^[A-Za-z0-9+/\s]*={0,2}\s*$/.test(a.data)) throw new Error('data: the file’s bytes in base64');
+      added.push(view(addFile(a.name, Buffer.from(a.data, 'base64'))));
+    } else throw new Error('attach: pick (the file picker), or a file’s name and data (base64), or remove (an id), or clear');
+    ctx.refresh();
+    if (refused.length && !added.length && refused.length === 1) throw new Error(refused[0]);
+    return { added, files: attached.map(view), ...(refused.length ? { refused } : {}) };
+  });
+
+  const run = (prompt) => {
+    const files = attached.slice();
+    return start(chat, prompt, { files, typed: !!String(prompt || '').trim() }).then(({ conversation, ...x }) => {
+      for (const f of files) { const i = attached.indexOf(f); if (i >= 0) attached.splice(i, 1); } // sent with it
+      return x;
+    });
+  };
 
   ctx.handle('run', async (a) => {
     const r = await run(a && a.prompt);
@@ -1031,7 +1096,7 @@ exports.activate = (ctx) => {
       if (e.kind === 'tool') return { from: 'step', at: e.at, text: e.tool, label: toolName(e.tool), sub: e.device || pluginOf(e.tool), state: e.state, detail: e.args || e.text, result: e.out || e.result || '' };
       if (e.kind === 'done') return { from: 'note', at: e.at, text: e.text.charAt(0).toUpperCase() + e.text.slice(1) };
       if (e.callback) return { from: 'note', at: e.at, text: e.text.replace(/^TwinDesk: /, '').split('\n')[0] }; // an ask of another computer's callback
-      return { from: e.kind === 'you' ? 'you' : e.kind === 'error' ? 'error' : 'agent', at: e.at, text: e.text };
+      return { from: e.kind === 'you' ? 'you' : e.kind === 'error' ? 'error' : 'agent', at: e.at, text: e.text, ...(e.files ? { files: e.files } : {}) };
     });
     const secs = r ? Math.round((Date.now() - r.t0) / 1000) : 0;
     return [
@@ -1044,6 +1109,7 @@ exports.activate = (ctx) => {
           messages,
           busy: r ? { text: `Working · ${secs} s · ${r.tools} ${r.tools === 1 ? 'step' : 'steps'}` } : null,
           send: { op: 'run', arg: 'prompt', placeholder: `Tell ${pv.name} what to do on your computers…` },
+          attach: { op: 'attach', files: attached.map(view), hint: `Text, pictures (png, jpg, gif, webp)${id === 'claude' ? ' and PDFs' : ''}: drop or paste them here too` },
           stop: { op: 'stop', label: 'Stop' },
           disabled: blocked,
           actions: log.length && !r ? [{ label: 'New conversation', op: 'reset' }] : [],

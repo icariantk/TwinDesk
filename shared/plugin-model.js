@@ -275,9 +275,17 @@
     label: str(b.label, 40) || b.op, op: b.op, args: b.args && typeof b.args === 'object' ? b.args : {}, primary: b.primary === true,
     ...(str(b.confirm, 200) ? { confirm: str(b.confirm, 200) } : {}), ...(str(b.tab, 30) ? { tab: str(b.tab, 30) } : {}),
   } : null);
+  // A file added to a message (an agent's chat): its name and kind, with its id and size while it waits to go.
+  const FILE_KINDS = ['text', 'image', 'pdf', 'file'];
+  const file = (f) => (f && str(f.name, 120) ? {
+    name: str(f.name, 120), kind: FILE_KINDS.includes(f.kind) ? f.kind : 'file',
+    ...(/^[\w-]{1,40}$/.test(f.id || '') ? { id: f.id } : {}), ...(Number.isFinite(f.size) && f.size >= 0 ? { size: f.size } : {}),
+  } : null);
   function chat(c) {
     const msgs = (Array.isArray(c.messages) ? c.messages : []).slice(-150).filter((m) => m && FROM.includes(m.from)).map((m) => {
       const out = { from: m.from, text: str(m.text, 6000), at: Number.isFinite(m.at) ? m.at : 0 };
+      const files = Array.isArray(m.files) ? m.files.slice(0, 20).map(file).filter(Boolean) : [];
+      if (files.length) out.files = files;
       if (m.from === 'step') Object.assign(out, { label: str(m.label, 80), sub: str(m.sub, 80), state: STEP.includes(m.state) ? m.state : 'ok', detail: str(m.detail, 2000), result: str(m.result, 2000) });
       return out;
     });
@@ -287,6 +295,9 @@
       messages: msgs,
       busy: c.busy ? { text: str(c.busy.text, 120) } : null,
       send, stop: button(c.stop),
+      // Files for the next message: a button (its op gets {pick: true}), drops and pastes (its op gets {name, data:
+      // base64}), each waiting file with × (its op gets {remove: id}).
+      attach: c.attach && OP.test(c.attach.op || '') ? { op: c.attach.op, hint: str(c.attach.hint, 160), files: (Array.isArray(c.attach.files) ? c.attach.files : []).slice(0, 20).map(file).filter((f) => f && f.id) } : null,
       link: c.link && OP.test(c.link.op || '') ? { op: c.link.op } : null, // a link in a message: this op gets {url}
       disabled: str(c.disabled, 300),
       actions: (Array.isArray(c.actions) ? c.actions : []).slice(0, 4).map(button).filter(Boolean),

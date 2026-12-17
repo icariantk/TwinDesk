@@ -288,8 +288,24 @@
     const send = UI.button(t('Send'), () => submit(), 'primary');
     const why = UI.el('div', { class: 'pchat-why', attrs: { 'aria-live': 'polite' } });
     why.hidden = true;
-    const compose = UI.el('div', { class: 'pchat-compose' }, [box, send]);
-    const foot = UI.el('div', { class: 'pchat-foot' }, [why, compose, UI.el('div', { class: 'pchat-tip', text: t('Enter to send · Shift+Enter for a new line') })]);
+    // Files for the next message (model.attach): the button, the ones waiting, drops and pastes.
+    const clip = UI.el('button', { class: 'btn pchat-attach', type: 'button', text: '+', attrs: { 'aria-label': t('Attach files') } });
+    clip.hidden = true;
+    clip.onclick = () => {
+      if (!model || !model.attach) return;
+      clip.disabled = true;
+      call({ do: 'call', id: p.id, op: model.attach.op, args: { pick: true } }).then((res) => {
+        clip.disabled = false;
+        if (res && !res.ok) { err = res.error || t('That file can’t be added.'); say(); }
+        else if (res && res.value && res.value.refused) { err = res.value.refused.join(' · '); say(); }
+        box.focus();
+      });
+    };
+    const waiting = UI.el('div', { class: 'pchat-files', attrs: { role: 'list', 'aria-label': t('Files for your message') } });
+    waiting.hidden = true;
+    const compose = UI.el('div', { class: 'pchat-compose' }, [clip, box, send]);
+    const tip = UI.el('div', { class: 'pchat-tip', text: t('Enter to send · Shift+Enter for a new line') });
+    const foot = UI.el('div', { class: 'pchat-foot' }, [why, waiting, compose, tip]);
     const card = UI.el('div', { class: 'card pchat' }, [head, scroll, foot, said]);
     const wrap = UI.el('div', { class: 'card-wrap' }, [card]);
 
@@ -303,6 +319,57 @@
       why.classList.toggle('bad', !!err);
     };
     box.addEventListener('input', () => { grow(); if (err) { err = ''; say(); } });
+    // A dropped or pasted file goes as its bytes (never a path): the plugin decides whether it's one it reads.
+    const MAX_FILE = 20 * 1024 * 1024;
+    const bytesOf = (f) => new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ''));
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(f);
+    });
+    async function addFiles(list) {
+      if (!model || !model.attach || !list.length) return;
+      const bad = [];
+      for (const f of list) {
+        const name = f.name || (f.type === 'image/png' ? 'pasted.png' : f.type === 'image/jpeg' ? 'pasted.jpg' : 'pasted');
+        if (f.size > MAX_FILE) { bad.push(t('{name} is too big to add', { name })); continue; }
+        try {
+          const res = await call({ do: 'call', id: p.id, op: model.attach.op, args: { name, data: await bytesOf(f) } });
+          if (res && !res.ok) bad.push(res.error || t('That file can’t be added.'));
+        } catch (_) { bad.push(t('{name} couldn’t be read', { name })); }
+      }
+      err = bad.join(' · ');
+      say();
+    }
+    const hasFiles = (e) => !!(e.dataTransfer && [...e.dataTransfer.types].includes('Files'));
+    card.addEventListener('dragover', (e) => { if (!model || !model.attach || !hasFiles(e)) return; e.preventDefault(); card.classList.add('pchat-drop'); });
+    card.addEventListener('dragleave', (e) => { if (!card.contains(e.relatedTarget)) card.classList.remove('pchat-drop'); });
+    card.addEventListener('drop', (e) => {
+      card.classList.remove('pchat-drop');
+      if (!model || !model.attach || !hasFiles(e)) return;
+      e.preventDefault();
+      addFiles([...e.dataTransfer.files]);
+    });
+    box.addEventListener('paste', (e) => {
+      const fl = e.clipboardData ? [...e.clipboardData.files] : [];
+      if (!fl.length || !model || !model.attach) return;
+      e.preventDefault();
+      addFiles(fl);
+    });
+    const SIZE = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+    const fileChip = (f, remove) => {
+      const chip = UI.el('span', { class: `pchat-file ${f.kind}`, attrs: { role: 'listitem' } }, [
+        UI.el('span', { class: 'pchat-file-name', text: f.name }),
+        f.size !== undefined ? UI.el('span', { class: 'pchat-file-size', text: SIZE(f.size) }) : null,
+      ]);
+      if (remove) {
+        const x = UI.el('button', { class: 'pchat-file-x', type: 'button', text: '×', attrs: { 'aria-label': t('Remove {name}', { name: f.name }) } });
+        x.onclick = remove;
+        chip.append(x);
+      }
+      return chip;
+    };
+    let waitingKey = '';
     box.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!model || !model.busy) submit(); }
     });
@@ -310,11 +377,13 @@
       if (!model) return;
       if (model.busy && model.stop) { send.disabled = true; call({ do: 'call', id: p.id, op: model.stop.op, args: model.stop.args }).then(() => { send.disabled = false; }); return; }
       const text = box.value.trim();
-      if (!text || !model.send || model.disabled) return;
+      const withFiles = !!(model.attach && model.attach.files.length);
+      if ((!text && !withFiles) || !model.send || model.disabled) return;
       send.disabled = true;
       call({ do: 'call', id: p.id, op: model.send.op, args: { [model.send.arg]: text } }).then((res) => {
         send.disabled = false;
         if (res && !res.ok) { err = res.error || t('It didn’t start.'); say(); return; }
+        if (err) { err = ''; say(); } // what went wrong before this message
         box.value = '';
         grow();
         scroll.scrollTop = scroll.scrollHeight;
@@ -339,7 +408,10 @@
           m.result ? UI.el('pre', { class: 'pchat-pre result', text: m.result }) : null]);
         if (had && had.el.open) el.open = true;
       } else if (m.from === 'agent') el = UI.el('div', { class: 'pchat-msg agent', title: when }, markdown(m.text, openLink));
-      else if (m.from === 'you') el = UI.el('div', { class: 'pchat-msg you', title: when, text: m.text });
+      else if (m.from === 'you') {
+        el = UI.el('div', { class: 'pchat-msg you', title: when }, [m.text ? UI.el('span', { text: m.text }) : null,
+          m.files ? UI.el('div', { class: 'pchat-msg-files', attrs: { role: 'list', 'aria-label': t('Attached files') } }, m.files.map((f) => fileChip(f))) : null]);
+      }
       else if (m.from === 'error') el = UI.el('div', { class: 'pchat-msg error', title: when, text: m.text });
       else el = UI.el('div', { class: 'pchat-note', title: when }, [UI.el('span', { text: m.text })]);
       made.set(key, { sig, el });
@@ -418,6 +490,16 @@
       send.textContent = stopping ? c.stop.label : (c.send && c.send.label) || t('Send');
       send.className = `btn ${stopping ? 'pchat-stop' : 'primary'}`;
       send.disabled = !stopping && off;
+      const att = c.attach;
+      clip.hidden = !att;
+      clip.disabled = off;
+      clip.title = att ? att.hint || t('Attach files') : '';
+      const wk = JSON.stringify(att ? att.files : []);
+      if (wk !== waitingKey) {
+        waitingKey = wk;
+        waiting.replaceChildren(...(att ? att.files : []).map((f) => fileChip(f, () => call({ do: 'call', id: p.id, op: att.op, args: { remove: f.id } }).then(() => box.focus()))));
+        waiting.hidden = !(att && att.files.length);
+      }
       if (end) scroll.scrollTop = scroll.scrollHeight;
     };
     return wrap;
