@@ -10,6 +10,7 @@ const emergencyShortcut = require('./emergency-shortcut');
 const Portals = require('../shared/cursor-portals.js');
 const { LINKS } = require('../shared/about.js');
 const store = require('./store');
+const { dialPhone, parseTarget } = require('../shared/dialphone.js');
 const { planConnect, settleConnect, sessionIsUp } = require('./connect-plan');
 
 const SETTINGS_URLS = {
@@ -42,7 +43,7 @@ const SCHEMA = {
     pcSide: oneOf(P.SIDES, 'right'), mouse: bool, keyboard: bool, driveOther: bool, beDriven: bool,
     resistancePx: (v) => Math.round(clamp(0, 400, 120)(v)), crossingModifier: oneOf(['', 'Command', 'Control', 'Alt', 'Shift'], ''), stayFullscreen: bool, speed: clamp(0.25, 4, 1), scrollSpeed: clamp(0.25, 4, 1), reverseScroll: bool, hotkeySwitch: bool, linked: bool, gestures: bool, ble: bool, syncPads: bool, shakeHome: bool, portalsOn: bool,
   },
-  keys: { swapCtrlCmd: bool, hotkey: oneOf(P.HOTKEYS, 'AltRight'), lockKeys: (v) => CL.validKeys(v, CL.DEFAULT_KEYS.mac), emergencyKeys: emergencyShortcut.valid, modMap: require('../shared/modmap.js').clean },
+  keys: { swapCtrlCmd: bool, hotkey: oneOf(P.HOTKEYS, 'AltRight'), lockKeys: (v) => CL.validKeys(v, CL.DEFAULT_KEYS.mac), emergencyKeys: emergencyShortcut.valid, modMap: v => require('../shared/modmap.js').clean(v, true), presets: require('../shared/key-presets').clean },
   app: { openAtLogin: bool, keepAwake: bool, keepAwakeAlways: bool, hud: bool, inputProtocol: oneOf(['udp', 'tcp'], 'udp'), keepPinging: bool, localApi: bool, lockTogether: bool },
   updates: { auto: bool, skipped: (v) => (typeof v === 'string' ? v.slice(0, 40) : ''), install: bool },
   audio: { send: bool, receive: bool, muteLocal: bool, engine: oneOf(['helper', 'system'], 'helper'), volume: clamp(0, 1, 1), phoneMedia: bool, micSend: bool, micReceive: bool, micDevice: devId, micOut: devId, routes: (v) => require('../shared/sound-route.js').normRoutes(v), sync: bool }, // mic*: shared/mic.js; routes, sync: the mixer (shared/sound-route.js)
@@ -63,6 +64,7 @@ const SCHEMA = {
 };
 
 function setupIpc(ctx) {
+  require('../shared/preset-input').registerRecorder(ipcMain, ctx.kvm);
   const { settings, pushState } = ctx;
   const t = ctx.t || ((text) => text);
 
@@ -132,6 +134,19 @@ function setupIpc(ctx) {
     link.startPairing({ address: plan.address, port: plan.port || P.PORT, name: plan.name });
   }
 
+  // The phone listens, this Mac dials it and the connection goes to its own session server (shared/dialphone.js).
+  async function dialPhoneAt(address, port, name = address) {
+    if (ctx.server.current || ctx.server.phoneHolds?.()) return report('Disconnect first: this Mac has a session.', true);
+    Object.assign(connect, { busy: true, message: `Connecting to ${name}…`, error: false, messageKey: 'Connecting to {name}…', messageVars: { name } });
+    pushState();
+    try {
+      await dialPhone({ server: ctx.server.server, address, port, id: ctx.state.macId });
+    } catch (e) {
+      return report(`${name}: ${e.message}`, true);
+    }
+    report(connect.message, false, null, connect.messageKey, connect.messageVars);
+  }
+
   const actions = {
     // Biometric unlock from this Mac (shared/unlock-client.js): Unlock other computers, and Unlock.
     unlocker(o) {
@@ -142,13 +157,37 @@ function setupIpc(ctx) {
       else if (op === 'unlock') u.want(String(arg));
     },
     async connectAddress(text) {
-      const address = String(text || '').trim();
+      const typed = String(text || '').trim();
+      // "ip:port" is a phone that lets computers connect: this Mac dials it (shared/dialphone.js).
+      if (/:\d+$/.test(typed)) {
+        const t = parseTarget(typed);
+        return t ? dialPhoneAt(t.address, t.port) : report('Type an address like 192.168.1.20 or 192.168.1.20:47807.', true);
+      }
+      const address = typed;
       if (!/^(\d{1,3})(\.\d{1,3}){3}$/.test(address)) return report('Type an address like 192.168.1.20.', true);
       if (ctx.state.addresses.includes(address)) return report('That’s this Mac.', true);
       Object.assign(connect, { busy: true, message: `Looking at ${address}…`, error: false, messageKey: 'Looking at {address}…', messageVars: { address } });
       pushState();
       const dev = await ctx.discovery.ask(address);
+      if (dev && dev.dialPort) return dialPhoneAt(address, dev.dialPort, dev.name);
       connectTo(dev, address); // no answer: try the WSS port directly (a Mac host answers there)
+    },
+    // Connect through Bluetooth: Find looks for tablets for a while; Connect opens a pipe to one and dials it.
+    bleFind() {
+      if (ctx.bleAndroid) ctx.bleAndroid.scan(20000);
+    },
+    async connectBle(deviceId) {
+      const tablet = ctx.bleAndroid && ctx.bleAndroid.list().find((d) => d.id === String(deviceId || ''));
+      if (!tablet) return report('That tablet isn’t near over Bluetooth. Press Find again.', true);
+      let port;
+      try {
+        port = await ctx.bleAndroid.open(tablet.id);
+      } catch (e) {
+        return report(`${tablet.name}: ${e.message}`, true);
+      }
+      ctx.bleAndroid.stopScan();
+      // The pipe's far end is the tablet's Let computers connect listener: dialed as over Wi-Fi.
+      await dialPhoneAt('127.0.0.1', port, tablet.name);
     },
     connectPhone(deviceId) {
       ctx.proximityLock?.cancel();
@@ -348,7 +387,7 @@ function setupIpc(ctx) {
       // Keep an unchanged missing-display rule while removing another; never add or edit an invalid one.
       if (rules.some((r) => (!Portals.usableSource(ctx.kvm.map.mine, r) || !Portals.usableTarget(ctx.kvm.map.theirs, r.target)) &&
         !previous.some((p) => JSON.stringify(p) === JSON.stringify(r)))) return;
-      settings.kvm.portalsByPeer = { ...(settings.kvm.portalsByPeer || {}), [peer.deviceId]: rules };
+      settings.kvm.portalsByPeer = { ...(settings.kvm.portalsByPeer || {}), [peer.deviceId]: Portals.named(ctx.kvm.map.mine, ctx.kvm.map.theirs, rules) };
       save();
       ctx.kvm.config();
     },

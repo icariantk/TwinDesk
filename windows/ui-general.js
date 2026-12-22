@@ -17,7 +17,7 @@ UI.tab({
     const { el, api } = UI;
     const t = (...args) => I18n.t(...args);
     const language = UI.select([
-      { value: 'en', label: '🇬🇧 English' }, { value: 'zh-CN', label: '🇨🇳 简体中文' }, { value: 'zh-TW', label: '繁體中文' }, { value: 'ru', label: '🇷🇺 Русский' }, { value: 'tr', label: '🇹🇷 Türkçe' }, { value: 'pt-BR', label: '🇧🇷 Português (Brasil)' }, { value: 'de', label: '🇩🇪 Deutsch' }, { value: 'es', label: '🇪🇸 Español' }, { value: 'he', label: '🇮🇱 עברית' },
+      { value: 'en', label: '🇬🇧 English' }, { value: 'zh-CN', label: '🇨🇳 简体中文' }, { value: 'zh-TW', label: '繁體中文' }, { value: 'ru', label: '🇷🇺 Русский' }, { value: 'tr', label: '🇹🇷 Türkçe' }, { value: 'pt-BR', label: '🇧🇷 Português (Brasil)' }, { value: 'de', label: '🇩🇪 Deutsch' }, { value: 'es', label: '🇪🇸 Español' }, { value: 'he', label: '🇮🇱 עברית' }, { value: 'pl', label: '🇵🇱 Polski' }, { value: 'pa', label: '🇮🇳 ਪੰਜਾਬੀ' }, { value: 'it', label: '🇮🇹 Italiano' },
     ], (v) => api.setLanguage(v));
     language.set(I18n.locale);
     const startup = UI.switch((v) => api.setStartup(v), { label: t('Start with Windows') });
@@ -125,6 +125,7 @@ UI.tab({
       UI.card(t('Permissions'), [fwRow, btRow, locRow]),
       UI.card(t('Startup'), [
         UI.row(t('Start with Windows'), t('TwinDesk waits in the tray'), [startup]),
+        ...(UI.startRow ? [UI.startRow()] : []), // Open TwinDesk to: Home or Connection (shared/ui-home.js)
         recvRow,
       ]),
       securityCard,

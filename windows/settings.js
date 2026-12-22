@@ -87,6 +87,7 @@ function normalize(s) {
       driveOther: bool(kvm.driveOther, true),
       beDriven: bool(kvm.beDriven, true),
       resistancePx: Math.round(num(kvm.resistancePx, P.RESISTANCE_PX, 0, 400)),
+      ...require('../shared/kvm-cross-timing.js').normalizeCrossTiming(kvm),
       crossingModifier: Crossing.modifier(kvm.crossingModifier), // held to leave this computer at an edge ('' none, #230)
       stayFullscreen: bool(kvm.stayFullscreen, false), // #373: no leaving at an edge while an app is fullscreen
       portalsOn: bool(kvm.portalsOn, false), // Cursor portals (Mouse › Cursor portals): off by default; on, Hold key to switch steps aside
@@ -107,7 +108,7 @@ function normalize(s) {
       hotkeySwitch: bool(kvm.hotkeySwitch, false), // keyboard only (Cursor off): double-tap moves the keyboard over and back
     },
     // hotkey: double-tap = mouse and keyboard home. lockKeys: cursor lock on/off (shared/cursorlock.js)
-    keys: { swapCtrlCmd: bool(keys.swapCtrlCmd, true), hotkey: P.HOTKEYS.includes(keys.hotkey) ? keys.hotkey : P.HOTKEY_WIN, lockKeys: CL.validKeys(keys.lockKeys, CL.DEFAULT_KEYS.win), emergencyKeys: Crossing.emergency(keys.emergencyKeys), modMap: require('../shared/modmap.js').clean(keys.modMap) }, // emergencyKeys: everything home, sharing off (#178)
+    keys: { swapCtrlCmd: bool(keys.swapCtrlCmd, true), hotkey: P.HOTKEYS.includes(keys.hotkey) ? keys.hotkey : P.HOTKEY_WIN, lockKeys: CL.validKeys(keys.lockKeys, CL.DEFAULT_KEYS.win), emergencyKeys: Crossing.emergency(keys.emergencyKeys), modMap: require('../shared/modmap.js').clean(keys.modMap, true), presets: require('../shared/key-presets').clean(keys.presets) }, // emergencyKeys: everything home, sharing off (#178)
     // hud: popup when switching computers. inputProtocol: udp = tdv2 input lane (default), tcp = tdv1
     app: { hud: bool(appS.hud, true), keepAwake: bool(appS.keepAwake, true), keepAwakeAlways: appS.keepAwakeAlways === true, inputProtocol: appS.inputProtocol === 'tcp' ? 'tcp' : 'udp', keepPinging: appS.keepPinging === true, proximityLock: appS.proximityLock === true, localApi: appS.localApi === true, lockTogether: appS.lockTogether === true }, // keepAwake, keepAwakeAlways, lockTogether: before the Power plugin (shared/plugins/power), which takes them once // localApi: General › Local API (shared/localapi.js) // keepPinging: General › Advanced (shared/quiet.js)
     // New releases on GitHub (shared/updates.js); notified = the last version announced, skipped = version ignored
@@ -189,6 +190,9 @@ function normalize(s) {
       micReceive: bool(audio.micReceive, false),
       micDevice: typeof audio.micDevice === 'string' ? audio.micDevice.slice(0, 200) : '',
       micOut: typeof audio.micOut === 'string' ? audio.micOut.slice(0, 200) : '',
+      // Multi-device: a live microphone follows the computer in use (micFollow), after micFollowMs there
+      micFollow: bool(audio.micFollow, false),
+      micFollowMs: Math.round(num(audio.micFollowMs, 2000, 0, 10000)),
       phoneBtDevice: typeof audio.phoneBtDevice === 'string' ? audio.phoneBtDevice.slice(0, 400) : '',
     },
     terminal: {

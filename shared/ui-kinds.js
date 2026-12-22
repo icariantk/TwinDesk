@@ -33,18 +33,59 @@
   };
   // A device's os for its icon and label: 'tv' for a TwinDesk TV (its beacon's tv, or one seen here), else its own.
   UI.osOf = (d) => (d && (d.tv || (d.id && tvIds.has(d.id)) || (d.deviceId && tvIds.has(d.deviceId))) ? 'tv' : d ? d.os : '');
-  UI.deviceKind = (s) => (UI.isIphone && UI.isIphone(s) ? 'ios' : UI.isTv(s) ? 'tv' : UI.isPhone && UI.isPhone(s) ? 'android' : 'computer');
-  const TV_PAGES = ['connection', 'phone', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'general', 'about', 'multi', 'debug', 'fullkvm'];
+  // The plugin a page comes with (docs/plugins.md): its own page, a tab its window script made (TdPlugin.owners), or
+  // one of the app's pages a plugin switches. '' : none.
+  const PAGE_PLUGIN = { files: 'files', clipboard: 'clipboard', notifications: 'notifications', audio: 'audio', camera: 'camera', remote: 'remote', apps: 'apps', debug: 'debug',
+    share: 'share-screen', 'pc-mac': 'share-screen', receive: 'receive-screen', 'mac-pc': 'receive-screen', mirror: 'phone-screen', 'ios-mirror': 'phone-screen',
+    fullkvm: 'full-kvm', biounlock: 'phone-unlock', web: 'web' };
+  UI.pagePlugin = (id) => (String(id).startsWith('plugin-') ? String(id).slice(7) : (window.TdPlugin && window.TdPlugin.owners && window.TdPlugin.owners[id]) || PAGE_PLUGIN[id] || '');
+  // The plugin isn't running (Plugins): what it does isn't there. False while the plugins' state isn't known.
+  UI.pluginOff = (id, s = UI.state) => !!(id && window.TdPlugin && s && s.plugins && Array.isArray(s.plugins.list) && !window.TdPlugin(id).running(s));
+  // A page that isn't there because of that. AirPlay & SMB is two plugins' (shared/ui-web.js): gone with its own rule.
+  UI.pageOff = (id, s = UI.state) => (id === 'airplay' ? UI.pluginOff('airplay', s) && (UI.pluginOff('web', s) || UI.pluginOff('files', s)) : UI.pluginOff(UI.pagePlugin(id), s));
+  // Anything connected: the other computer or a phone (one-to-one), a device of Multi-device.
+  UI.anyConnected = (s) => !!(s && (s.client || (s.phone && s.phone.connected) || (s.link && s.link.state === 'connected')
+    || (Array.isArray(s.peers) && s.peers.some((p) => p && p.connected && p.state !== 'via'))));
+  // Explore's preview (shared/ui-explore.js): with nothing connected, a kind's pages as they are when one is.
+  UI.preview = null;
+  const previewing = (s) => !!UI.preview && !UI.anyConnected(s);
+  // Away (shared/ui-focus.js): nothing connected, the last device kept at the top: its kind's pages.
+  const awayOf = (s) => (!UI.anyConnected(s) && UI.focus ? UI.focus.away(s) : null);
+  UI.deviceKind = (s) => {
+    if (previewing(s) && UI.preview !== 'web') return UI.preview;
+    const a = awayOf(s);
+    if (a) return a.kind;
+    return UI.isIphone && UI.isIphone(s) ? 'ios' : UI.isTv(s) ? 'tv' : UI.isPhone && UI.isPhone(s) ? 'android' : 'computer';
+  };
+  // Away: the pages that are only the device itself (its screen, its apps, its photos, its terminal…) go;
+  // the rest stay, with what's kept here (history, queues, settings).
+  const AWAY_HIDE = ['papps', 'apps', 'remote', 'camera', 'terminal', 'mount', 'mirror', 'ios-mirror', 'pfiles', 'phone', 'biounlock', 'controller']; // controller: the Controller sharing plugin's
+  UI.AWAY_HIDE = AWAY_HIDE;
+  // With nothing connected the sidebar has only these: Home, Connection, Explore, what works on its own
+  // (File Sharing's shelf and Send, Multi-device, TwinDesk Web, TwinDesk iPhone), General and About.
+  // The rest come with a device, or with Explore's preview.
+  const ALWAYS = ['home', 'connection', 'explore', 'files', 'multi', 'web', 'iossign', 'airplay', 'general', 'about', 'debug', 'meshmgr', 'fullkvm']; // fullkvm: Login & admin (Professional), this computer's own
+  UI.ALWAYS_PAGES = ALWAYS;
+  // Plugins, and a plugin's own page (plugin-<id>), are this computer's too: there with nothing connected, and with a TV.
+  const ofPlugins = (def) => def.id === 'plugins' || String(def.id).startsWith('plugin-');
+  const always = (def) => ALWAYS.includes(UI.baseOf(def)) || ofPlugins(def);
+  const bare = (def, s) => !def.web && !always(def) && !previewing(s) && !UI.anyConnected(s)
+    && (!awayOf(s) || AWAY_HIDE.includes(UI.baseOf(def)))
+    || (UI.baseOf(def) === 'explore' && !!awayOf(s)); // a device kept at the top: Explore is for before any
+  const TV_PAGES = ['home', 'explore', 'connection', 'phone', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'general', 'about', 'multi', 'debug', 'fullkvm'];
   UI.TV_PAGES = TV_PAGES;
   UI.baseOf = (def) => (def ? def.variantOf || def.id : '');
 
   const register = UI.tab;
   UI.tab = function (def) {
-    const own = def.hidden;
+    const mine = def.hidden;
+    // In Explore's preview a device page shows as it would with the device (its own rule waits for one),
+    // but not one whose plugin is off.
+    const own = mine && ((s) => (previewing(s) && !always(def) && !UI.pageOff(def.id, s) ? false : mine(s)));
     if (Array.isArray(def.for)) {
-      def.hidden = (s) => !def.for.includes(UI.deviceKind(s)) || !!(own && own(s));
+      def.hidden = (s) => !def.for.includes(UI.deviceKind(s)) || bare(def, s) || !!(own && own(s));
     } else if (!def.web) {
-      def.hidden = (s) => (UI.deviceKind(s) === 'tv' && !TV_PAGES.includes(def.id)) || !!(own && own(s));
+      def.hidden = (s) => (UI.deviceKind(s) === 'tv' && !TV_PAGES.includes(def.id) && !ofPlugins(def)) || bare(def, s) || !!(own && own(s));
     }
     return register.call(UI, def);
   };

@@ -10,6 +10,7 @@
     PROTOCOL_VERSION: 1,
     PORT: 47800, // WSS control channel; the host listens
     DISCOVERY_PORT: 47801, // UDP beacons, probes and invites; every app sends and listens
+    QR_SHARE_PORT: 47802, // TCP, plain HTTP: Share by QR code's page for a browser (shared/qrshare.js); another port when it's taken
     BEACON_MS: 2000,
     PROBE_MS: 10000, // broadcast probe while not connected
     PROBE_REPLY_MS: 1500, // a unicast probe without a reply by then = nobody there
@@ -49,7 +50,9 @@
     KVM_BLE_BACKLOG: 512, // … and held (still summed) while this many bytes wait for the radio
     KVM_IP_BACKLOG: 64 * 1024, // on the network: moves held (still summed) while this many bytes wait on the socket
     KVM_MOVE_MAX_WAIT_MS: 16, // … but one goes at least this often (behind a big message the pointer still moves)
-    KVM_CROSS_COOLDOWN_MS: 250, // no new crossing this soon after the last one, either way (the helpers' edges)
+    KVM_CROSS_COOLDOWN_MS: 250, // arrival-edge cooldown after the pointer lands (kvm.crossCooldownMs; 0 = off)
+    KVM_ARRIVAL_GUARD_MS: 500, // the edge arrived through: no crossing back until inward or this long (kvm.arrivalGuardMs)
+    KVM_ARRIVAL_GUARD_PX: 8, // … or this many px/pt inward (kvm.arrivalGuardPx)
     KVM_EDGE_DWELL_MS: 150, // an edge push crosses only once it lasted this long (with Edge resistance): the end of a quick flick doesn't
     HELPER_KEEPALIVE_MS: 500, // main -> helper keepalive while capturing
     HELPER_DEADMAN_MS: 1500, // helper stops capturing by itself after this much keepalive silence

@@ -19,6 +19,7 @@ let modulesAtStart = [];
 const Engines = require('../shared/engines.js'); // General › Advanced › Engines in use
 const { lanType } = require('../shared/lantype.js'); // Wi-Fi or Ethernet for Overview (#140)
 const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification } = require('electron');
+require('../shared/wallpaper.js').install(); // Home's This computer card: the desktop picture, small
 const { Updates } = require('../shared/updates.js');
 const { aboutInfo } = require('../shared/about.js');
 const { spawn } = require('child_process');
@@ -570,6 +571,8 @@ function start() {
   Hooks.serve('files', {
     running: (on) => {
       if (!FilesGate.set(on)) return;
+      // Share by QR code (shared/qrshare-host.js), for a device without TwinDesk on this network: with the Files plugin.
+      require('../shared/qrshare-host.js').setQrShare(on, { win: () => mainWin, saveDir: () => receivedDir(settings, app.getPath('downloads')), addresses: () => ownAddresses().filter((a) => isIPv4(a)).slice(0, 4), name: () => device.name });
       kvm.applyConfig();
       fileClip.apply();
       smb.applyFiles();
@@ -1372,6 +1375,7 @@ function pushState() {
   pushQueued = true;
   setImmediate(() => {
     pushQueued = false;
+    if (quitting) return; // the window and its renderer are going away
     if (fileShelf) fileShelf.refresh(); // nothing while its window is closed
     applyShelfWatch(); // nothing while File Shelf's Shake to open is off
     const s = buildState();
@@ -1382,7 +1386,7 @@ function pushState() {
     const phase = s.pairing ? s.pairing.phase : null;
     if (phase === 'code' && lastPairPhase !== 'code') showMain(); // a code to compare: to the front
     lastPairPhase = phase;
-    if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('state', s);
+    if (mainWin && !mainWin.isDestroyed() && !mainWin.webContents.isDestroyed()) mainWin.webContents.send('state', s);
     updateTray(s);
   });
 }

@@ -75,11 +75,13 @@
     const art = FeatureArt.has(def.id) ? FeatureArt.create(def.id, {
       color: def.color,
       keep: !def.master, // without a switch at the top, an introduction once
+      inline: ['messages', 'calls', 'media'].includes(def.id), // empty while off: the picture under the page's own top
       onDismiss: () => UI.state && renderPage(views.get(def.id), UI.state),
     }) : null;
-    if (art) page.append(art.el);
+    if (art && !art.inline) page.append(art.el);
     const body = el('div', { class: 'page-body' }, limitNote ? [limitNote] : []);
     page.append(body);
+    if (art && art.inline) page.append(art.el);
     pages.append(page);
     let render = () => {};
     try {
@@ -97,7 +99,7 @@
   const linked = (s) => !!(s && ((s.link && s.link.state === 'connected') || (s.phone && s.phone.connected)));
 
   // Where to go when a page isn't there (hidden, or nothing connected): the device, else Connection.
-  const home = (s) => (linked(s) ? 'overview' : 'connection');
+  const home = (s) => (linked(s) ? 'overview' : views.has('home') ? 'home' : 'connection'); // nothing connected: Home (shared/ui-home.js)
 
   // A web device's pages (shared/ui-web.js) while its tile is picked (UI.webDev); any other page
   // goes back to the sidebar's own.
@@ -129,6 +131,9 @@
     if (UI.state) renderPage(v, UI.state);
   }
 
+  // Another page's settings shown elsewhere (Home's settings cards, shared/ui-home.js) follow the state too.
+  UI.rerender = () => { if (UI.state) render(UI.state); };
+  UI.renderOf = (id) => { const v = views.get(id); if (v && UI.state) renderPage(v, UI.state); };
   function renderPage(v, s) {
     if (v.wifiNote) {
       const off = onBle(s);
@@ -152,7 +157,7 @@
       } catch (e) { /* its state isn't there yet */ }
       if (!off && v.art.seen) v.art.seen(); // turned on once: Share screen's introduction is done
       v.art.set(!limited && off);
-      v.body.hidden = !v.art.el.hidden;
+      v.body.hidden = !v.art.inline && !v.art.el.hidden;
     }
     try {
       v.render(s);
@@ -173,12 +178,14 @@
     else if (l.state === 'connecting' || l.state === 'reconnecting') text = t('Reconnecting…');
     else if (l.state === 'identity_changed') text = t('Identity changed');
     $('peer-text').textContent = text;
+    if (UI.steadyPeer) UI.steadyPeer($('peer-dot'), $('peer-text')); // Connecting… holds a moment, no flicker (shared/ui-focus.js)
     if (UI.webDev && !UI.webDevOf(s)) UI.webDev = null; // forgotten meanwhile
     // A web device's pages: the line under TwinDesk is that device (shared/ui-web.js).
     const wl = UI.webPeerLine && UI.webPeerLine(s);
     if (wl) { $('peer-text').textContent = wl.text; $('peer-dot').className = `dot ${wl.dot}`; }
     renderPhones(s);
     renderPcs(s);
+    if (UI.focusSidebar) UI.focusSidebar(s); // one device at the top, the others nearby in a line (shared/ui-focus.js)
     UI.webTiles($('webdevs'), s, (devId) => {
       UI.webDev = devId;
       show(devId ? (current && current.def.web ? current.def.id : 'wd-overview') : 'web', true);
@@ -321,14 +328,14 @@
     const heads = { 'mac-pc': t('{device} on {host}', { device: p.Name, host: p.me }), 'pc-mac': t('{device} on {host}', { device: p.me, host: p.name }) }; // as the Mac: "Inuka on Inukas-MBA"
     for (const [id, text] of Object.entries(heads)) {
       const v = views.get(id);
-      if (v && v.built) v.headText.textContent = text; // one built later gets it then (UI.pageBuilt)
+      if (v && v.built) v.headText.textContent = text.charAt(0).toUpperCase() + text.slice(1); // "this device on…" as a title // one built later gets it then (UI.pageBuilt)
     }
     for (const e of document.querySelectorAll('[data-dir="m2p"]')) e.textContent = p.toMe;
     for (const e of document.querySelectorAll('[data-dir="p2m"]')) e.textContent = p.fromMe;
     // Sentences and route heads with the real name ({name}, {the}, {them}).
     const sp = UI.sidePeer ? UI.sidePeer(p) : p;
     for (const e of document.querySelectorAll('[data-peer]')) {
-      if (!e.closest('[data-literal]')) { const named = UI.namedHere && UI.namedHere(e); const filled = t(e.dataset.peer, named ? p : sp); e.textContent = !named && UI.sideText ? UI.sideText(filled, sp) : filled; } // this device, the other device; Connection keeps names
+      if (!e.closest('[data-literal]')) { const named = UI.namedHere && UI.namedHere(e); const filled = t(e.dataset.peer, named ? p : sp); const txt = !named && UI.sideText ? UI.sideText(filled, sp) : filled; e.textContent = e.parentElement && e.parentElement.tagName === 'H1' ? txt.charAt(0).toUpperCase() + txt.slice(1) : txt; } // this device, the other device; Connection keeps names
     }
     for (const e of document.querySelectorAll('[data-os="peer"]')) e.className = 'os-ico ' + UI.osClass(p.ico || p.os);
     for (const e of document.querySelectorAll('.route')) e.setAttribute('aria-label', [...e.querySelectorAll('.nm')].map((n) => n.textContent).join(t(' to ')));

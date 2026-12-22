@@ -53,6 +53,7 @@ const Engines = require('../shared/engines.js'); // General › Advanced › Eng
 const { lanType } = require('../shared/lantype.js'); // Wi-Fi or Ethernet for Overview (#140)
 const path = require('path');
 const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, systemPreferences, Notification, dialog, globalShortcut } = require('electron');
+require('../shared/wallpaper.js').install(); // Home's This computer card: the desktop picture, small
 const Look = require('../shared/look.js');
 
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
@@ -124,6 +125,7 @@ const { Wired } = require('./wired');
 const { PhoneViews } = require('./phoneview');
 const { Updates } = require('../shared/updates.js');
 const { BleHost, BleLook } = require('../shared/blepipe.js');
+const { BleAndroid } = require('./ble-android.js');
 const { wifiQuiet } = require('../shared/blepolicy.js');
 const { NetLink } = require('../shared/netlink.js');
 const { aboutInfo } = require('../shared/about.js');
@@ -206,6 +208,8 @@ function openPhoneApp(pkg) {
 let linkQueue = [];
 function handleLink(url) {
   if (!svc) return linkQueue.push(url);
+  const qrItem = FolderMenu.sendFromUrl(url, 'qr-share'); // Finder › Share by QR code (TwinDesk)
+  if (qrItem !== null) return qrItem && require('../shared/qrshare-host.js').queue(qrItem);
   const item = FolderMenu.sendFromUrl(url); // Finder › Send with TwinDesk: to the other device, at once
   if (item !== null) return item && actions.sendFiles([item]);
   if (/^macshare:\/\/send\b/.test(String(url))) return handleSendLink(String(url));
@@ -256,6 +260,7 @@ function pushState() {
       state.found = discovery.list();
     }
     if (link) state.guest = link.view();
+    state.bleAndroid = svc && svc.bleAndroid ? { scanning: svc.bleAndroid.scanning, tablets: svc.bleAndroid.list() } : null;
     const c = peer && peer.current;
     state.client = c ? { id: c.deviceId, name: c.name, os: c.os, role: c.role, address: c.address, rttMs: c.rttMs, transport: c.transport || 'ip' } : null;
     if (svc && svc.net) {
@@ -1151,6 +1156,8 @@ app.whenReady().then(() => {
   Hooks.serve('files', {
     running: (on) => {
       if (!FilesGate.set(on)) return;
+      // Share by QR code (shared/qrshare-host.js), for a device without TwinDesk on this network: with the Files plugin.
+      require('../shared/qrshare-host.js').setQrShare(on, { win: () => win, saveDir: () => settings.files.folder || app.getPath('downloads'), addresses: () => (state.addresses || []).filter((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a)).slice(0, 4), name: () => id.macName });
       svc.fileClip.apply();
       svc.fileSend.sendPolicy();
       svc.kvm.config();
@@ -1492,6 +1499,9 @@ function setupNet() {
   // Looked for only while there's no session; Invite asks one to connect.
   svc.bleLook = new BleLook({ helper: svc.helper, self: () => ({ id: id.macId, name: id.macName.slice(0, 40), os: P.OS.MAC }) });
   svc.bleLook.on('change', pushState);
+  // Android tablets near over Bluetooth that let computers connect: a pipe to one is dialed (ipc connectBle, shared/dialphone.js).
+  svc.bleAndroid = new BleAndroid({ helper: svc.helper, self: () => ({ id: id.macId, name: id.macName.slice(0, 40), os: P.OS.MAC }) });
+  svc.bleAndroid.on('change', pushState);
   setInterval(() => {
     // The session on the same Wi-Fi a while (General's Turn off Bluetooth on Wi-Fi connections,
     // blepolicy.js wifiQuiet): no advertising, its pipes and the session's Bluetooth fallback closed;

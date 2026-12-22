@@ -130,7 +130,7 @@ class Kvm {
     bus.on(T.K_GESTURE, (m, from) => this._onWire(m, from)); // Trackpad gestures
     // Caps Lock follows the input (shared/capsync.js, #131): after the handlers above.
     this.caps = new CapsSync({ helper: this.helper, platform: 'linux' });
-    bus.on(T.KVM_TAKE, () => { if (this.mode === 'driven') this.caps.expect(); });
+    bus.on(T.KVM_TAKE, () => { if (this.mode === 'driven') this.caps.taken(); });
     bus.on(T.KVM_HOME, () => { if (this.mode === 'home') this.caps.expect(); });
     bus.on(T.KVM_CAPS, (m, from) => { if (this.mode === 'home' || from === this.partner) this.caps.onPeer(m); });
     bus.on(T.KVM_LOCK, (m, from) => {
@@ -427,7 +427,9 @@ class Kvm {
       takeBack: !k.syncPads, // off with Sync touchpads: our own trackpad never takes the computer back (the 'local' watch)
       deadmanMs: P.HELPER_DEADMAN_MS,
       doubleTapMs: P.DOUBLE_TAP_MS,
-      cooldownMs: P.KVM_CROSS_COOLDOWN_MS,
+      cooldownMs: k.crossCooldownMs,
+      arrivalGuardMs: k.arrivalGuardMs,
+      arrivalGuardPx: k.arrivalGuardPx,
       dwellMs: P.KVM_EDGE_DWELL_MS,
       // the same sides for linux-helper, whose JSON reader skips arrays: its -multi build reads this one
       sideList: sides.join(','),
@@ -502,6 +504,19 @@ class Kvm {
     return (byPeer[id] !== undefined && Portals.normalize(byPeer[id])) || [];
   }
 
+  // Saved rules with their displays found again by name, in case the ids changed (cursor-portals.js resolve).
+  resolvedFor(id) {
+    const mine = this._myDisplays(), theirs = id === Portals.LOCAL_PEER ? mine : this._theirDisplays(id);
+    let rules = this.rulesFor(id);
+    const named = Portals.withNames(mine, theirs, rules);
+    if (named) {
+      this.cfg.portalsByPeer = { ...(this.cfg.portalsByPeer || {}), [id]: named };
+      if (this.save) this.save();
+      rules = named;
+    }
+    return Portals.resolve(mine, theirs, rules);
+  }
+
   // What the helper watches: every usable rule towards a computer we may drive now. A rule whose source range
   // overlaps one already taken (another computer's on the same edge) is left out.
   _portalList() {
@@ -513,7 +528,7 @@ class Kvm {
     for (const id of this._portalPeers()) {
       if (!this._canDriveTo(id)) continue;
       const theirs = this._theirDisplays(id);
-      for (const r of this.rulesFor(id)) {
+      for (const r of this.resolvedFor(id)) {
         if (!Portals.usableSource(mine, r) || !Portals.usableTarget(theirs, r.target)) continue;
         if (out.some((o) => o.source.display === r.source.display && o.source.side === r.source.side &&
           Math.max(o.source.from, r.source.from) < Math.min(o.source.to, r.source.to))) continue;
@@ -534,7 +549,7 @@ class Kvm {
       mine: this._myDisplays(),
       peers: this._portalPeers().map((id) => {
         const sess = this._session(id);
-        return { id, name: (sess && sess.displayName && sess.displayName()) || id, os: this._peerOs(id), displays: this._theirDisplays(id), rules: this.rulesFor(id) };
+        return { id, name: (sess && sess.displayName && sess.displayName()) || id, os: this._peerOs(id), displays: this._theirDisplays(id), rules: this.resolvedFor(id) };
       }),
     };
   }
@@ -547,7 +562,7 @@ class Kvm {
     const previous = this.rulesFor(id);
     if (rules.some((r) => (!Portals.usableSource(mine, r) || !Portals.usableTarget(theirs, r.target)) &&
       !previous.some((q) => JSON.stringify(q) === JSON.stringify(r)))) return false;
-    this.cfg.portalsByPeer = { ...(this.cfg.portalsByPeer || {}), [id]: rules };
+    this.cfg.portalsByPeer = { ...(this.cfg.portalsByPeer || {}), [id]: Portals.named(mine, theirs, rules) };
     if (this.save) this.save();
     this.applyConfig();
     if (this.onChange) this.onChange();
@@ -1144,7 +1159,7 @@ class Kvm {
     const to = this.partner;
     const out = this._dragHome(msg, drag, to);
     this._send(to, msg);
-    this.caps.handOver((c) => this._send(to, c)); // our Caps Lock, home
+    this.caps.handOver((c) => this._send(to, c), true); // our Caps Lock, home
     if (out) this.fileDrop.beginDrag(out); // after kvm.home: drag.start, then the files
     this._drivenHome(message, true);
   }
@@ -1243,6 +1258,7 @@ class Kvm {
     const was = this.mode;
     this.mode = mode;
     if (was === 'driving' && mode !== 'driving') this.lanes.drive.idle(); // the helper's lane: no more moves from the tap
+    if (was === 'driven' && mode !== 'driven') this.caps.release(); // our own Num Lock back
     this.lanes.active(mode !== 'home'); // the partner's lane pinged more often
     // The partner link is busy while input is shared; idle at home.
     this._markBusy(mode === 'home' ? null : this.partner);

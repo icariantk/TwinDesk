@@ -58,7 +58,8 @@
   }
 
   // The picker: All devices (includes those added later) or the ones ticked. Centred, Cancel and Save.
-  function pick({ title, devs, sel, onSave }) {
+  // extra: {label, run()}: a button at the foot's start (Send's Share by QR code), which closes it.
+  function pick({ title, devs, sel, onSave, extra = null }) {
     const box = (on, change, label) => {
       const c = el('input', { type: 'checkbox', attrs: { 'aria-label': label } });
       c.checked = on;
@@ -88,7 +89,7 @@
     draw();
     const sheet = el('div', { class: 'sf-sheet', attrs: { role: 'dialog', 'aria-modal': 'true' } }, [
       el('div', { class: 'sf-editor', attrs: { 'data-literal': '' } }, [el('h2', { text: title }), allRow, list,
-        el('div', { class: 'sf-foot' }, [el('span', { class: 'sf-grow' }), UI.button(t('Cancel'), () => close()), save])]),
+        el('div', { class: 'sf-foot' }, [extra ? UI.button(extra.label, () => { close(); extra.run(); }) : null, el('span', { class: 'sf-grow' }), UI.button(t('Cancel'), () => close()), save])]),
     ]);
     const dlg = el('dialog', { class: 'sf-dialog' }, [sheet]);
     const close = () => { try { dlg.close(); } catch (_) { /* gone */ } dlg.remove(); };
@@ -110,6 +111,8 @@
       pick({
         title: t('Send “{name}” to', { name }), devs, sel: sel.length ? sel : 'all',
         onSave: (picked) => UI.api.sendFiles(paths, picked === 'all' ? devs.filter((d) => d.connected).map((d) => d.id) : picked),
+        // Or for a device without TwinDesk: Share by QR code's window, sharing them (shared/qrshare-host.js).
+        extra: UI.api.qrShare ? { label: t('Share by QR code'), run: () => UI.api.qrShare({ op: 'window', files: paths }) } : null,
       });
     });
   }, 0);
@@ -211,7 +214,7 @@
     const scroll = el('div', { class: 'hub-conv-scroll' }, [empty, bubbles]);
     const clear = UI.button(t('Clear'), () => (o.kind === 'clip' ? api.clearHistory && api.clearHistory() : api.clearNotifHistory && api.clearNotifHistory()), 'small');
     const conv = el('div', { class: 'hub-conv' }, [el('div', { class: 'hub-conv-head web-conv-head' }, [el('div', { class: 'hub-conv-name', text: t('Recent') }), clear]), scroll]);
-    const feed = el('div', { class: 'card web-drop drop-room feed-room' }, [conv]);
+    const feed = el('div', { class: 'card web-drop drop-room feed-room keep-on' }, [conv]); // its list kept here: readable while off
 
     // ---- More settings: Devices and Settings, with Back ----
     const shareRow = UI.row(o.shareWith || t('Share with'), '', [UI.button(t('Edit'), () => edit('out'), 'small')]);
