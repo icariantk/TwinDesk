@@ -1,0 +1,44 @@
+# This fork, and upstream
+
+[InukaAsith/TwinDesk](https://github.com/InukaAsith/TwinDesk) is upstream. This fork adds the plugin host, the
+features moved into plugins, the Agent and Computer use. It has to go on working on its own, whatever upstream takes.
+
+| Branch | What it holds | Rule |
+|---|---|---|
+| `main` | upstream's `main`, exactly | only pulled, never committed to |
+| `twindesk-plugins` | the fork (the default branch) | tested work only; builds and installs come from here |
+| `merge-<version>` | the fork with a newer `main` merged in | tried on one computer, merged into `twindesk-plugins`, deleted |
+| `pr-<what>` | one small change for upstream | cut from `main`, never from the fork's branches |
+
+`fork-main-before-2026-12-22` is the tag where `main` stopped being the fork's branch.
+
+## Taking upstream's work
+
+1. `git fetch origin && git push fork origin/main:main`: a plain push. If it's refused, something was committed to
+   `main`: move it to a branch of its own first, don't force it.
+2. `git switch -c merge-<version> fork/twindesk-plugins && git merge main`, soon after each upstream release. A merge, not
+   a rebase: it keeps what was solved before.
+3. Conflicts:
+   - ours is the base: `shared/plugin-host.js`, `plugin-model.js`, `docs/plugins.md`, `shared/test/plugins.js`;
+   - upstream's as it is: `shared/plugin-store.js`;
+   - stays out: `shared/plugins-app.js`, `plugins-window.*`, `plugins-preload.js`, `plugin-page-preload.js` (a second host);
+   - translations: entry by entry, upstream's wording where it changed or added one.
+4. Upstream's changes to a feature that's a plugin here go into that plugin (`shared/plugins/<id>/`), and what a store
+   plugin's `ctx` gains goes into our host.
+5. `UPSTREAM` in `shared/fork.js` is the version merged (`shared/test/fork.js` fails until it is).
+6. The tests, a build, a few days on one computer; then into `twindesk-plugins`, and the other computers.
+
+## Sending work to upstream
+
+Tried in the fork first, then only that change on a `pr-<what>` branch from `main`, tested there again. Fixes as small
+pull requests; general plugins to the [store](https://github.com/InukaAsith/twindesk-plugins). When upstream takes one, it comes back
+through `main`: the merge keeps upstream's version of it.
+
+## Versions and updates
+
+- `<version>-fork.<n>`: 3.4.1-fork.1, then -fork.2; the next upstream release merged starts its own. A name of our own,
+  as upstream may use the plain one.
+- Update checks ask this fork's releases (`REPO` in `shared/fork.js`), never upstream's.
+- A release here needs a tag `v<version>-fork.<n>` and the builds as its files; not a pre-release, or the check doesn't
+  see it. Publishing one starts `.github/workflows/winget.yml`, upstream's: switch that workflow off first.
+- The phones' apps are upstream's: `UPSTREAM` is the version they're held against and downloaded from.

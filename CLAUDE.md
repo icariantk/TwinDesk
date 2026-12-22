@@ -1,5 +1,10 @@
 # TwinDesk: notes for Claude
 
+## Branches
+
+`main` is a copy of upstream: never commit to it. The fork is `twindesk-plugins`. How upstream is merged, what goes to it
+and how versions are named: `docs/fork.md`.
+
 ## Plugins: the sidebar animation
 
 Every plugin, bundled or not, looks the same in the sidebar when it's turned on or off. `shared/ui-plugin-moves.js`
