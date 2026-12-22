@@ -6,6 +6,7 @@ try {
   if (typeof m.enableCompileCache === 'function') m.enableCompileCache();
 } catch {}
 const Mods = require('../shared/modules.js'); // General › Modules: the ones off at start aren't loaded
+const MenuItems = require('../shared/menuitems.js'); // General › Right-click menu
 const FolderMenu = require('../shared/foldermenu.js'); // the file manager's Share this folder
 let ownSound = null; // This device's extra speakers (own-sound.js)
 let modulesAtStart = [];
@@ -208,6 +209,7 @@ let pairSync = null;
 let fileRecv = null;
 let notifs = null;
 let explorer = null; // Explorer's right-click › TwinDesk (explorer.js)
+let classicEntry = null; // whether the classic menu (explorer.js) is the one to show; null: not known yet
 let shellMenu = null; // Windows 11's first-level right-click menu (shellmenu.js)
 let pcNowRef = null; // what plays here (shared/pcnow.js), for Calls › Pause what plays here
 let devctl = null; // Overview's controls of the other device, and this PC's for it (shared/devctl.js)
@@ -467,8 +469,9 @@ function start() {
   dragRecv.onPasted = (b) => fileClip.pasted(b);
   kvm.fileClip = fileClip; // Our copy/paste shortcut while driving → fclip.key
   fileClip.kvm = kvm; // …also when the keyboard isn't shared
-  sendTo = new SendTo({ link, fileDrop, peerName: () => (peerView() || {}).name || '', popup: (kind, text, sub) => hud.show(kind, text, sub) });
-  shellMenu = new (require('./shellmenu').ShellMenu)({ t, markFile: path.join(app.getPath('userData'), 'shellmenu.json') });
+  sendTo = new SendTo({ link, fileDrop, peerName: () => (peerView() || {}).name || '', popup: (kind, text, sub) => hud.show(kind, text, sub), shown: () => MenuItems.names(settings.app.menu).includes('sendto') });
+  shellMenu = new (require('./shellmenu').ShellMenu)({ t, markFile: path.join(app.getPath('userData'), 'shellmenu.json'), items: () => settings.app.menu,
+    onClassic: (on) => { classicEntry = on; if (explorer) explorer.install(on); } }); // one TwinDesk in the menu: the first-level one, or the classic one
   shellMenu.start();
   // Copy/paste and Send files show progress in the popup, like a drag. Receiving: every
   // batch that takes longer than a moment; sending: batches over 5 MB.
@@ -586,7 +589,7 @@ function start() {
     get phone() { return phone; }, get phoneViews() { return phoneViews; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, loadRemote, setCamera, loadMic, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
     get proximityLock() { return proximityLock; },
     get net() { return net; }, applyNet, joinHotspot,
-    checkFirewall, fixFirewall, setStartup, onApp: () => { updateTray(); applyLocalApi(); }, onLanguage: changeLanguage, onLook: () => Look.applyTheme(nativeTheme, settings.ui.theme) });
+    checkFirewall, fixFirewall, setStartup, onApp: () => { updateTray(); applyLocalApi(); }, onMenu: () => { if (shellMenu) shellMenu.apply(); if (explorer) explorer.apply(); }, onLanguage: changeLanguage, onLook: () => Look.applyTheme(nativeTheme, settings.ui.theme) });
   Look.applyTheme(nativeTheme, settings.ui.theme);
   systemPreferences.on('accent-color-changed', () => pushState());
   pairSync = new PairSync({ link, settings, save: saveSettings, set: ipc.set }); // Two-way switches per pair
@@ -902,8 +905,9 @@ function startPhone(server, pairing) {
   explorer = new Explorer({
     phoneOn: () => !!(pl.current && pl.current.os === P.OS.ANDROID), send: (m) => pl.sendToClient(m), on: (t, fn) => pl.on('t:' + t, fn),
     goTab, popup: (kind, text, sub) => hud && hud.show(kind, text, sub), onChange: pushState,
+    items: () => settings.app.menu,
   });
-  explorer.install();
+  if (classicEntry !== null) explorer.install(classicEntry); // else shellMenu says so when it knows
   phoneViews.on('focus', () => kvm.applyConfig());
   kvm.local = phone.bridge; // driving a phone goes through adb
   kvm.blockEdge = () => phoneViews.blocksEdge(kvm.crossingSide); // a focused phone window holds only the side it reaches (#356)
@@ -1865,6 +1869,7 @@ app.on('before-quit', () => {
   saveBounds();
   if (discovery) discovery.stop();
   if (pcScreen) pcScreen.shutdown();
+  if (vdd) vdd.shutdown(); // no virtual monitor stays behind (#528)
   if (pcApps) pcApps.shutdown();
   if (peerApps) peerApps.shutdown();
   if (fileClip) fileClip.shutdown();

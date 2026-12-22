@@ -20,6 +20,7 @@ const ACTIONS = [
 ];
 
 const api = {
+  recordPresetKey: (on) => ipcRenderer.invoke('recordPresetKey', !!on),
   getState: () => ipcRenderer.invoke('getState'),
   phoneAssets: () => ipcRenderer.invoke('phoneAssets'),
   onState: (fn) => ipcRenderer.on('state', (_e, s) => fn(s)),

@@ -12,6 +12,8 @@
 // shellService({platform, execFile?, ps?}): execFile and ps are there for tests.
 'use strict';
 
+const Pkexec = require('./pkexec.js'); // pkexec where the app may not gain rights (#515)
+
 const CANCELLED = 'cancelled';
 
 function shellService({ platform, execFile = require('child_process').execFile, ps } = {}) {
@@ -27,7 +29,7 @@ function shellService({ platform, execFile = require('child_process').execFile, 
     admin(script, { timeout = 120000 } = {}) {
       script = String(script || '');
       if (platform === 'linux') {
-        return exec('pkexec', ['sh', '-c', script], timeout).catch((e) => {
+        return exec(...Pkexec.command('pkexec', ['sh', '-c', script]), timeout).catch((e) => {
           throw e.code === 126 || e.code === 127 ? new Error(CANCELLED) : e; // the prompt was declined, or no agent
         });
       }

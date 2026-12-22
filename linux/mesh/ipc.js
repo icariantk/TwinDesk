@@ -11,6 +11,7 @@ const { apply } = require('./settings');
 // ctx: hub, link (the selected device's facade), discovery, screen, clip, kvm, fileDrop, smb, apps, phone, phoneViews, connectPhoneDev(d), settings, save(), push(), buildState(),
 //      checkFirewall(), fixFirewall(), setStartup(on)
 function setupIpc(ctx) {
+  require('../../shared/preset-input.js').registerRecorder(ipcMain, ctx.kvm);
   const { hub, link, discovery, screen, clip, kvm, layoutSync, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, settings } = ctx;
 
   const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
@@ -337,7 +338,7 @@ function setupIpc(ctx) {
   handle('setModules', (m) => {
     if (!m || typeof m !== 'object') return;
     const Mods = require('../../shared/modules.js');
-    settings.modules = typeof m.restored === 'string' ? Mods.restored(settings.modules, m.restored) : Mods.set(settings.modules, String(m.id), m.on === true, m.wasOn === true);
+    settings.modules = typeof m.restored === 'string' ? Mods.restored(settings.modules, m.restored) : Mods.set(settings.modules, String(m.id), m.on === true, m.wasOn === true, m.gone === true);
     ctx.save();
     ctx.push();
   });

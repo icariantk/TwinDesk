@@ -6,6 +6,18 @@
 // UI.modulesCard() → {card, update(state)}.
 'use strict';
 
+// A module on or off (from General and Arrange, shared/ui-arrange.js): applies after a restart.
+UI.setModule = (id, on, s) => {
+  const d = UI.tabs.find((x) => window.TdModules.ofPage(x.id) === id && (x.master || x.moduleSwitch));
+  const ctl = d && (d.master || d.moduleSwitch);
+  const wasOn = !!(ctl && s && ctl.get(s));
+  if (!on && wasOn) ctl.set(false); // stop it the way its page does
+  return UI.api.setModules({ id, on, wasOn });
+};
+
+// Plugins (shared/ui-plugins.js), from the sidebar's menu and Arrange. Upstream has a window of its own for this.
+UI.openPlugins = () => UI.go('plugins');
+
 UI.modulesCard = () => {
   const t = (...args) => (typeof I18n === 'undefined' ? args[0] : I18n.t(...args));
   const M = window.TdModules;
