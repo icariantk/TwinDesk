@@ -118,7 +118,7 @@ function appContext(appDir) {
   if (!/^\d+\.\d+\.\d+/.test(version || '')) {
     try { version = require(path.join(appDir, 'package.json')).version; } catch {}
   }
-  return { version, cacheDir };
+  return { version: require('./fork.js').phones(version), cacheDir }; // the phones' apps are upstream's
 }
 
 module.exports = { fullApk, localApk, appContext, NAME };

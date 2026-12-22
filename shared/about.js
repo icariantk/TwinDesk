@@ -11,7 +11,7 @@ const fs = require('fs');
 const LINKS = {
   portfolio: 'https://inukaasith.vercel.app',
   github: 'https://github.com/InukaAsith/TwinDesk',
-  releases: 'https://github.com/InukaAsith/TwinDesk/releases',
+  releases: `https://github.com/${require('./fork.js').REPO}/releases`,
   licence: 'https://github.com/InukaAsith/TwinDesk/blob/main/LICENSE',
   siteDownload: 'https://twin-desk.vercel.app/#download', // the tour (shared/ui-tour.js): installing on the other device
   siteIphone: 'https://twin-desk.vercel.app/#iphone',
