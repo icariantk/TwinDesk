@@ -3,6 +3,7 @@
 const { ipcMain, dialog, shell, BrowserWindow, clipboard, Menu, app } = require('electron');
 const path = require('path');
 const P = require('../../shared/protocol.js');
+const MenuItems = require('../../shared/menuitems.js');
 const { receivedDir } = require('../../shared/received.js');
 const { LINKS } = require('../../shared/about.js');
 const { apply } = require('./settings');
@@ -10,6 +11,7 @@ const { apply } = require('./settings');
 // ctx: hub, link (the selected device's facade), discovery, screen, clip, kvm, fileDrop, smb, apps, phone, phoneViews, connectPhoneDev(d), settings, save(), push(), buildState(),
 //      checkFirewall(), fixFirewall(), setStartup(on)
 function setupIpc(ctx) {
+  require('../../shared/preset-input.js').registerRecorder(ipcMain, ctx.kvm);
   const { hub, link, discovery, screen, clip, kvm, layoutSync, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, settings } = ctx;
 
   const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
@@ -163,6 +165,12 @@ function setupIpc(ctx) {
     if (!partial || typeof partial !== 'object') return;
     const { proximityLock, ...appSettings } = partial;
     change('app', appSettings, () => ctx.onApp && ctx.onApp());
+  });
+  // General › Right-click menu: { on } or one entry (shared/menuitems.js).
+  handle('setMenu', (partial) => {
+    const next = {};
+    for (const k of ['on', ...MenuItems.ITEMS]) if (partial && typeof partial[k] === 'boolean') next[k] = partial[k];
+    change('app', { menu: { ...settings.app.menu, ...next } }, () => ctx.onMenu && ctx.onMenu());
   });
   handle('setProximityLock', (on) => {
     if (typeof on !== 'boolean' || (on && !ctx.proximityLock?.supported)) return;
@@ -342,7 +350,7 @@ function setupIpc(ctx) {
   handle('setModules', (m) => {
     if (!m || typeof m !== 'object') return;
     const Mods = require('../../shared/modules.js');
-    settings.modules = typeof m.restored === 'string' ? Mods.restored(settings.modules, m.restored) : Mods.set(settings.modules, String(m.id), m.on === true, m.wasOn === true);
+    settings.modules = typeof m.restored === 'string' ? Mods.restored(settings.modules, m.restored) : Mods.set(settings.modules, String(m.id), m.on === true, m.wasOn === true, m.gone === true);
     ctx.save();
     ctx.push();
   });

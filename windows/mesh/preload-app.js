@@ -6,6 +6,7 @@ const call = (name) => (...args) => ipcRenderer.invoke(name, ...args);
 
 contextBridge.exposeInMainWorld('macshare', {
   getState: call('getState'),
+  setMenu: call('setMenu'), // the right-click menu's entries
   setLanguage: call('setLanguage'),
   setLook: call('setLook'), // General › Appearance: theme and accent colour
   onState: (fn) => ipcRenderer.on('state', (_e, s) => fn(s)),
@@ -52,6 +53,7 @@ contextBridge.exposeInMainWorld('macshare', {
   removeFromLayout: call('removeFromLayout'),
   devHelperEvent: call('devHelperEvent'), // dev only: the main process has no handler without MACSHARE_DEV_PORT
   setKeys: call('setKeys'),
+  recordPresetKey: call('recordPresetKey'),
   setApp: call('setApp'),
   setProximityLock: call('setProximityLock'),
   setUpdates: call('setUpdates'),

@@ -9,6 +9,78 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## 3.4.0
+
+### New
+- **Arrange the sidebar your way: groups and pages of your own.** Right-click the sidebar for
+  Arrange sidebar and Plugins & Modules. In Arrange, drop one page on another to make a group that
+  opens and closes, or a page that opens them as a grid or a list, each with a name and an icon. The ⋯ menu turns
+  a page off; those turned off are at the bottom.
+- **A sidebar for each kind of device.** At the top of Arrange, pick Android, iPhone, Mac/PC,
+  Android TV or Web. The computer's sidebar has that arrangement while such a device is connected
+  (in Multi-device, picked), and changes with it.
+- **Android and iPhone: a layout for each kind of device.** Arrange has the same picker (Mac/PC,
+  Android, iPhone, TV): the bottom bar and the order follow what is connected. Each phone keeps its
+  own; nothing is synced with the computer.
+- **Plugins & Modules** (Windows, Mac, Linux), in General and the sidebar's right-click menu: one
+  window with a switch for every feature, what's installed, updates, and the plugin store, where every plugin is read before it's listed and signed. Features you don't
+  use can be uninstalled there, or from Arrange's ⋯ menu, and installed again. Plugins loaded by hand
+  are off unless you allow them. The format comes from [@icariantk](https://github.com/icariantk)'s
+  work (#497). With no plugins, nothing runs.
+- **Windows: choose what the right-click menu shows.** Settings › Right-click menu turns off all of
+  TwinDesk's entries, or only some: Send to a device, Share by QR code, Import, Capture, Share
+  folder and the Send to menu.
+- **Home is the first page**, on the computers, Android and iPhone: cards you arrange, for what is
+  connected, away or not there yet. A setup window on the computers' first start connects a device.
+- **Computer apps on the phone**: an Apps page on Android and iPhone opens the computer's apps there;
+  Remote › Share apps on the computer allows it.
+- **Share by QR code**: files, a folder or a text to a phone or computer without TwinDesk.
+- **Keyboard › Key presets**, one-to-one (#514 by [@polang233](https://github.com/polang233)) and in Multi-device.
+- **Mac: connect to a phone that lets computers connect**, also over Bluetooth, and trackpad gestures
+  act on the phone (#525 by [@lbonini94](https://github.com/lbonini94)).
+- **Multi-device: a live microphone can follow the computer in use** (#520 by [@hughesyadaddy](https://github.com/hughesyadaddy)).
+  Off at first.
+- **Linux, Sway: Extend** adds a screen sized to the phone (#557 by [@sandikodev](https://github.com/sandikodev)).
+- **Cursor portals: export and import a computer's portals** by display name (#532 by [@pengusto](https://github.com/pengusto)).
+- **Polish** (#533 by [@brzuchal](https://github.com/brzuchal)), **Punjabi** (#513 by [@kaileyventures](https://github.com/kaileyventures)) and **Italian**
+  (#531, #570 by [@albanobattistella](https://github.com/albanobattistella)).
+
+### Fixed
+- **Windows 11: TwinDesk was in “Show more options” twice.** The older entry goes once the
+  Windows 11 one is there; it stays where that one can't be installed.
+- **Windows 10: macshare-calls.exe crashed** (#571): calls on the PC need Windows 11, and TwinDesk
+  says so now. Thanks to [@ABDO-TECK](https://github.com/ABDO-TECK).
+- **Windows: Hangul, Hanja and Kana keys reach the other PC** (#565). Thanks to
+  [@purnyee](https://github.com/purnyee).
+- **Windows: the PC's own language switch counts again** (#519): letters of an alphabet that is
+  installed on the PC follow the layout picked there. Keyboard › Always type the other keyboard's
+  letters brings the old way back. Thanks to [@vppoulis](https://github.com/vppoulis).
+- **Windows: a removed screen could stay behind Extend**, and the pointer went into it (#528).
+  Thanks to [@caliban511](https://github.com/caliban511).
+- **Microphone: “Live into CABLE Input” while it played on the speakers** (#492): the output is
+  tried again, and the page says when it can't be used. Thanks to [@RicardoMiles](https://github.com/RicardoMiles).
+- **Verification codes in Chinese and Japanese texts are found** (#516), also right after a colon.
+  Thanks to [@Gallatnt](https://github.com/Gallatnt).
+- **Android: a big file transfer no longer closes its own connection** (#496, #327): while files
+  move, both ends wait 30 seconds for an answer, not 8. Thanks to [@SUZQC](https://github.com/SUZQC)
+  and [@nxbeeeel](https://github.com/nxbeeeel).
+- **Linux: Extend and every Fix work when the desktop starts TwinDesk without the right to ask for
+  a password** (#515, Deepin). Thanks to [@edulagsys](https://github.com/edulagsys).
+- **Linux: touch on a phone or tablet used as a second screen landed on the main one** (#573) on
+  Wayland and GNOME: with several screens, one finger is the mouse there. Share
+  screen › Multitouch with several displays keeps real touch. Thanks to
+  [@fish-out-water](https://github.com/fish-out-water).
+- **macOS 27: trackpad swipes from the other Mac open Mission Control again** (#529, #530 by [@pengusto](https://github.com/pengusto)).
+- **Cursor portals find their display again when the system renumbers displays** (#548, #549 by [@pengusto](https://github.com/pengusto)).
+- **Multi-device map: a device's monitors stay put when one comes or goes** (#521, #522 by [@icariantk](https://github.com/icariantk)).
+- **Crossing on through a middle computer no longer waits** (#518 by [@hughesyadaddy](https://github.com/hughesyadaddy)).
+- **App and phone windows: no black bars after resizing** (#563 by [@atharva9167j](https://github.com/atharva9167j)).
+- **Windows: the pointer stays while a file drop is pending** (#564 by [@tirtadhi](https://github.com/tirtadhi)).
+- **Num Lock goes back to what it was** when a computer isn't driven any more (#568 by [@Velesey](https://github.com/Velesey)).
+- **Phones: a feature switched on from the computer asks the phone for its permission** (#540), and
+  fixes for Android's notification access and app download, phone sessions, Linux windows, logs and
+  packages (#534, #535, #536, #541, #553, #554, #555, #556), all by [@sandikodev](https://github.com/sandikodev).
+
 ## 3.3.5
 
 ### New

@@ -36,8 +36,18 @@ UI.tab({
     const fwCheck = UI.button(t('Check again'), () => api.checkFirewall(), 'small');
     const fwFix = UI.button(t('Fix'), () => api.fixFirewall(), 'small primary');
     const fwRow = UI.row(t('Firewall'), '', [fwPill, fwCheck, fwFix], { literal: true });
-    // Send to: sends files from Explorer (as the Mac's Share menu entry).
-    const sendToRow = UI.row(t('TwinDesk in Send to'), '', [], { literal: true });
+    // Right-click menu (shared/menuitems.js): TwinDesk's entries in File Explorer, all or one by one.
+    const menuSw = {};
+    const menuRow = (k, label, hint) => { menuSw[k] = UI.switch((v) => api.setMenu({ [k]: v }), { label }); return UI.row(label, hint, [menuSw[k]]); };
+    const menuAll = menuRow('on', t('TwinDesk in the right-click menu'), t('On files and folders in File Explorer. Choose what it has:'));
+    const menuRows = [
+      menuRow('send', t('Send files to a device'), ''),
+      menuRow('qr', t('Share by QR code'), t('In Windows 11’s menu')),
+      menuRow('import', t('Import from phone'), t('On folders')),
+      menuRow('capture', t('Capture from phone'), t('On folders')),
+      menuRow('share', t('Share folder'), t('On folders')),
+      menuRow('sendto', t('TwinDesk in Send to'), ''),
+    ];
     const helperPill = el('span', { class: 'pill' });
     const helperRow = UI.row(t('Mouse and keyboard helper'), '', [helperPill]);
     const vddPill = el('span', { class: 'pill' });
@@ -112,7 +122,7 @@ UI.tab({
     const notifyRow = UI.row(t('Task alerts'), '', [UI.button(t('Copy'), () => notifyCmd && api.copyText(notifyCmd), 'small')], { literalHint: true });
     notifyRow.hidden = true;
     const engines = UI.enginesRows(); // Engines in use, while connected (shared/ui-engines.js)
-    const modules = UI.modulesCard ? UI.modulesCard() : { card: null, update() {} }; // General › Modules (shared/ui-modules.js; not in Multi-device)
+    const modules = UI.modulesCard ? UI.modulesCard() : { card: null, update() {} }; // General › Plugins & Modules (shared/ui-modules.js)
     const portable = UI.portableCard ? UI.portableCard() : { card: null, update() {} }; // TwinDesk Portable (shared/ui-portable.js)
     // Debug (shared/ui-debug.js, Multi-device): its page opens from here instead of the sidebar.
     const debugBtn = UI.button(t('Open'), () => UI.go('debug'), 'small');
@@ -146,7 +156,8 @@ UI.tab({
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
       UI.card(t('Overview'), partRows),
-      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, sendToRow]),
+      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow]),
+      UI.card(t('Right-click menu'), [menuAll, ...menuRows]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow, vddRow]),
@@ -216,7 +227,10 @@ UI.tab({
       fwRow.setHint(fw.ok === false ? UI.firewallHint(fw) : '');
       fwCheck.disabled = !!fw.checking;
       fwFix.hidden = fw.checking || fw.ok !== false || !!fw.error;
-      sendToRow.setHint(s.peer ? t('Right-click files › Send to › {device} (TwinDesk)', { device: s.peer.name }) : t('Shows up once a computer is paired'));
+      const menu = (s.app && s.app.menu) || {};
+      for (const k of Object.keys(menuSw)) menuSw[k].set(menu[k] !== false);
+      for (const r of menuRows) r.hidden = menu.on === false;
+      menuRows[menuRows.length - 1].setHint(s.peer ? t('Right-click files › Send to › {device} (TwinDesk)', { device: s.peer.name }) : t('Shows up once a computer is paired'));
       const h = s.kvmState.helper;
       helperPill.textContent = h ? (h === 'starting' ? t('Starting…') : t('Not running')) : t('Running');
       helperPill.className = 'pill ' + (h ? (h === 'starting' ? 'muted' : 'bad') : 'good');
