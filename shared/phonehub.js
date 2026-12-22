@@ -28,6 +28,7 @@ const Hooks = require('./app-hooks.js');
 
 const T = P.T;
 const WHAT = ['calls', 'messages', 'media', 'files'];
+const RUNS = { calls: 'phoneCalls', messages: 'phoneMessages', media: 'phonePhotos', files: 'phoneFiles' }; // the plugin's hook: it runs
 const isPhone = (ctx) => !!ctx && P.isPhoneOs(ctx.os); // an iPhone answers Photos and Files; Calls and Messages it says it can't
 const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
 
@@ -64,6 +65,7 @@ class PhoneHub extends EventEmitter {
         },
         opens: !!m.opens,
       };
+      this._askMissing(); // only now do we know which enabled features still say 'ask'
       this.emit('change');
     });
     // Switched on or off on the phone: this computer keeps the setting.
@@ -91,6 +93,7 @@ class PhoneHub extends EventEmitter {
   started() {
     this.emit('unasked'); // a new connection does not keep the previous Save
     this.state = null;
+    this.asked = new Set(); // a new session may ask again (see _askMissing)
     this.policy();
     this.emit('change');
   }
@@ -98,6 +101,7 @@ class PhoneHub extends EventEmitter {
   stopped() {
     this.emit('unasked'); // Stop: the Save's files may no longer arrive on this session
     this.state = null;
+    this.asked = new Set(); // a new session may ask again (see _askMissing)
     this.emit('change');
   }
 
@@ -106,10 +110,27 @@ class PhoneHub extends EventEmitter {
     const s = this.settings;
     this.server.sendToClient({
       t: T.HUB_POLICY,
-      calls: !!(s.calls && Hooks.call('phoneCalls')), messages: !!(s.messages && Hooks.call('phoneMessages')),
-      media: !!(s.media && Hooks.call('phonePhotos')), files: !!(s.files && Hooks.call('phoneFiles')),
+      calls: !!(s.calls && Hooks.call(RUNS.calls)), messages: !!(s.messages && Hooks.call(RUNS.messages)),
+      media: !!(s.media && Hooks.call(RUNS.media)), files: !!(s.files && Hooks.call(RUNS.files)),
       backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(s.calls && Hooks.call('callSound')), // bt: be this computer's hands-free (the Calls plugin's sound, where it can)
     });
+    this._askMissing();
+  }
+
+  // A feature switched on here (or already on when the phone connects) whose permission was
+  // never granted used to stay silently off on the phone: the policy arrived, nothing asked.
+  // Ask once per feature per session, only after hub.state says perm === 'ask', so already-
+  // granted, unavailable ('none'), partial and older phones (no hub.state) are never prompted.
+  // Only for a feature whose plugin runs; turned on later, its policy goes again and asks then.
+  _askMissing() {
+    if (!this.state) return;
+    if (!this.asked) this.asked = new Set();
+    for (const what of WHAT) {
+      if (!this.settings[what] || !Hooks.call(RUNS[what]) || this.asked.has(what)) continue;
+      if (!this.state[what] || this.state[what].perm !== 'ask') continue;
+      this.asked.add(what);
+      this.server.sendToClient({ t: T.HUB_ASK, what });
+    }
   }
 
   // ---- from the window ----

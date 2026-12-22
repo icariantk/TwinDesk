@@ -62,6 +62,9 @@ const DEFAULT_SETTINGS = {
     driveOther: true,
     beDriven: true,
     resistancePx: 120,
+    crossCooldownMs: require('../shared/protocol.js').KVM_CROSS_COOLDOWN_MS,
+    arrivalGuardMs: require('../shared/protocol.js').KVM_ARRIVAL_GUARD_MS,
+    arrivalGuardPx: require('../shared/protocol.js').KVM_ARRIVAL_GUARD_PX,
     crossingModifier: '', // optional modifier held while leaving this Mac at an edge
     stayFullscreen: false, // #373: the pointer stays while an app is fullscreen
     speed: 1.0,
@@ -99,7 +102,7 @@ const DEFAULT_SETTINGS = {
   ui: { tab: 'overview', setupSkipped: '', setupDone: false, language: '', style: 'glass', theme: 'system', accent: '' }, // style/theme/accent: General › Appearance
   app: { openAtLogin: false, keepAwake: true, keepAwakeAlways: false, hud: true, proximityLock: false, inputProtocol: 'udp', keepPinging: false, localApi: false, lockTogether: false }, // keepAwake, keepAwakeAlways, lockTogether: before the Power plugin (shared/plugins/power), which takes them once // localApi: General › Local API (shared/localapi.js), off // inputProtocol: udp = tdv2 input lane, tcp = tdv1 // hud = popup when switching computers
   updates: { auto: true, notified: '', skipped: '', install: false }, // check GitHub for new releases; notified = last version announced, skipped = version ignored
-  audio: { send: false, receive: false, muteLocal: false, engine: 'helper', volume: 1, phoneMedia: false, micSend: false, micReceive: false, micDevice: '', micOut: '', routes: {}, sync: false }, // Independent, both ways; phoneMedia: a phone's media controls on Overview
+  audio: { send: false, receive: false, muteLocal: false, engine: 'helper', volume: 1, phoneMedia: false, micSend: false, micReceive: false, micDevice: '', micOut: '', micFollow: false, micFollowMs: 2000, routes: {}, sync: false }, // Independent, both ways; phoneMedia: a phone's media controls on Overview
   rezume: require('../shared/rezume-settings.js').DEFAULTS, // ReZume tab (shared/rezume-settings.js; the ReZume plugin): off until turned on; what goes, which ways, where it shows
   remote: { allow: false }, // Remote tab (shared/phone-remote.js): the phone's Remote page moves the pointer and types here
   camera: { on: false, share: false, device: '', virtual: false, rotate: 0, target: 'obs' }, // Camera tab (the Camera plugin, shared/plugins/camera): this Mac's camera to the other computer, off until turned on; virtual: the running camera's picture also goes to the virtual camera (shared/vcam.js); rotate: its picture turned clockwise; target: the virtual camera it feeds, 'obs' (OBS Virtual Camera, the default) or 'twindesk'
@@ -140,6 +143,9 @@ function loadSettings() {
   for (const k of ['wake', 'sharing', 'virtual', 'kvm', 'keys', 'clipboard', 'ui', 'app', 'audio', 'terminal', 'files', 'smb', 'apps', 'receive', 'papps', 'notifs', 'updates', 'phone', 'mount', 'drive', 'hub', 'camera', 'remote', 'web']) out[k] = { ...DEFAULT_SETTINGS[k], ...(s[k] || {}) };
   out.app.proximityLock = out.app.proximityLock === true;
   if (!['', 'Command', 'Control', 'Alt', 'Shift'].includes(out.kvm.crossingModifier)) out.kvm.crossingModifier = '';
+  Object.assign(out.kvm, require('../shared/kvm-cross-timing.js').normalizeCrossTiming(out.kvm));
+  out.keys.modMap = require('../shared/modmap.js').clean(out.keys.modMap, true);
+  out.keys.presets = require('../shared/key-presets').clean(out.keys.presets);
   out.rezume = require('../shared/rezume-settings.js').normalize(s.rezume);
   out.modules = require('../shared/modules.js').normalize(s.modules); // General › Modules
   out.ui.language = require('../shared/i18n.js').savedLanguage(out.ui.language);

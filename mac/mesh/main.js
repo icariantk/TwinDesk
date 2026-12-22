@@ -41,6 +41,7 @@ const { lanType } = require('../../shared/lantype.js'); // Wi-Fi or Ethernet for
 const FolderMenu = require('../../shared/foldermenu.js'); // the file manager's Share this folder
 const path = require('path');
 const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, systemPreferences, Notification, dialog, globalShortcut } = require('electron');
+require('../../shared/wallpaper.js').install(); // Home's This computer card: the desktop picture, small
 
 // ../main.js has set the command-line switches (WebRTC, autoplay) and the user data folder before handing over.
 if (!app.requestSingleInstanceLock()) {
@@ -1269,6 +1270,8 @@ app.whenReady().then(() => {
   Hooks.serve('files', {
     running: (on) => {
       if (!FilesGate.set(on)) return;
+      // Share by QR code (shared/qrshare-host.js), for a device without TwinDesk on this network: with the Files plugin.
+      require('../../shared/qrshare-host.js').setQrShare(on, { win: () => win, saveDir: () => settings.files.folder || app.getPath('downloads'), addresses: () => (state.addresses || []).filter((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a)).slice(0, 4), name: () => id.macName });
       svc.fileClip.apply();
       svc.fileSend.sendPolicy();
       svc.kvm.config();
@@ -1881,6 +1884,8 @@ function askSend() {
   win.webContents.send('sendPick', paths);
 }
 app.on('open-url', (e, url) => {
+  const qrItem = FolderMenu.sendFromUrl(url, 'qr-share'); // Finder › Share by QR code (TwinDesk)
+  if (qrItem !== null) { e.preventDefault(); if (qrItem) require('../../shared/qrshare-host.js').queue(qrItem); return; }
   const item = FolderMenu.sendFromUrl(url);
   if (item !== null) {
     e.preventDefault();

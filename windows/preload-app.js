@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('macshare', {
   setOverview: call('setOverview'),
   setChats: call('setChats'), // Messages: chat apps in one inbox // General › Overview: what it shows
   qrPair: call('qrPair'),
+  wallpaper: call('wallpaper'), // Home: this computer's desktop picture (shared/wallpaper.js)
+  qrShare: call('qrShare'), // File Sharing: Share by QR code (shared/ui-qrshare.js)
   notifReply: call('notifReply'), // answer a phone chat's notification
   adbQr: call('adbQr'), // wireless debugging: pair with a QR code (on / off) // Connection: pair a phone with a QR code
   importCancel: call('importCancel'), // Explorer's Import / Capture from phone: stop // Overview: the other device's controls
@@ -43,6 +45,7 @@ contextBridge.exposeInMainWorld('macshare', {
   moveKvm: call('moveKvm'),
   identifyDisplays: call('identifyDisplays'),
   setKeys: call('setKeys'),
+  recordPresetKey: call('recordPresetKey'),
   setApp: call('setApp'),
   setProximityLock: call('setProximityLock'),
   setUpdates: call('setUpdates'),

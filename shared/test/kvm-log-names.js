@@ -31,7 +31,7 @@ for (const sys of ['windows', 'linux']) {
   Object.assign(m, {
     mode: 'driven', partner: 'r9', hub: { sessions, device: { name: 'AMX' } },
     lanes: { drive: { idle: noop }, active: noop }, helper: { send: noop }, lockKey: { reset: noop }, keys: { reset: noop, refresh: noop },
-    moves: { drop: noop }, _markBusy: noop, _clearAccept: noop, _changed: noop, onChange: noop, locked: false,
+    moves: { drop: noop }, caps: { release: noop, handOver: noop }, _markBusy: noop, _clearAccept: noop, _changed: noop, onChange: noop, locked: false,
   });
   try { m._setMode('home', '{Name} stopped answering'); } catch (_) { /* later steps need more of the app: the log line comes first */ } finally { console.log = log; }
   assert.ok(lines.some((l) => l === '[kvm] driven -> home (partner r9): Ryzen9 stopped answering'), `${sys}: ${lines.join(' | ')}`);

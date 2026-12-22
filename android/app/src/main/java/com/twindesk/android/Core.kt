@@ -39,7 +39,26 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val bleOn get() = store.flag("ble", true)
     val bleWifiOff get() = store.flag("bleWifiOff", true) // General's Turn off Bluetooth on Wi-Fi connections (bleTick)
     // … and PCs that connect to us: this phone advertises (BleServe.kt), as a PC's Bluetooth often can't.
-    val serve = BleServe(ctx, { JSONObject().put("id", store.deviceId).put("name", store.deviceName).put("os", Proto.OS) }, ::changed, ::onServeOpen)
+    // Let computers connect (DialIn.kt): off until the switch is on.
+    val dialIn = DialIn(this)
+    val dialInOn get() = store.flag("dialIn", false)
+    fun setDialIn(on: Boolean) {
+        store.setFlag("dialIn", on)
+        discovery.dialPort = if (on) dialIn.start() else 0.also { dialIn.stop() }
+        discovery.beacon()
+        changed()
+    }
+    // Only one session: not while a computer holds it, a pairing is on, or a phone has it.
+    fun dialInAdmits(): Boolean = dialInOn && !link.connected && link.state != "connecting" && link.pair == null && !peer.connected
+    // A computer dialed this phone: the usual session over the pipe, or pairing when it isn't paired yet.
+    fun onDialed(id: String, port: Int) {
+        stopReturn()
+        resumeUntil = 0
+        val h = store.hosts().find { it.id == id }
+        if (h != null) link.connect(h.copy(address = "127.0.0.1", port = port))
+        else link.startPairing("127.0.0.1", port, tr("Your computer"))
+    }
+    val serve = BleServe(ctx, { JSONObject().put("id", store.deviceId).put("name", store.deviceName).put("os", Proto.OS) }, ::changed, ::onServeOpen, { dialIn.port })
     init {
         link.bleRx = { maxOf(ble.lastDown, serve.lastRx) }
         discovery.onHost = { returnTick(); lateResume() }
@@ -95,6 +114,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val dev = DevCtl(this) // this phone's controls on the computer's Overview, the computer's on the Computer page
     val appList = AppList(this) // the phone's apps, for the pages that pick some (Notifications, Banking apps)
     val bank = BankGuard(this) // a banking app opened: debugging off, and TwinDesk exits (General › Banking apps)
+    val pcApps = PcApps(this) // the computer's apps here, each window in its own window (the Apps page)
     val pcMedia = PcMedia(this) // what plays on the computer: the Media page and a media notification here
     val debugLog = DebugLog(this) // this app's own log, kept in files, for the computers' Debug (shared/phone-debug.js)
     val taskAlerts = TaskAlerts(this) // terminal task alerts from the computer (TaskAlerts.kt, docs/local-api.md)
@@ -105,7 +125,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // shown and its features hear nothing from the computer.
     val modulesAtStart: Set<String> = Modules.off(store)
     fun moduleOn(id: String) = id in Modules.FIXED || id !in modulesAtStart
-    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, screen, macSound, shortcuts, kvm, remote, hub, share, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog)
+    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog)
         .filter { f ->
             when (f) {
                 clip, fclip -> moduleOn("clipboard")
@@ -117,6 +137,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 sound, macSound -> moduleOn("sound")
                 hub -> listOf("calls", "messages", "photos", "fileaccess").any(::moduleOn)
                 deck -> moduleOn("deck")
+                pcApps -> moduleOn("apps")
                 else -> true
             }
         }
@@ -132,6 +153,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         if (started || store.flag("exited", false)) return
         started = true
         discovery.start()
+        if (dialInOn) discovery.dialPort = dialIn.start()
         bg.scheduleWithFixedDelay({ runCatching { returnTick() }.onFailure { Log.e("TwinDesk", "reconnect", it) } }, 3, 3, TimeUnit.SECONDS)
         runCatching { peer.start() }.onFailure { Log.e("TwinDesk", "peer", it) }
         Notify.channels(ctx)
@@ -442,7 +464,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 val port = blePipe(f.id)
                 if (link.pair?.phase != "connecting" || link.pair?.port != 0) return@execute // cancelled meanwhile
                 if (port != null) { stopReturn(); link.startPairing("127.0.0.1", port, f.name, viaBle = true) }
-                else link.pairUnreachable(tr("{name} didn’t answer over Bluetooth. Open TwinDesk on it, or put both on the same Wi-Fi, then Pair again.", "name" to f.name))
+                else link.pairUnreachable(tr("No answer from {name} over Bluetooth. Open TwinDesk on it or use the same Wi-Fi, then pair again.", "name" to f.name))
             }
             return
         }

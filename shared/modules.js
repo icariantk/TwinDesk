@@ -14,6 +14,8 @@
   // id, the sidebar pages it holds (every app's ids: the Mac's share/receive are the PC's and
   // Linux's pc-mac/mac-pc), and the page scripts that only it needs (any of `of` on loads one).
   const LIST = [
+    { id: 'home', label: 'Home', pages: ['home'] }, // off: TwinDesk opens to Connection (shared/ui-home.js)
+    { id: 'explore', label: 'Explore', pages: ['explore'] }, // off: no Explore page, card or preview (shared/ui-explore.js)
     { id: 'cursor', label: 'Cursor', pages: ['cursor'] },
     { id: 'keyboard', label: 'Keyboard', pages: ['keyboard'] },
     { id: 'multi', label: 'Multi-device', pages: ['multi'] },
@@ -23,7 +25,7 @@
   // Page scripts (basenames) that only modules use: loaded when any of the modules is on.
   const SCRIPTS = {
     'kvm-geom.js': ['cursor'], 'kvm-map-ui.js': ['cursor'], 'cursor-portals.js': ['cursor'], 'ui-cursor-portals.js': ['cursor'], 'ui-cursor.js': ['cursor'], 'mesh-intro.js': ['cursor', 'multi'],
-    'ui-keyboard.js': ['keyboard'],
+    'ui-keyboard.js': ['keyboard'], 'key-presets.js': ['keyboard'], 'ui-key-presets.js': ['keyboard'],
     'ui-multi.js': ['multi'],
   };
   const IDS = LIST.map((m) => m.id);

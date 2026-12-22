@@ -304,6 +304,11 @@ P.on('sms.new', (m) => {});        // each ctx.toWindow({t: 'sms.new', …})
 
 A plugin added by hand never has window code: its page is data (above).
 
+A core page that links to, lists or previews a plugin's page (Home, Explore, the first-start setup) asks
+`UI.pageOff('<page id>', s)` first (shared/ui-kinds.js): true while the plugin that page belongs to is off. It then
+leaves the entry out, or opens Plugins instead. `UI.pagePlugin(id)` says which plugin that is, from `TdPlugin.owners`.
+Plugins and every `plugin-<id>` page stay in the sidebar with nothing connected.
+
 ### The Deck
 
 With `deck`, a plugin runs tiles, fills the Deck's state and answers widgets' taps, on every Deck of this

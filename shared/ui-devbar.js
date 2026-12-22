@@ -15,7 +15,7 @@
   const t = (text, vars) => (window.I18n ? window.I18n.t(text, vars) : String(text).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m)));
   const LISTS = ['phones', 'pcs', 'webdevs'];
   // Pages about no other device: This computer is lit while one of them is open.
-  const SELF_PAGES = ['general', 'about', 'connection', 'setup', 'debug', 'plugins', 'activity'];
+  const SELF_PAGES = ['home', 'explore', 'general', 'about', 'connection', 'setup', 'debug', 'plugins', 'activity'];
   const mk = (tag, cls, attrs = {}) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -102,6 +102,8 @@
     next = mk('button', 'devbar-arrow next', { type: 'button', 'aria-label': t('Scroll right'), title: t('Scroll right') });
     next.textContent = '›';
     strip = mk('div', 'devbar-strip');
+    // The device away (shared/ui-focus.js) first; its places are made here, so they're in the strip whenever it draws.
+    strip.append(mk('div', '', { id: 'focus-slot' }));
     for (const id of LISTS) { const l = document.getElementById(id); if (l) strip.append(l); }
     bar.append(self, prev, strip, next);
     content.prepend(bar);

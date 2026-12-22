@@ -328,6 +328,8 @@ namespace MacShare
 #endif
                         capture.ResistancePx = Json.Num(c, "resistancePx", 120);
                         capture.CooldownMs = (int)Json.Num(c, "cooldownMs", 250);
+                        capture.ArrivalGuardMs = (int)Json.Num(c, "arrivalGuardMs", 500);
+                        capture.ArrivalGuardPx = (int)Json.Num(c, "arrivalGuardPx", 8);
                         capture.DwellMs = (int)Json.Num(c, "dwellMs", 150);
                         capture.EdgeZones = Capture.ParseZones(Json.Str(c, "zones", null));
                         capture.HotkeyVks = HotkeyVks(Json.Str(c, "hotkey", "AltRight"));
@@ -430,7 +432,7 @@ namespace MacShare
                     case "wifiLowLatency": c["applied"] = Wlan.Set(Json.Bool(c, "on", false)); break; // Wlan.cs: media streaming mode, no background scans
                     case "displayExtend": c["changed"] = Display.ExtendIfDuplicated(Json.Str(c, "monitor", "")); break;
                     // PC apps on the Mac
-                    case "windows": Async(c, delegate (Dictionary<string, object> r) { r["windows"] = AppWindows.List(); }); return;
+                    case "windows": Async(c, delegate (Dictionary<string, object> r) { r["windows"] = AppWindows.List(Json.Bool(c, "iconic", false)); }); return;
                     // UI Automation for the plugins (Uia.cs): a window's controls, the control at a point, an action on one
                     case "uiaTree": Async(c, delegate (Dictionary<string, object> r) { Uia.Tree(c, r); }); return;
                     case "uiaAt": Async(c, delegate (Dictionary<string, object> r) { Uia.At(c, r); }); return;
