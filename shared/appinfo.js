@@ -5,6 +5,8 @@
 // other side lacks something this one has.
 'use strict';
 
+const Fork = require('./fork.js');
+
 // Features that need TwinDesk on both sides, by the id each side lists. Labels are shown as is
 // (translated by the window or the notification).
 const FEATURES = {
@@ -56,7 +58,7 @@ function clean(a) {
 //   missing: our feature ids they lack (none listed for an unknown one: we can't tell which).
 function check(ours, remote, { phone = false, features = mine() } = {}) {
   const v = remote ? remote.v : '';
-  const c = v ? compare(v, ours) : -1;
+  const c = v ? compare(v, phone ? Fork.phones(ours) : ours) : -1; // the phones' apps are upstream's
   const missing = phone || !remote || !remote.f ? [] : features.filter((k) => !remote.f.includes(k));
   return { version: v, older: c < 0, newer: c > 0, missing };
 }
