@@ -4533,5 +4533,8 @@
   "The plugin list is older than the last one": "Список плагинов старее предыдущего",
   "The download is too large": "Загружаемый файл слишком большой",
   "The download doesn’t match the plugin store": "Загруженный файл не совпадает с магазином плагинов",
-  "The plugin’s file is damaged": "Файл плагина повреждён"
+  "The plugin’s file is damaged": "Файл плагина повреждён",
+  "Plugins TwinDesk has checked: github.com/InukaAsith/twindesk-plugins": "Плагины, проверенные TwinDesk: github.com/InukaAsith/twindesk-plugins",
+  "It isn’t in the plugin store": "Его нет в магазине плагинов",
+  "It asks for more than you were shown. Try again.": "Он запрашивает больше, чем вам показали. Попробуйте ещё раз."
 });

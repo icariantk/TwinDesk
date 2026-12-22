@@ -56,7 +56,7 @@
 
 ## Settings
 
-- `secret: true` on a text setting (a token): kept sealed in plugins.json by the system's keychain where
+- `secret: true` on a text setting (a token): kept sealed in plugins-host.json by the system's keychain where
   there is one; the plugin reads it in the clear, the window never sees it.
 - The app draws settings: on the plugin's page where the page doesn't place them itself (`{ setting: key }`
   rows), else under Settings; for a plugin without a page, on the Plugins page.

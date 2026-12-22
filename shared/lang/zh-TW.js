@@ -4532,5 +4532,8 @@
   "The plugin list is older than the last one": "外掛程式清單比上一次的舊",
   "The download is too large": "下載的檔案過大",
   "The download doesn’t match the plugin store": "下載的內容與外掛程式商店不符",
-  "The plugin’s file is damaged": "外掛程式檔案已損毀"
+  "The plugin’s file is damaged": "外掛程式檔案已損毀",
+  "Plugins TwinDesk has checked: github.com/InukaAsith/twindesk-plugins": "TwinDesk 檢查過的外掛程式：github.com/InukaAsith/twindesk-plugins",
+  "It isn’t in the plugin store": "它不在外掛程式商店中",
+  "It asks for more than you were shown. Try again.": "它要求的權限比向你顯示的更多。請重試。"
 });

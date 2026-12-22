@@ -88,7 +88,7 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 100 && !frameOf(); i++) await delay(50);
     let f = frameOf();
     assert.ok(f, 'the page is loaded in its frame');
-    assert.match(f.url, /^tdplugin:\/\/notes\/ui\/index\.html\?v=1\.0\.0-\d+&scheme=dark$/, 'its address: the version it started as, and the window\'s scheme');
+    assert.match(f.url, /^tdplugin:\/\/notes\/ui\/index\.html\?v=1\.0\.0-\d+&scheme=dark&language=en$/, 'its address: the version it started as, and the window\'s scheme');
     const inFrame = (code) => frameOf().executeJavaScript(code);
     // Polled while the page may still be loading (or loading again): an element not there yet is '', not an error.
     const textOf = (id) => inFrame(`(document.getElementById(${JSON.stringify(id)}) || {}).textContent || ''`).catch(() => '');

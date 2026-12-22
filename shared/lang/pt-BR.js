@@ -4527,5 +4527,8 @@
   "The plugin list is older than the last one": "A lista de plugins é mais antiga que a última",
   "The download is too large": "O download é grande demais",
   "The download doesn’t match the plugin store": "O download não corresponde à loja de plugins",
-  "The plugin’s file is damaged": "O arquivo do plugin está danificado"
+  "The plugin’s file is damaged": "O arquivo do plugin está danificado",
+  "Plugins TwinDesk has checked: github.com/InukaAsith/twindesk-plugins": "Plugins verificados pelo TwinDesk: github.com/InukaAsith/twindesk-plugins",
+  "It isn’t in the plugin store": "Ele não está na loja de plugins",
+  "It asks for more than you were shown. Try again.": "Ele pede mais do que foi mostrado a você. Tente novamente."
 });

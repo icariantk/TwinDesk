@@ -40,7 +40,7 @@ const host = { plugins: new Map([['notes', plugin()], ['cards', { m: { id: 'card
 const get = (url, h = host) => F.respond(h, url);
 
 let r = get('tdplugin://notes/ui/index.html');
-assert.deepStrictEqual([r.status, r.headers['content-type'], String(r.body)], [200, 'text/html; charset=utf-8', '<!doctype html><script src="app.js"></script>']);
+assert.deepStrictEqual([r.status, r.headers['content-type'], String(r.body)], [200, 'text/html; charset=utf-8', '<!doctype html><script src="/_td/page.js"></script><script src="app.js"></script>'], 'the helper put in: this page doesn’t load it');
 const policy = r.headers['content-security-policy'];
 for (const part of ["default-src 'none'", "script-src tdplugin://notes 'unsafe-inline'", "connect-src 'none'", "frame-src 'none'", "form-action 'none'", "base-uri 'none'", "object-src 'none'", "worker-src 'none'"]) {
   assert.ok(policy.includes(part), `its policy: ${part}`);

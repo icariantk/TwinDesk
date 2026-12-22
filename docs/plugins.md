@@ -22,7 +22,7 @@ part that's built.
 - **Added by the person:** `<TwinDesk's folder>/plugins/<id>/` (Plugins › Add plugins › Install a
   plugin copies a folder there; Open shows it). Always off until switched on. A bundled plugin's id
   can't be taken by an added one.
-- **What's on, and the settings:** `<TwinDesk's folder>/plugins.json`. A plugin's own files go in
+- **What's on, and the settings:** `<TwinDesk's folder>/plugins-host.json`. A plugin's own files go in
   `ctx.dataDir()` (`<TwinDesk's folder>/plugin-data/<id>/`).
 
 A plugin has two switches. **Enabled**, on the Plugins page, puts its page in the sidebar; disabled, the
@@ -35,6 +35,26 @@ Switching a plugin on or off takes effect at once. Pages are registered when the
 page, so when the set of plugin pages changes (a plugin with a page installed, received through the mesh,
 loaded by the Agent, or removed) the window loads again with the new list (`onPages` in
 `shared/plugin-host.js`). A folder copied in by hand shows after a restart.
+
+## The plugin store, and plugins made for upstream's TwinDesk
+
+Upstream's TwinDesk (3.4.0 on) runs plugins too, with a runner made from an early version of this one and a
+[store](https://github.com/InukaAsith/twindesk-plugins). The manifest and the messages between computers are the
+same, so its plugins run here, and talk to the same plugin on a computer with upstream's TwinDesk.
+
+- **Plugins › Plugin store** (`shared/plugin-shop.js`): *Browse* asks for the list, never before. The checks are
+  upstream's own file, `shared/plugin-store.js`: the list's Ed25519 signature, no list older than the last one seen,
+  and each download's SHA-256. What a plugin asks for is said before *Install* and, if a new version asks for more,
+  before *Update*; the host refuses anything beyond that. One from the store is on once installed.
+- **Updates** are looked for only when something came from the store and *Check for updates* is on. Nothing updates by itself.
+- A plugin of the same name that comes with TwinDesk, or that you added, isn't offered or replaced.
+- A `.tdplugin` file (*Load a plugin*) is installed like a folder: off, and without updates.
+- **The settings file is our own** (`plugins-host.json`). Up to 3.4.0 it was `plugins.json`, the name upstream uses for a
+  file with another shape. The first start takes over what's there, ours or upstream's, leaves it as it was and keeps
+  a copy (`plugins.json.before-3.4.1`), so going from one TwinDesk to the other loses nothing.
+- **Kept in step with upstream:** `plugin-store.js` is taken as it is at each merge, `shared/plugins-app.js` and
+  `plugins-window.*` (its window and loader) aren't: two hosts would run the same plugins twice. When upstream's `ctx`
+  gains something, ours gets it too; `shared/test/plugin-shop.js` runs a plugin that uses each of those.
 
 ## What a plugin carries
 
@@ -69,7 +89,7 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 |---|---|---|---|---|---|
 | `peer` | `ctx.peer` — the same plugin on the other devices | ✓ | ✓ | ✓ | — |
 | `page` | a sidebar page (set by `page` in the manifest) | ✓ | ✓ | ✓ | — |
-| `notify` | `ctx.notify(title, body)` | ✓ | ✓ | ✓ | — |
+| `notify` | `ctx.notify(title, body, onClick)` | ✓ | ✓ | ✓ | — |
 | `open` | `ctx.open(url or absolute path)` | ✓ | ✓ | ✓ | — |
 | `files` | `ctx.pickFiles()` → paths | ✓ | ✓ | ✓ | — |
 | `clipboard` | `await ctx.clipboard.read()`, `.write(text)` | ✓ | ✓ | ✓ | — |
@@ -161,7 +181,7 @@ and returns its values; data that isn't a setting goes in its `dataDir()` (the a
 `$enabled: false` keeps it off when it was a module switched off in General › Modules (`shared/plugins/power`:
 `app.keepAwake` → `awake`, `wake.peers` → `wake.json`).
 
-A `secret` text setting (a password, a token) is kept sealed in plugins.json by the system's keychain
+A `secret` text setting (a password, a token) is kept sealed in plugins-host.json by the system's keychain
 where Electron has one (shared/seal.js); the plugin reads it in the clear, the window never sees it.
 
 Settings are drawn for you: on the plugin's page (where its page doesn't place them itself), or on the
@@ -198,6 +218,8 @@ functions, clears its timers and forgets its handlers.
 | `ctx.log(...)` | into TwinDesk's log, as `[plugin <id>]` |
 | `ctx.dataDir()` | its own folder for files, made on first use |
 | `ctx.settings()`, `ctx.save({key: value})`, `ctx.onSettings(fn(values))` | its settings |
+| `ctx.secret.get(key)`, `ctx.secret.set(key, text)` | a password or token it got itself, sealed by the system's keychain, never in a view (`''` when none; set `''` to forget) |
+| `ctx.openPage()` | TwinDesk's window on its own page (a page, or `notify`) |
 | `ctx.handle(op, fn(args) → value)` | an action: the page's buttons, `/v1/plugins/<id>/<op>` with `localApi` |
 | `ctx.page(fn() → cards)`, `ctx.refresh()` | its page, read again with every state push; refresh() pushes now |
 | `ctx.state(fn() → value)` | its part of the window's state, `state.plugins.state[id]`, read with every push: what its window scripts draw |
@@ -278,6 +300,7 @@ cards and settings, for what cards can't do (an editor, a board). Any plugin may
   `TwinDesk.call(op, args)` runs one of its own plugin's ops as its buttons do (an op name, at most 256 KB
   of arguments), `TwinDesk.onState(fn)` gets its `ctx.state()`, `TwinDesk.theme` the app's colours as
   `--td-*` variables; the frame's height follows its content. Messages are taken from its own frame only.
+  A page that doesn't load the helper gets it put in, before its own scripts: one made for upstream's window.
 - It's loaded again when the plugin is (`since`, the time it started, in its URL), and gone while it's off.
 - Its colour scheme is the window's, on the frame and on the page (`scheme=` in its URL, set by the helper
   before it draws, then with each theme): when they differ, Chromium paints the page's canvas opaque, white

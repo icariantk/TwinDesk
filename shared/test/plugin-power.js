@@ -181,7 +181,7 @@ async function pluginTest() {
   assert.strictEqual(view(A).bundled, true);
   assert.deepStrictEqual(view(A).values, { awake: 'always', lockTogether: true }, 'settings taken from settings.json');
   assert.deepStrictEqual(view(B).values, { awake: 'connected', lockTogether: true });
-  const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'a', 'plugins.json'), 'utf8'));
+  const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'a', 'plugins-host.json'), 'utf8'));
   assert.deepStrictEqual(saved.settings.power, { awake: 'always', lockTogether: true });
 
   // Keep the display awake: Always holds it with nothing connected; While connected, only with a computer.

@@ -353,7 +353,7 @@
     return out;
   }
 
-  const api = { API, CAPS, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, MAX_BIN, ID, OP, compare, satisfies, manifest, tool, shortcut, fit, settings, value, page, actions };
+  const api = { API, CAPS, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, MAX_BIN, ID, OP, SEMVER, compare, satisfies, manifest, tool, shortcut, fit, settings, value, page, actions };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TdPlugins = api;
 })(typeof window !== 'undefined' ? window : globalThis);

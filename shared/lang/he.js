@@ -4524,5 +4524,8 @@
   "The plugin list is older than the last one": "רשימת התוספים ישנה מהרשימה האחרונה",
   "The download is too large": "ההורדה גדולה מדי",
   "The download doesn’t match the plugin store": "ההורדה לא תואמת לחנות התוספים",
-  "The plugin’s file is damaged": "קובץ התוסף פגום"
+  "The plugin’s file is damaged": "קובץ התוסף פגום",
+  "Plugins TwinDesk has checked: github.com/InukaAsith/twindesk-plugins": "תוספים ש־TwinDesk בדק: github.com/InukaAsith/twindesk-plugins",
+  "It isn’t in the plugin store": "הוא לא נמצא בחנות התוספים",
+  "It asks for more than you were shown. Try again.": "הוא מבקש יותר ממה שהוצג לך. נסה שוב."
 });

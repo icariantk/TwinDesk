@@ -3,7 +3,7 @@
 // the Keychain on a Mac, DPAPI on Windows, the Secret Service on Linux), else kept as is.
 //   seal(text)   → 'enc:<base64>' | 'plain:<text>' | '' (nothing to keep)
 //   unseal(v)    → the text; '' when it can't be opened (another user's or computer's). A value without
-//                  either prefix is taken as it was written before sealing (plugins' secrets in plugins.json).
+//                  either prefix is taken as it was written before sealing (plugins' secrets in plugins-host.json).
 // What the Deck's OBS password and GitHub token used (settings.deckObs.pass, settings.deckGitHub), so those
 // open here too; plugins' secret settings are kept this way (shared/plugin-host.js).
 'use strict';

@@ -14,6 +14,8 @@ and every `ctx.onStop` function, clears its timers and forgets its handlers.
 | `ctx.log(...)` | into TwinDesk's log as `[plugin <id>]` |
 | `ctx.dataDir()` | its own folder for files (`<TwinDesk's folder>/plugin-data/<id>/`), made on first use |
 | `ctx.settings()`, `ctx.save({k: v})`, `ctx.onSettings(fn)` | its settings |
+| `ctx.secret.get(key)`, `ctx.secret.set(key, text)` | a token it got itself: sealed by the system's keychain, in no view |
+| `ctx.openPage()` | TwinDesk's window on its own page |
 | `ctx.handle(op, fn(args, fromDevice?) → value)` | an action: page buttons and switches, the Local API, tools |
 | `ctx.page(fn() → cards)`, `ctx.refresh()` | its page (read again on every state push); refresh pushes now |
 | `ctx.state(fn() → value)` | its part of the window's state (`state.plugins.state[id]`), for bundled window scripts |
@@ -32,7 +34,7 @@ and every `ctx.onStop` function, clears its timers and forgets its handlers.
 |---|---|---|---|---|
 | `peer` | `ctx.peer`: `devices()` → `[{id, name, os, has, version}]`; `send(to \| '*', op, data)` → count; `ask(to, op, data, ms?)` → Promise (10 s default); `on(op, fn(data, from))`; `onChange(fn)` | ✓ | ✓ | ✓ |
 | `page` | a sidebar page (from the manifest's `page`) | ✓ | ✓ | ✓ |
-| `notify` | `ctx.notify(title, body)` | ✓ | ✓ | ✓ |
+| `notify` | `ctx.notify(title, body, onClick)` | ✓ | ✓ | ✓ |
 | `open` | `ctx.open(url or absolute path)` (web pages and files) | ✓ | ✓ | ✓ |
 | `files` | `ctx.pickFiles()` → paths | ✓ | ✓ | ✓ |
 | `clipboard` | `await ctx.clipboard.read()`, `.write(text)` | ✓ | ✓ | ✓ |

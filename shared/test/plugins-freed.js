@@ -65,7 +65,7 @@ async function everyPlugin() {
   for (const s of SERVICES) Hooks.serve(s, stub(s));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-freed-'));
   const off = Object.fromEntries(ids.map((id) => [id, false]));
-  fs.writeFileSync(path.join(dir, 'plugins.json'), JSON.stringify({ on: off, enabled: off, settings: {} }));
+  fs.writeFileSync(path.join(dir, 'plugins-host.json'), JSON.stringify({ on: off, enabled: off, settings: {} }));
   const electron = stub('electron');
   const h = new PluginHost({ system: 'linux', version: '3.3.4', bundledDir: BUNDLED, userDir: path.join(dir, 'user'), dataDir: dir, services: { electron, legacy: () => null, settingsChange: () => true }, push() {}, log() {} });
   h.start();

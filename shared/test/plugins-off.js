@@ -47,7 +47,7 @@ function host(name, system) {
   const dir = path.join(tmp, name);
   fs.mkdirSync(dir, { recursive: true });
   const off = Object.fromEntries(ids.map((id) => [id, false]));
-  fs.writeFileSync(path.join(dir, 'plugins.json'), JSON.stringify({ on: off, enabled: off, settings: {} }));
+  fs.writeFileSync(path.join(dir, 'plugins-host.json'), JSON.stringify({ on: off, enabled: off, settings: {} }));
   return new PluginHost({ system, version: '3.3.4', bundledDir: BUNDLED, userDir: path.join(dir, 'user'), dataDir: dir, services: {}, push() {}, log: quiet });
 }
 

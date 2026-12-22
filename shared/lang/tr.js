@@ -4533,5 +4533,8 @@
   "The plugin list is older than the last one": "Eklenti listesi öncekinden eski",
   "The download is too large": "İndirilen dosya çok büyük",
   "The download doesn’t match the plugin store": "İndirilen dosya eklenti mağazasıyla eşleşmiyor",
-  "The plugin’s file is damaged": "Eklenti dosyası bozuk"
+  "The plugin’s file is damaged": "Eklenti dosyası bozuk",
+  "Plugins TwinDesk has checked: github.com/InukaAsith/twindesk-plugins": "TwinDesk’in incelediği eklentiler: github.com/InukaAsith/twindesk-plugins",
+  "It isn’t in the plugin store": "Eklenti mağazasında yok",
+  "It asks for more than you were shown. Try again.": "Size gösterilenden fazlasını istiyor. Tekrar deneyin."
 });
