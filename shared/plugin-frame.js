@@ -9,7 +9,8 @@
 // The page talks to its plugin only through the window (postMessage), with the helper it loads from
 // tdplugin://<id>/_td/page.js: TwinDesk.call(op, args) runs one of its plugin's ctx.handle ops (as its
 // buttons do), TwinDesk.onState(fn) gets its ctx.state(), TwinDesk.theme its colours; its height follows
-// its content.
+// its content. A page that doesn't load it (one made for upstream's Plugins window, where TwinDesk is just
+// there) gets it put in.
 //
 //   register()          before the app is ready (each main.js, both modes): the scheme, standard and secure
 //   handle(host)        after: its files served from the host's plugins (shared/plugin-host.js start())
@@ -89,6 +90,14 @@ const HELPER = `// TwinDesk's page helper (shared/plugin-frame.js): this page ta
 })();
 `;
 
+// The helper before any script of the page's own.
+function withHelper(html) {
+  const tag = '<script src="/_td/page.js"></script>';
+  const m = /<head(\s[^>]*)?>/i.exec(html) || /<html(\s[^>]*)?>/i.exec(html) || /^\s*<!doctype[^>]*>/i.exec(html);
+  const at = m ? m.index + m[0].length : 0;
+  return html.slice(0, at) + tag + html.slice(at);
+}
+
 const send = (status, body, type, id) => ({
   status,
   headers: {
@@ -125,7 +134,10 @@ function respond(host, url) {
   try { st = fs.statSync(real); } catch (_) { return send(404, 'not found'); }
   if (!st.isFile()) return send(404, 'not found');
   if (st.size > MAX_FILE) return send(413, 'too large');
-  return send(200, fs.readFileSync(real), type, id);
+  const body = fs.readFileSync(real);
+  // A page made for upstream's Plugins window finds TwinDesk there without loading the helper: given it here.
+  if (rel === p.m.page.html && !body.includes('_td/page.js')) return send(200, withHelper(body.toString('utf8')), type, id);
+  return send(200, body, type, id);
 }
 
 function register() {

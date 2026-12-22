@@ -153,7 +153,7 @@ async function hostTest() {
   const ctx = globalThis.__sec;
   assert.ok(ctx, h.view().list[0].why || h.view().list[0].error);
   await h.act({ do: 'setting', id: 'sec', key: 'token', value: 'ghp_secret' });
-  const kept = JSON.parse(fs.readFileSync(path.join(dir, 'plugins.json'), 'utf8')).settings.sec;
+  const kept = JSON.parse(fs.readFileSync(path.join(dir, 'plugins-host.json'), 'utf8')).settings.sec;
   assert.ok(kept.token.startsWith('enc:') && !JSON.stringify(kept).includes('ghp_secret'), 'sealed at rest');
   assert.deepStrictEqual(Object.keys(kept), ['token'], 'only what was set');
   assert.strictEqual(ctx.settings().token, 'ghp_secret', 'the plugin reads it in the clear');

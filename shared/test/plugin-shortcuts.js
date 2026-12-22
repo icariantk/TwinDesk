@@ -179,7 +179,7 @@ for (const bad of ['M', 'Shift+M', 'Control+Alt', 'Control+Control+M', 'Hyper+M'
   assert.strictEqual(global.__went, 1);
 
   // Kept: a new host on the same folder reads the person's choices.
-  const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'plugins.json'), 'utf8')).shortcuts;
+  const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'plugins-host.json'), 'utf8')).shortcuts;
   assert.deepStrictEqual(saved, { 'sender/send': { device: 'dev-1' }, 'mine/go': { keys: 'Control+Alt+G' } });
 
   // Off: its keys let go (and nothing of its code held by the list).

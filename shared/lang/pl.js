@@ -4522,5 +4522,8 @@
   "The plugin list is older than the last one": "Lista wtyczek jest starsza niż poprzednia",
   "The download is too large": "Pobierany plik jest za duży",
   "The download doesn’t match the plugin store": "Pobrany plik nie zgadza się ze sklepem z wtyczkami",
-  "The plugin’s file is damaged": "Plik wtyczki jest uszkodzony"
+  "The plugin’s file is damaged": "Plik wtyczki jest uszkodzony",
+  "Plugins TwinDesk has checked: github.com/InukaAsith/twindesk-plugins": "Wtyczki sprawdzone przez TwinDesk: github.com/InukaAsith/twindesk-plugins",
+  "It isn’t in the plugin store": "Nie ma jej w sklepie z wtyczkami",
+  "It asks for more than you were shown. Try again.": "Prosi o więcej, niż Ci pokazano. Spróbuj ponownie."
 });

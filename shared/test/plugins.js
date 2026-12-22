@@ -179,8 +179,8 @@ async function meshTest() {
   // Settings: saved through the host, out of range clamped, the plugin hears it.
   assert.deepStrictEqual(await A.act({ do: 'setting', id: 'ping', key: 'every', value: 99999 }), { ok: true });
   assert.strictEqual(A.view().list.find((p) => p.id === 'ping').values.every, 3600);
-  const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'A', 'plugins.json'), 'utf8'));
-  assert.deepStrictEqual(saved, { on: { ping: true }, enabled: { ping: true }, settings: { ping: { every: 3600 } }, grants: {}, grantFor: {}, shortcuts: {}, installs: {} });
+  const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'A', 'plugins-host.json'), 'utf8'));
+  assert.deepStrictEqual(saved, { on: { ping: true }, enabled: { ping: true }, settings: { ping: { every: 3600 } }, grants: {}, grantFor: {}, shortcuts: {}, installs: {}, secrets: {}, store: { plugins: {}, serial: 0 } });
 
   // Enabled (the Plugins page) and on (its page's switch): a page shows once enabled, and runs only
   // while both are; disabled, it stops and its page goes; on again needs nothing more.
@@ -442,7 +442,7 @@ async function toolsTest() {
   assert.ok(shown >= 1, 'Stop updates the indicator');
   assert.deepStrictEqual(TB.inUse(), [], 'and it has nothing left to show');
   assert.strictEqual((await TA.tool('shots', 'shot', 'b', {})).code, 403, 'Stop');
-  assert.ok(!JSON.parse(fs.readFileSync(path.join(tmp, 'TB', 'plugins.json'), 'utf8')).grants.shots, 'saved');
+  assert.ok(!JSON.parse(fs.readFileSync(path.join(tmp, 'TB', 'plugins-host.json'), 'utf8')).grants.shots, 'saved');
 
   // Off on B: A is told it isn't there.
   await TB.act({ do: 'set', id: 'shots', on: false });

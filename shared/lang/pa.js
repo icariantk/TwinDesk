@@ -4522,5 +4522,8 @@
   "The plugin list is older than the last one": "ਪਲੱਗਇਨ ਸੂਚੀ ਪਿਛਲੀ ਸੂਚੀ ਤੋਂ ਪੁਰਾਣੀ ਹੈ",
   "The download is too large": "ਡਾਊਨਲੋਡ ਬਹੁਤ ਵੱਡਾ ਹੈ",
   "The download doesn’t match the plugin store": "ਡਾਊਨਲੋਡ ਪਲੱਗਇਨ ਸਟੋਰ ਨਾਲ ਮੇਲ ਨਹੀਂ ਖਾਂਦਾ",
-  "The plugin’s file is damaged": "ਪਲੱਗਇਨ ਦੀ ਫ਼ਾਈਲ ਖਰਾਬ ਹੈ"
+  "The plugin’s file is damaged": "ਪਲੱਗਇਨ ਦੀ ਫ਼ਾਈਲ ਖਰਾਬ ਹੈ",
+  "Plugins TwinDesk has checked: github.com/InukaAsith/twindesk-plugins": "TwinDesk ਵੱਲੋਂ ਜਾਂਚੇ ਪਲੱਗਇਨ: github.com/InukaAsith/twindesk-plugins",
+  "It isn’t in the plugin store": "ਇਹ ਪਲੱਗਇਨ ਸਟੋਰ ਵਿੱਚ ਨਹੀਂ ਹੈ",
+  "It asks for more than you were shown. Try again.": "ਇਹ ਤੁਹਾਨੂੰ ਦਿਖਾਏ ਗਏ ਨਾਲੋਂ ਵੱਧ ਮੰਗਦਾ ਹੈ। ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ।"
 });

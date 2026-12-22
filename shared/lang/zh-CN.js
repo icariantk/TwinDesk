@@ -4534,5 +4534,8 @@
   "The plugin list is older than the last one": "插件列表比上一次的旧",
   "The download is too large": "下载的文件过大",
   "The download doesn’t match the plugin store": "下载的内容与插件商店不符",
-  "The plugin’s file is damaged": "插件文件已损坏"
+  "The plugin’s file is damaged": "插件文件已损坏",
+  "Plugins TwinDesk has checked: github.com/InukaAsith/twindesk-plugins": "TwinDesk 检查过的插件：github.com/InukaAsith/twindesk-plugins",
+  "It isn’t in the plugin store": "它不在插件商店中",
+  "It asks for more than you were shown. Try again.": "它要求的权限比向你显示的更多。请重试。"
 });

@@ -645,7 +645,7 @@
     // p: the plugin in the state; st: its ctx.state(). The page while it runs (again when it's loaded again).
     frame.update = (p, st) => {
       const want = p && p.running && p.page && p.page.html ? `tdplugin://${pg.id}/${p.page.html}?v=${encodeURIComponent(`${p.version}-${p.since || 0}`)}` : '';
-      if (want !== src) { src = want; frame.hidden = !want; if (want) { scheme(); frame.src = `${want}&scheme=${dark() ? 'dark' : 'light'}`; } else frame.removeAttribute('src'); }
+      if (want !== src) { src = want; frame.hidden = !want; if (want) { scheme(); frame.src = `${want}&scheme=${dark() ? 'dark' : 'light'}&language=${encodeURIComponent(document.documentElement.lang || 'en')}`; } else frame.removeAttribute('src'); }
       if (JSON.stringify(st === undefined ? null : st) !== JSON.stringify(state)) { state = st === undefined ? null : st; to({ t: 'state', state }); }
     };
     frame.hidden = true;
@@ -749,6 +749,47 @@
       const folderRow = UI.row(t('Install a plugin'), t('Pick a plugin’s folder (one with twindesk-plugin.json). It’s copied into TwinDesk and stays off until you switch it on.'), [
         UI.button(t('Choose folder…'), () => call({ do: 'install' }).then((r) => { installNote.set(r && !r.ok && r.error ? r.error : ''); }), 'small primary'),
       ]);
+      const fileRow = UI.row(t('Load a plugin'), '.tdplugin', [
+        UI.button(t('Choose…'), () => call({ do: 'installFile' }).then((r) => { installNote.set(r && !r.ok && r.error ? t(r.error) : ''); }), 'small'),
+      ]);
+      // The plugin store (shared/plugin-shop.js): asked only when Browse is pressed. What a plugin asks for is said
+      // before it's installed, and what a new version asks for on top before it's updated.
+      const storeBox = UI.el('div');
+      const storeNote = UI.note('bad', '', lit);
+      storeNote.hidden = true;
+      storeNote.setAttribute('role', 'status');
+      const storeCall = (a) => call(a).then((r) => { storeNote.set(r && !r.ok && r.error ? t(r.error) : ''); });
+      const asks = (title, lead, needs) => window.confirm([title, ...(needs.length ? ['', lead, ...needs.map((c) => '• ' + t((TP.CAPS[c] || {}).label || c))] : [])].join('\n'));
+      const browse = UI.button(t('Browse'), () => storeCall({ do: 'store' }), 'small');
+      const storeCard = UI.card(t('Plugin store'), [
+        UI.row(t('Plugin store'), t('Plugins TwinDesk has checked: github.com/InukaAsith/twindesk-plugins'), [browse]),
+        storeNote,
+        storeBox,
+      ]);
+      const drawStore = (st) => {
+        browse.disabled = st.asking || !!st.working;
+        browse.textContent = st.asking ? t('Loading…') : t('Browse');
+        const none = (text) => [UI.row(text, '', [], lit)];
+        if (!st.list) { storeBox.replaceChildren(...(st.error && !st.asking ? none(t('The plugin store can’t be reached right now.')) : [])); return; }
+        storeBox.replaceChildren(...(st.list.length ? st.list.map((e) => {
+          const controls = [];
+          if (e.homepage) {
+            const more = UI.button(t('Details'), () => call({ do: 'storePage', id: e.id }), 'small');
+            more.setAttribute('aria-label', `${t('Details')} ${e.name}`);
+            controls.push(more);
+          }
+          if (e.version) {
+            const b = UI.button(st.working === e.id ? t('Installing…') : t('Install'), () => {
+              if (asks(t('Install {name}?', { name: e.name }), t('It asks to:'), e.needs)) storeCall({ do: 'storeInstall', id: e.id, needs: e.needs });
+            }, 'small primary');
+            b.disabled = !!st.working;
+            b.setAttribute('aria-label', `${t('Install')} ${e.name}`);
+            controls.push(b);
+          }
+          const why = e.version ? '' : e.why === 'newer' ? t('Needs a newer TwinDesk') : t('Not available for this computer');
+          return UI.row(e.name, [e.description, [e.version, e.author, e.license].filter(Boolean).join(' · '), why].filter(Boolean).join(' — '), controls, lit);
+        }) : none(t('Everything in the store is installed.'))));
+      };
       const installNote = UI.note('bad', '', lit);
       installNote.hidden = true;
       installNote.setAttribute('role', 'status');
@@ -764,6 +805,7 @@
       ]);
       const add = UI.card(t('Add plugins'), [
         folderRow,
+        fileRow,
         installNote,
         skillsRow,
         skillsNote,
@@ -858,8 +900,9 @@
         const sw = row.querySelector('[role="switch"], input');
         if (sw) sw.focus();
       });
-      body.append(linkNote, list, shortcutsCard, add, systems);
+      body.append(linkNote, list, storeCard, shortcutsCard, add, systems);
       let key = '';
+      let stKey = '';
       let scKey = '';
       return (s) => {
         const v = s && s.plugins;
@@ -867,7 +910,11 @@
         if (linkFor && (v.list.find((p) => p.id === linkFor) || {}).running) { linkFor = ''; linkNote.set(''); }
         const sk = JSON.stringify(v.shortcuts || null) + JSON.stringify(v.list.map((p) => [p.id, p.bundled, p.name]));
         if (sk !== scKey && !recording && !editing(scBox)) keepFocus(scBox, () => { scKey = sk; drawShortcuts(v); });
-        const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.enabled, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : [p.settings, remoteKey(p)]]));
+        storeCard.hidden = fileRow.hidden = !v.store;
+        const stk = JSON.stringify(v.store || null);
+        if (v.store && stk !== stKey) keepFocus(storeBox, () => { stKey = stk; drawStore(v.store); });
+        const working = (v.store && v.store.working) || '';
+        const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.update, p.update && working, p.enabled, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : [p.settings, remoteKey(p)]]));
         if (k !== key && !editing(list)) keepFocus(list, () => {
           key = k;
           const rows = v.list.map((p) => {
@@ -877,12 +924,20 @@
             // A row each: the buttons say whose they are.
             const named = (b, label) => { b.setAttribute('aria-label', label); return b; };
             if (p.page && p.enabled) controls.unshift(named(UI.button(t('Open'), () => UI.go('plugin-' + p.id), 'small'), t('Open {app}', { app: tx(p, p.name) })));
+            if (p.update) {
+              const up = named(UI.button(working === p.id ? t('Updating…') : t('Update'), () => {
+                if (!p.update.needs.length || asks(t('Update {name}?', { name: p.name }), t('The new version also asks to:'), p.update.needs)) storeCall({ do: 'storeInstall', id: p.id, needs: p.update.needs });
+              }, 'small primary'), `${t('Update')} ${p.name}: ${p.update.version}`);
+              up.disabled = !!working;
+              up.title = [p.update.version, p.update.notes].filter(Boolean).join('\n');
+              controls.unshift(up);
+            }
             // Remove deletes its folder and its settings here: asked first.
             if (p.source === 'user') controls.unshift(named(UI.button(t('Remove'), () => {
               if (!window.confirm(t('Remove {name} from this computer? Its files and settings here are deleted. Your other computers keep theirs.', { name: tx(p, p.name) }))) return;
               call({ do: 'remove', id: p.id });
             }, 'small'), t('Remove {name}', { name: tx(p, p.name) })));
-            const meta = `${p.version}${p.author ? ' · ' + p.author : ''}${p.source === 'user' ? ' · ' + t('added by you') : ''}`;
+            const meta = `${p.version}${p.author ? ' · ' + p.author : ''}${p.store ? ' · ' + t('Plugin store') : p.source === 'user' ? ' · ' + t('added by you') : ''}`;
             controls.unshift(UI.el('span', { class: `value${!p.ok || p.error ? ' bad' : p.running ? ' good' : ''}`, text: statusOf(p) }));
             const row = UI.row(tx(p, p.name), [tx(p, p.description), meta, capsText(p)].filter(Boolean).join(' — '), controls, lit);
             row.dataset.plugin = p.id; // an sms: or tel: link while its plugin is off comes here (below)

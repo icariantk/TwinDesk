@@ -182,8 +182,8 @@ const MAIN = (word) => `exports.activate = (ctx) => { ctx.handle('${word}', asyn
     assert.ok((await B.act({ do: 'allowInstall', id: 'hello', device: 'nitro-id', on: false })).ok);
     assert.ok(!B.installsView().some((x) => x.plugin === 'hello'));
     assert.match((await ok('plugin_share', { id: 'hello' })).results[0].error, /not allowed/);
-    // Kept in plugins.json.
-    assert.deepStrictEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(tmp, 'AMX', 'plugins.json'), 'utf8')).installs), ['other']);
+    // Kept in plugins-host.json.
+    assert.deepStrictEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(tmp, 'AMX', 'plugins-host.json'), 'utf8')).installs), ['other']);
 
     // Through Debug's real asks (shared/debug-start.js): nitro asks, the person on the AMX answers For an hour,
     // Permissions lists it, Revoke takes it back; a bundled plugin can't be asked for.

@@ -4,7 +4,7 @@
 //   - a plugin declares its actions in its manifest (actions: [{op, label, keys?, device?}], shared/plugin-model.js);
 //     pressing the key runs its ctx.handle(op) with {device, by: 'shortcut'} while it runs;
 //   - the app adds its own with app({key, label, keys, run}) and setActive(key, on) (Send window, shared/sendwin.js).
-// What the person chose is kept with the plugins' (plugins.json shortcuts: {key: {keys?, device?}}). Default keys
+// What the person chose is kept with the plugins' (plugins-host.json shortcuts: {key: {keys?, device?}}). Default keys
 // hold for the app's and the bundled plugins' actions until changed; a plugin added by hand gets a key only when
 // the person gives it one, so installing one never takes a key from another app.
 //   const s = new Shortcuts({ gs, chosen, save, push, log, t })   gs: Electron's globalShortcut (or a stand-in)

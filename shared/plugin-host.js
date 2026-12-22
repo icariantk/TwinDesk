@@ -7,14 +7,16 @@
 //   Where they are: <app>/shared/plugins/<id>/ (bundled, may be on by default) and
 //   <userData>/plugins/<id>/ (installed by the person, off until switched on). Each folder has a
 //   twindesk-plugin.json and its main .js, which exports activate(ctx) (and may export deactivate()).
-//   What's on and each plugin's settings: <userData>/plugins.json {on: {id: bool}, settings: {id: {…}}}.
+//   What's on and each plugin's settings: <userData>/plugins-host.json {on: {id: bool}, settings: {id: {…}}, …}.
+//   It was plugins.json, which upstream's TwinDesk (3.4.0 on) writes its own way: read once, left as it is.
+//   The store's plugins (shared/plugin-shop.js) are the person's too; store: {plugins: {id: version}, serial}.
 //
 //   const host = new PluginHost({ system, version, bundledDir, userDir, dataDir, services, push })
 //   host.attach({ hub } | { link })        the devices (any time; plugins see none before)
 //   host.start()                           scan, and run what's on
 //   state.plugins = host.view()            with every push
-//   ipc 'plugin' (a) → host.act(a)         {do: set | setting | call | reload | install | remove | folder |
-//                                           grant | grantFor | stopUse}
+//   ipc 'plugin' (a) → host.act(a)         {do: set | setting | call | reload | install | installFile | remove |
+//                                           folder | grant | grantFor | stopUse | store | storePage | storeInstall}
 //   Local API: host.apiList(), host.api(id, op, body), host.tool(id, op, device, args) (agents, MCP)
 //
 // Answers may carry bytes (ctx.bin(data, buffer, mime): a screenshot), and so may questions
@@ -29,7 +31,7 @@
 // Features that came with TwinDesk and moved into a plugin (docs/plugins-proposal.md, 2.1) keep what
 // they had: their own messages (manifest `messages`: the prefixes they own, ctx.wire, so older TwinDesks
 // still understand them), and their settings from settings.json (the plugin's exported migrate(old,
-// {dataDir}), run once, the first time it runs, when plugins.json has none for it). A plugin may put
+// {dataDir}), run once, the first time it runs, when plugins-host.json has none for it). A plugin may put
 // buttons on a device's row in Overview (ctx.devices.actions): host.view().devices, and the apps' own
 // callers reach them with host.deviceRun(device, op) and host.deviceIds(op) (Multi-device's manager wakes
 // a computer through the Power plugin's wake).
@@ -50,7 +52,8 @@ const Quiet = require('./quiet.js');
 const { pairStatus } = require('./plugin-pairs.js');
 const { Shortcuts } = require('./plugin-shortcuts.js');
 
-const FILE = 'plugins.json';
+const FILE = 'plugins-host.json';
+const OLD_FILE = 'plugins.json'; // ours until 3.4.0, upstream's from then on
 const SKILLS_ZIP = 'twindesk-plugin-skills.zip'; // Plugins › Download skills for plugins
 const MANIFEST = 'twindesk-plugin.json';
 const ASK_MS = 10000; // peer.ask(): no answer by then = refused
@@ -172,6 +175,7 @@ class PluginHost {
     this.incoming = new Map(); // "from|plugin|q" -> a question with bytes, its pieces so far
     this.wired = new Set(); // message types ctx.wire listens to on the devices' connection
     this.trails = new Map(); // plugin id -> its last log lines (ctx.plugins: why one being made failed)
+    this.shop = null; // the plugin store (shared/plugin-shop.js), from start()
     this.cfg = this._load();
     // Shortcuts (shared/plugin-shortcuts.js): the running plugins' manifest shortcuts and the app's own, one list.
     this.shortcuts = new Shortcuts({
@@ -646,7 +650,7 @@ class PluginHost {
       id,
       version: p.m.version,
       system: {
-        os: this.system, mesh: this.mesh, version: this.version, api: M.API,
+        os: this.system, arch: process.arch, mesh: this.mesh, version: this.version, api: M.API,
         name: () => { try { return (this.services.name && this.services.name()) || ''; } catch (_) { return ''; } },
         id: () => { try { return (this.services.id && this.services.id()) || ''; } catch (_) { return ''; } }, // this device's id
         language: () => { try { return (this.services.language && this.services.language()) || 'en'; } catch (_) { return 'en'; } }, // the app's
@@ -665,6 +669,17 @@ class PluginHost {
       settings: () => this._values(p),
       save: (partial) => this._setSettings(p, partial),
       onSettings: (fn) => live.onSettings.push(fn),
+      // A password, a token, a session it got itself: sealed by the system's keychain (shared/seal.js), in no
+      // view, setting or state. get(key) → text ('' when none), set(key, text) ('' forgets it).
+      secret: {
+        get: (key) => Seal.unseal((this.cfg.secrets[id] || {})[String(key)] || ''),
+        set: (key, text) => {
+          const mine = this.cfg.secrets[id] || (this.cfg.secrets[id] = {});
+          if (text) mine[String(key).slice(0, 100)] = Seal.seal(String(text)); else delete mine[String(key)];
+          if (!Object.keys(mine).length) delete this.cfg.secrets[id];
+          this._save();
+        },
+      },
       handle: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.handlers.set(op, fn); },
       page: (fn) => { if (typeof fn === 'function') live.page = fn; },
       // Its part of the window's state (state.plugins.state[id]), read again with every push: what its
@@ -683,7 +698,13 @@ class PluginHost {
       onRevoke: (fn) => { if (typeof fn === 'function') live.onRevoke.push(fn); },
     };
     if (can('peer')) ctx.peer = this._peerApi(p);
-    if (can('notify') && this.services.notify) ctx.notify = (title, body) => this.services.notify(String(title || p.m.name).slice(0, 100), String(body || '').slice(0, 300));
+    if (can('notify') && this.services.notify) {
+      // onClick(): the notification was clicked, while the plugin still runs.
+      ctx.notify = (title, body, onClick) => this.services.notify(String(title || p.m.name).slice(0, 100), String(body || '').slice(0, 300),
+        ...(typeof onClick === 'function' ? [() => { if (p.live === live) this._safe(p, onClick); }] : []));
+    }
+    // TwinDesk's window on this plugin's own page (from its notification).
+    if (p.m.page && (can('notify') || can('page')) && this.services.openPage) ctx.openPage = () => { if (p.live === live) this.services.openPage(`plugin-${id}`); };
     if (can('open') && this.services.open) {
       // Web pages and files; a bundled plugin's own schemes (manifest schemes: spotify) too.
       ctx.open = (target) => {
@@ -930,7 +951,7 @@ class PluginHost {
     return true;
   }
 
-  // A plugin's settings in the clear: its secret ones are kept sealed (shared/seal.js) in plugins.json.
+  // A plugin's settings in the clear: its secret ones are kept sealed (shared/seal.js) in plugins-host.json.
   _values(p) {
     return M.settings(p.m, this._open(p, this.cfg.settings[p.m.id]));
   }
@@ -1109,6 +1130,22 @@ class PluginHost {
         this.stopUse(p);
         return { ok: true };
       case 'install': return this.install(typeof a.path === 'string' ? a.path : this.services.pickFolder ? await this.services.pickFolder() : '');
+      case 'installFile': { // a .tdplugin file (the store's format)
+        const f = typeof a.path === 'string' ? a.path : this.services.pickPackage ? await this.services.pickPackage() : '';
+        return f && this.shop ? this.shop.installFile(f) : { ok: false, error: '' };
+      }
+      case 'store': // the store's list, asked for now (Browse)
+        if (!this.shop) return { ok: false };
+        await this.shop.refresh();
+        return { ok: !this.shop.error, error: this.shop.error };
+      case 'storePage': { // its page on the web, as the signed list says (https only: plugin-store.js pick)
+        const e = this.shop && (this.shop.list || []).find((x) => x.id === a.id);
+        if (!e || !e.homepage || !this.services.open) return { ok: false };
+        this.services.open(e.homepage);
+        return { ok: true };
+      }
+      case 'storeInstall': // install or update; needs: what the person was told it asks for
+        return this.shop && M.ID.test(a.id || '') ? this.shop.install(a.id, a.needs) : { ok: false, error: '' };
       case 'skills': return this.saveSkills(typeof a.path === 'string' ? a.path : this.services.saveFile ? await this.services.saveFile(SKILLS_ZIP, [{ name: 'Zip', extensions: ['zip'] }]) : '');
       case 'remove': return this.remove(p);
       default: return null;
@@ -1129,26 +1166,45 @@ class PluginHost {
     return { ok: true, path: to };
   }
 
-  // A plugin's folder (one with twindesk-plugin.json) copied into the person's plugins, off.
-  install(from) {
+  // A plugin's folder (one with twindesk-plugin.json) copied into the person's plugins, off. From the store
+  // (shared/plugin-shop.js): remembered as its own, and on the first time (on). The copy is made beside the one
+  // there and swapped in, so a copy that fails leaves the old one, still running.
+  install(from, { store = false, on = false } = {}) {
     if (!from || !this.userDir) return { ok: false, error: '' };
     let raw;
     try { raw = JSON.parse(fs.readFileSync(path.join(from, MANIFEST), 'utf8')); } catch (_) { return { ok: false, error: `No ${MANIFEST} in that folder` }; }
     const r = M.manifest(raw);
     if (!r.ok) return { ok: false, error: r.why };
-    const had = this.plugins.get(r.m.id);
-    if (had && had.source === 'bundled') return { ok: false, error: `${r.m.id} comes with TwinDesk` };
-    const to = path.join(this.userDir, r.m.id);
+    const { id } = r.m;
+    const had = this.plugins.get(id);
+    if (had && had.source === 'bundled') return { ok: false, error: `${id} comes with TwinDesk` };
+    const to = path.join(this.userDir, id);
     if (path.resolve(from) === path.resolve(to)) return { ok: false, error: 'Already installed' };
-    if (had) this._stop(had);
+    const fresh = path.join(this.userDir, `.new-${id}`); // names with a dot aren't looked at (scan)
+    const old = path.join(this.userDir, `.old-${id}`);
+    const gone = (d) => { try { fs.rmSync(d, { recursive: true, force: true }); } catch (_) { /* next time */ } };
+    let moved = false;
     try {
       fs.mkdirSync(this.userDir, { recursive: true });
-      fs.rmSync(to, { recursive: true, force: true });
-      fs.cpSync(from, to, { recursive: true, filter: (src) => !/[\\/](node_modules[\\/]\.cache|\.git)([\\/]|$)/.test(src) });
-    } catch (e) { return { ok: false, error: errText(e) }; }
+      gone(fresh);
+      gone(old);
+      fs.cpSync(from, fresh, { recursive: true, filter: (src) => !/[\\/](node_modules[\\/]\.cache|\.git)([\\/]|$)/.test(src) });
+      if (had) this._stop(had);
+      if (fs.existsSync(to)) { fs.renameSync(to, old); moved = true; }
+      fs.renameSync(fresh, to);
+    } catch (e) {
+      if (moved && !fs.existsSync(to)) try { fs.renameSync(old, to); } catch (x) { this.log(`[plugins] ${id}: ${errText(x)}`); }
+      gone(fresh);
+      this.start(); // the one that was there runs again
+      return { ok: false, error: errText(e), code: e.code || '' };
+    }
+    gone(old);
+    if (store) this.cfg.store.plugins[id] = r.m.version; else delete this.cfg.store.plugins[id];
+    if (on) { this.cfg.enabled[id] = true; this.cfg.on[id] = true; }
+    this._save();
     this.start(); // what's on stays on: an update of a plugin that was on runs its new version
     this.push();
-    return { ok: true, id: r.m.id, version: r.m.version };
+    return { ok: true, id, version: r.m.version };
   }
 
   // ctx.plugins ('plugins', first-party: the Agent making the person's own plugins with them). Only the
@@ -1361,6 +1417,11 @@ class PluginHost {
     delete this.cfg.settings[p.m.id];
     delete this.cfg.grants[p.m.id];
     delete this.cfg.grantFor[p.m.id];
+    delete this.cfg.secrets[p.m.id];
+    if (this.cfg.store.plugins[p.m.id]) {
+      delete this.cfg.store.plugins[p.m.id];
+      try { fs.rmSync(path.join(this.dataDir, 'plugin-data', p.m.id), { recursive: true, force: true }); } catch (e) { this.log(`[plugins] ${p.m.id}: ${errText(e)}`); }
+    }
     this._save();
     this._pagesChanged();
     this._sayHi();
@@ -1379,7 +1440,7 @@ class PluginHost {
       }
       list.push({
         id: p.m.id, name: p.m.name, version: p.m.version, description: p.m.description, author: p.m.author, homepage: p.m.homepage,
-        source: p.source, bundled: p.m.bundled, enabled: this.enabled(p), on: this.wanted(p), running: !!p.live, since: p.live ? p.live.since : 0, ok: p.fit.ok, why: p.fit.why, error: p.error,
+        source: p.source, bundled: p.m.bundled, ...(this.cfg.store.plugins[p.m.id] ? { store: true, update: this.shop ? this.shop.updateOf(p) : null } : {}), enabled: this.enabled(p), on: this.wanted(p), running: !!p.live, since: p.live ? p.live.since : 0, ok: p.fit.ok, why: p.fit.why, error: p.error,
         needs: p.m.needs, wants: p.m.wants, granted: p.fit.granted, page: p.m.page, places: p.m.places, pair: p.m.pair, settings: p.m.settings, values, cards,
         devices: [...this.peers.values()].filter((pl) => pl[p.m.id]).length,
         tools: p.m.tools.map((t) => ({ op: t.op, description: t.description, remote: t.remote })),
@@ -1395,7 +1456,7 @@ class PluginHost {
     }
     // pairs: whether each plugin works with each device (pairsView), for the device bar's pages (shared/ui-pairbar.js).
     const known = this.net ? this.net.ids().map((id) => ({ id, name: this._nameOf(id), os: this.net.info(id).os || '' })) : [];
-    return { system: this.system, mesh: this.mesh, api: M.API, folder: this.userDir, list, devices: this._actions(), state, pairs: this.net ? this.pairsView() : { devices: [] }, shortcuts: { list: this.shortcuts.view(known), devices: known } };
+    return { system: this.system, mesh: this.mesh, api: M.API, folder: this.userDir, list, ...(this.shop ? { store: this.shop.view() } : {}), devices: this._actions(), state, pairs: this.net ? this.pairsView() : { devices: [] }, shortcuts: { list: this.shortcuts.view(known), devices: known } };
   }
 
   // Other devices and this plugin's remote tools: who may, who uses them now, who was refused.
@@ -1475,11 +1536,53 @@ class PluginHost {
     }
   }
 
-  // ---- plugins.json ----
+  // ---- plugins-host.json ----
 
   _load() {
-    try {
-      const v = JSON.parse(fs.readFileSync(path.join(this.dataDir, FILE), 'utf8'));
+    const none = () => ({ on: {}, enabled: {}, settings: {}, grants: {}, grantFor: {}, shortcuts: {}, installs: {}, secrets: {}, store: { plugins: {}, serial: 0 } });
+    if (!this.dataDir) return none();
+    const file = path.join(this.dataDir, FILE);
+    let text = null;
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') this.log(`[plugins] ${FILE}: ${errText(e)}`); }
+    if (text !== null) {
+      try { return this._clean(JSON.parse(text)) || none(); } catch (e) {
+        // Kept beside it, not written over by the next save.
+        try { fs.renameSync(file, `${file}.damaged`); } catch (_) { /* stays */ }
+        this.log(`[plugins] ${FILE} can’t be read (kept as ${FILE}.damaged): ${errText(e)}`);
+        return none();
+      }
+    }
+    return this._loadOld() || none();
+  }
+
+  // The first start with a file of our own: from plugins.json, ours (with what's on, grants, shortcuts) or the
+  // one upstream's TwinDesk wrote ({installed: {id: {on, source, version}}, settings, secrets}). It stays as it was,
+  // for the TwinDesk that wrote it, and a copy is kept: upstream's writes over ours.
+  _loadOld() {
+    const old = path.join(this.dataDir, OLD_FILE);
+    let v;
+    try { v = JSON.parse(fs.readFileSync(old, 'utf8')); } catch (_) { return null; }
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const theirs = v.installed && typeof v.installed === 'object' ? v.installed : null;
+    if (theirs) {
+      v = { ...v, on: { ...v.on }, enabled: { ...v.enabled }, store: { plugins: {}, serial: v.serial } };
+      for (const [id, x] of Object.entries(theirs)) {
+        if (!x || typeof x !== 'object') continue;
+        const on = x.on === true && (x.source === 'store' || v.manual === true);
+        if (!(id in v.on)) v.on[id] = on;
+        if (!(id in v.enabled)) v.enabled[id] = on;
+        if (x.source === 'store' && typeof x.version === 'string') v.store.plugins[id] = x.version;
+      }
+    }
+    const cfg = this._clean(v);
+    try { fs.copyFileSync(old, path.join(this.dataDir, `${OLD_FILE}.before-3.4.1`), fs.constants.COPYFILE_EXCL); } catch (e) { if (e.code !== 'EEXIST') this.log(`[plugins] ${OLD_FILE}: ${errText(e)}`); }
+    this._save(cfg);
+    this.log(`[plugins] settings taken from ${OLD_FILE} into ${FILE}${theirs ? ' (it was upstream’s)' : ''}`);
+    return cfg;
+  }
+
+  _clean(v) {
+    {
       const on = {};
       for (const [k, b] of Object.entries((v && v.on) || {})) if (M.ID.test(k) && typeof b === 'boolean') on[k] = b;
       const enabled = {};
@@ -1509,15 +1612,27 @@ class PluginHost {
         installs[k] = {};
         for (const [d, until] of Object.entries(g).slice(0, 50)) if (d.length <= 100 && Number.isFinite(until)) installs[k][d] = until;
       }
-      return { on, enabled, settings, grants, grantFor, shortcuts, installs };
-    } catch (_) {
-      return { on: {}, enabled: {}, settings: {}, grants: {}, grantFor: {}, shortcuts: {}, installs: {} };
+      const secrets = {};
+      for (const [k, x] of Object.entries((v && v.secrets) || {})) {
+        if (!M.ID.test(k) || !x || typeof x !== 'object') continue;
+        const mine = Object.entries(x).filter(([, sealed]) => typeof sealed === 'string' && sealed);
+        if (mine.length) secrets[k] = Object.fromEntries(mine);
+      }
+      const from = (v && v.store) || {};
+      const store = { plugins: {}, serial: Number.isSafeInteger(from.serial) && from.serial > 0 ? from.serial : 0 };
+      for (const [k, x] of Object.entries(from.plugins || {})) if (M.ID.test(k) && typeof x === 'string') store.plugins[k] = x.slice(0, 40);
+      return { on, enabled, settings, grants, grantFor, shortcuts, installs, secrets, store };
     }
   }
 
-  _save() {
+  // Written beside it and swapped in: a crash halfway leaves the one there.
+  _save(cfg = this.cfg) {
     if (!this.dataDir) return;
-    try { fs.writeFileSync(path.join(this.dataDir, FILE), JSON.stringify(this.cfg, null, 2) + '\n', { mode: 0o600 }); } catch (e) { this.log('[plugins] ' + errText(e)); }
+    const file = path.join(this.dataDir, FILE);
+    try {
+      fs.writeFileSync(`${file}.tmp`, JSON.stringify(cfg, null, 2) + '\n', { mode: 0o600 });
+      fs.renameSync(`${file}.tmp`, file);
+    } catch (e) { this.log('[plugins] ' + errText(e)); }
   }
 }
 
@@ -1527,11 +1642,13 @@ function electronServices(getWin, o = {}) {
   const { dialog, shell, Notification, clipboard } = require('electron');
   const parent = () => { const w = getWin(); return w && !w.isDestroyed() ? w : undefined; };
   return {
-    notify: (title, body) => { try { new Notification({ title, body }).show(); } catch (_) { /* none */ } },
+    notify: (title, body, onClick) => { try { const n = new Notification({ title, body }); if (onClick) n.on('click', onClick); n.show(); } catch (_) { /* none */ } },
+    openPage: (page) => { const w = parent(); if (w) { w.show(); w.focus(); w.webContents.send('go', page); } }, // ctx.openPage
     open: (target) => (/^https?:\/\//i.test(target) ? shell.openExternal(target) : path.isAbsolute(target) ? shell.openPath(target) : Promise.resolve('')),
     openLink: (target) => shell.openExternal(target), // a scheme the plugin's manifest names (ctx.open checks it)
     pick: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openFile', 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
     pickFolder: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openDirectory'] }); return r.canceled ? '' : r.filePaths[0] || ''; },
+    pickPackage: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openFile'], filters: [{ name: 'TwinDesk plugin', extensions: ['tdplugin'] }] }); return r.canceled ? '' : r.filePaths[0] || ''; },
     saveFile: async (name, filters) => { // a place to save a file (Downloads by default)
       let dir = '';
       try { dir = require('electron').app.getPath('downloads'); } catch (_) { /* none */ }
@@ -1632,7 +1749,7 @@ function electronIndicator(host, { open } = {}) {
 
 // Everything at once: the host, the window's 'plugin' call, stopping at quit. o: {system, push, hub | link,
 // helper?(), busy?(), legacy?() → the app's settings, t?(text, vars) → in the app's language, name?() → this computer's name, address?() → the
-// address TwinDesk gives out first, retry?() → reach paired devices again now}.
+// address TwinDesk gives out first, retry?() → reach paired devices again now, updates?() → may look for updates by itself}.
 function start(o, getWin) {
   const { app, ipcMain } = require('electron');
   const host = new PluginHost({
@@ -1658,7 +1775,13 @@ function start(o, getWin) {
     w.loadURL(url.toString());
   };
   host.indicator = electronIndicator(host, { open: () => { const w = getWin(); if (w && !w.isDestroyed()) { w.show(); w.focus(); } } });
-  app.on('before-quit', () => { host.stopAll(); host.services.power.stop(); });
+  const { Shop } = require('./plugin-shop.js');
+  // A dev checkout may try another store (tools/build.js of twindesk-plugins makes one); a built app never does.
+  const env = process.env;
+  const store = !app.isPackaged && env.TWINDESK_PLUGIN_STORE ? { base: env.TWINDESK_PLUGIN_STORE, minSerial: 0, ...(env.TWINDESK_PLUGIN_KEY ? { key: env.TWINDESK_PLUGIN_KEY } : {}) } : {};
+  host.shop = new Shop(host, { fetch: (url, x) => require('electron').net.fetch(url, x), store, ...(o.updates ? { updates: o.updates } : {}) });
+  host.shop.start();
+  app.on('before-quit', () => { host.shop.stop(); host.stopAll(); host.services.power.stop(); });
   app.on('will-quit', () => host.shortcuts.stop());
   host.start();
   if (o.hub || o.link) host.attach(o);
