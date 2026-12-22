@@ -578,7 +578,7 @@ class PluginHost {
         // Started: its state now (one that waited for the app has none at the push that said it runs, and its
         // tabs may show only with it: the sidebar's animation waits for this one, shared/ui-plugin-moves.js).
         if (p.live === live) this.push();
-      }, (e) => this._fail(p, e));
+      }, (e) => { if (p.live === live) this._fail(p, e); }); // else it's off, or on again: not the new one's failure
       this.log(`[plugins] ${p.m.id} ${p.m.version} on (${p.fit.granted.join(', ') || 'no capabilities'})`);
       this._trail(p.m.id, `on, ${p.m.version}`);
       if (p.m.shortcuts.length) this._syncShortcuts();
@@ -641,7 +641,10 @@ class PluginHost {
     const id = p.m.id;
     const live = p.live;
     const can = (c) => p.fit.granted.includes(c);
+    // Turned off while it was still starting (an async activate): what it asks for after that isn't kept.
+    const gone = () => p.live !== live;
     const timer = (set, clear) => (ms, fn) => {
+      if (gone()) return () => {};
       const t = set(() => { if (set === setTimeout) live.timers.delete(t); this._safe(p, fn); }, Math.max(set === setInterval ? MIN_EVERY_MS : 0, Number(ms) || 0));
       live.timers.add(t);
       return () => { clear(t); live.timers.delete(t); };
@@ -688,7 +691,7 @@ class PluginHost {
       refresh: () => this.push(),
       every: timer(setInterval, clearInterval),
       after: timer(setTimeout, clearTimeout),
-      onStop: (fn) => { if (typeof fn === 'function') live.stops.push(fn); },
+      onStop: (fn) => { if (typeof fn !== 'function') return; if (gone()) this._safe(p, fn); else live.stops.push(fn); },
       // An answer with bytes (a tool's or peer.on()'s): {data, bin, mime} at the other end, an image in MCP.
       bin: (data, buf, mime = 'application/octet-stream') => {
         if (!Buffer.isBuffer(buf)) throw new Error('ctx.bin: a Buffer');
