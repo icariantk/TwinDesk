@@ -43,6 +43,13 @@
     seg.set(get(START) === 'connection' ? 'connection' : 'home');
     return UI.row(tr('Open TwinDesk to'), tr('While nothing is connected'), [seg.el]);
   };
+  // Connect to a paired phone when it's nearby (shared/autophone.js), off at first.
+  UI.autoPhoneRow = () => {
+    const sw = UI.switch((v) => UI.api.setNet({ autoPhone: v }), { label: tr('Connect to a paired phone when it’s nearby') });
+    const row = UI.row(tr('Connect to a paired phone when it’s nearby'), tr('On the same network, with a current TwinDesk on the phone. A phone you disconnect stays disconnected.'), [sw]);
+    row.update = (s) => sw.set(!!(s.net && s.net.autoPhone));
+    return row;
+  };
   let opened = false; // the first time Home shows at start: Connection instead, if that's the choice
 
   // Pieces: a card (a title, an optional line, its rows), a row that opens something, a device row.
@@ -65,6 +72,7 @@
       const t = g && [...g.querySelectorAll('.card-title')].find((x) => /Bluetooth/i.test(x.textContent));
       const box = t && t.closest('.card-wrap');
       if (!box) return;
+      if (UI.reveal) UI.reveal(box);
       box.scrollIntoView({ block: 'start', behavior: 'smooth' });
       box.classList.add('search-hit');
       setTimeout(() => box.classList.remove('search-hit'), 1600);
@@ -163,6 +171,7 @@
       const pic = el('div', { class: 'hm-wall' }, [icon('laptop', 28)]);
       const name = el('b', { class: 'hm-me-name' });
       const kind = el('small', { class: 'hm-me-kind', text: tr(/^Mac/.test(navigator.platform) ? 'Mac' : /Win/.test(navigator.platform) ? 'Windows PC' : 'Linux PC') });
+      const ip = el('small', { class: 'hm-me-kind hm-me-ip', attrs: { 'data-literal': '' } }); // the address others reach it at, as on Connection
       // On the right, as a figure: Discoverable, On this network; a click opens Network and Bluetooth.
       const disc = el('button', { class: 'hm-disc' }, [el('span', { class: 'hm-tile' }, [icon('link')]),
         el('span', { class: 'hm-t' }, [el('small', { text: tr('Discoverable') }), el('b', { class: 'hm-disc-v' }), el('small', { class: 'hm-disc-s' })]), icon('next', 14)]);
@@ -190,8 +199,8 @@
           pic.replaceChildren(img);
         }, () => {});
       };
-      return { el: el('section', { class: 'card hm-card hm-me' }, [pic, el('div', { class: 'hm-me-t' }, [name, kind]), disc]),
-        paint: (s) => { name.textContent = me(s); where(s); wall(); } };
+      return { el: el('section', { class: 'card hm-card hm-me' }, [pic, el('div', { class: 'hm-me-t' }, [name, kind, ip]), disc]),
+        paint: (s) => { name.textContent = me(s); ip.textContent = (s && s.addresses && s.addresses[0]) || tr('No network'); where(s); wall(); } };
     } },
     nearby: { name: 'Nearby devices', group: 'Connect', make() {
       const list = deviceList('all', 'Looking for devices…');

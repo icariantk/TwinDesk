@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The sidebar's arrangement, as data: the pages' order, groups (open and close in the sidebar), pages
 // the person made (a grid or list that opens other pages), spaces and separators. One per kind of
-// device connected (shared/ui-arrange.js, localStorage):
+// device connected, and one for nothing connected (shared/ui-arrange.js, localStorage):
 //   ['overview', '|', '||', { k: 'group' | 'page', id: 'x-1a2b', name, icon, view: 'grid' | 'list', items: ['camera'] }]
 // '|' a space, '||' a separator. A page that isn't named keeps its default place. CommonJS in tests,
 // a plain <script> in the window (window.NavLayout).
@@ -14,7 +14,7 @@
   const ICONS = ['folder', 'apps', 'deck', 'explore', 'overview', 'display', 'phone', 'multi', 'link', 'globe', 'cursor', 'keyboard', 'remote',
     'message', 'call', 'bell', 'photo', 'camera', 'audio', 'files', 'doc', 'clipboard', 'activity', 'terminal', 'rezume', 'pin', 'general'];
 
-  const PAGE_ID = /^[a-z0-9][a-z0-9-]{0,39}$/i;
+  const PAGE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/i; // a plugin's page: p-<plugin>-<id> (shared/plugin-model.js), up to 63
   const OWN_ID = /^x-[a-z0-9]{1,16}$/;
   const isPageId = (x) => typeof x === 'string' && PAGE_ID.test(x) && !OWN_ID.test(x);
   const newId = () => 'x-' + Math.random().toString(36).slice(2, 10).padEnd(4, '0');

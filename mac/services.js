@@ -26,7 +26,7 @@ const { FileClip } = require('./fclip');
 const { AppSend } = require('./appsend');
 const store = require('./store');
 
-function startServices({ server, getSettings, pushState, onHelperReady, clipboardPair }) {
+function startServices({ server, getSettings, pushState, shown = () => true, onHelperReady, clipboardPair }) {
   const s = getSettings;
   server.setMaxListeners(50); // one 'client'/'closed' listener per feature
   const helper = new Helper();
@@ -62,8 +62,11 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
 
   const clipboard = new Clipboard(server, helper, s, clipboardPair);
   clipboard.switchedOff = true; // until the Clipboard plugin turns it on (Hooks 'clipboard')
-  const drop = new Drop({ server, helper, displays, getSettings: s });
-  const fileSend = new FileSend(server, s, { outboxFile: require('path').join(require('electron').app.getPath('userData'), 'outbox.json') });
+  // The queue of files, both ways (File Sharing › Transfers, shared/transfers.js).
+  const transfers = require('../shared/transfers.js').setup({ data: require('electron').app.getPath('userData'), shell: require('electron').shell, onChange: pushState, shown });
+  const drop = new Drop({ server, helper, displays, getSettings: s, tx: transfers.tx, partials: transfers.partials });
+  const fileSend = new FileSend(server, s, { outboxFile: require('path').join(require('electron').app.getPath('userData'), 'outbox.json'), tx: transfers.tx });
+  const fileQueue = transfers.list(fileSend, () => [drop]);
   kvm = new Kvm({ server, helper, getSettings: s, clipboard, input, drop, fileSend });
   require('../shared/applog.js').linkStats(() => kvm.linkSample()); // the link's line in the log every 30 s
   const smb = new Smb({ server, helper, getSettings: s, saveSettings: () => store.saveSettings(s()) });
@@ -129,7 +132,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
       appSend.applySettings();
       pcApps.applySettings();
     },
-    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, drop, smb, apps, audio, pcView, pcApps, hub, fileSend, notifs, history, fileClip, appSend,
+    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, drop, smb, apps, audio, pcView, pcApps, hub, fileSend, fileQueue, notifs, history, fileClip, appSend,
     shutdown() {
       pcView.shutdown();
       pcApps.shutdown();

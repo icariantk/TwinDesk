@@ -16,6 +16,8 @@
 //   phoneCalls() → true while the Calls plugin runs (hub.policy calls: the phone sends its calls)
 //   phonePhotos() → true while the Photos plugin runs (hub.policy media: the phone offers its photos)
 //   phoneFiles() → true while the Phone Files plugin runs (hub.policy files: the phone offers its files)
+//   phoneTapped(what, …) → a phone window's tray took this answer, as it asked for it (shared/phonetray.js; there only while a
+//                     tray is open): the page that shares the phone's hub leaves it alone
 //   phoneCallNow() → the call going on (the Calls plugin's), or null: Multi-device keeps that phone while it lasts
 //   phoneBattery(what, …) → Notifications' battery and disconnect alerts hear the phones through the mains: ('begin', ctx),
 //                     ('end', ctx, quiet) (quiet: TwinDesk quitting, no disconnect alert), ('info', phone.info, ctx),

@@ -111,6 +111,15 @@ async function plugin() {
   link.emit(`t:${T.MEDIA_LIST}`, { t: T.MEDIA_LIST, items: [] }, { os: 'mac', deviceId: 'pc' });
   assert.deepStrictEqual(c.toWindow.map((m) => [m.t, m.data]), [[T.MEDIA_THUMB, PIC], [T.MEDIA_VIEW, '']]);
 
+  // A phone window's tray asked for it (phoneTapped): not the page's.
+  const untap = Hooks.provide('phoneTapped', 'tray', (m) => m.before === 'tray');
+  link.emit(`t:${T.MEDIA_LIST}`, { t: T.MEDIA_LIST, before: 'tray', items: [] }, phone);
+  assert.strictEqual(c.toWindow.length, 2, 'the tray’s');
+  link.emit(`t:${T.MEDIA_LIST}`, { t: T.MEDIA_LIST, before: '', items: [] }, phone);
+  assert.strictEqual(c.toWindow.length, 3, 'the page’s own');
+  untap();
+  c.toWindow.pop();
+
   // Copy, Share, Open: the picture; negative: what isn't one.
   assert.strictEqual(c.handlers.copyImage({ data: PIC }), true);
   assert.strictEqual(c.handlers.copyImage({ data: 'data:image/png;base64,AAAA' }), false, 'an empty image');

@@ -6,7 +6,8 @@
 // (shared/feature-off.js gatedSettings): while the plugin is off, letting another open this computer's apps, Move
 // windows and Open its apps here read off, so nothing is listed, opened, streamed or moved, and the other side
 // hears so; the settings are kept. ReZume's windows still go. Turned on, the plugin tells the app (ctx.app 'apps'
-// running(v)); the Apps page (linux/, windows/ and mac/ui-apps.js) is there while it runs.
+// running(v)); the Apps page (linux/, windows/ and mac/ui-apps.js) is there while it runs, and so is
+// Share apps on the phone's Apps page (shared/plugins/phone-apps/ui-share.js).
 'use strict';
 
 // General › Modules' Apps switched off before it was a plugin: it stays off.

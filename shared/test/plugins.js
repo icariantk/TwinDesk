@@ -28,12 +28,13 @@ function writePlugin(dir, manifest, main) {
 // ---- the model ----
 
 {
-  const ok = M.manifest({ id: 'obs', name: 'OBS', version: '1.2.0', needs: ['peer', 'nope'], wants: ['peer', 'notify'], page: { title: 'OBS', icon: 'zzz' } });
+  const ok = M.manifest({ id: 'obs', name: 'OBS', version: '1.2.0', needs: ['peer'], wants: ['peer', 'notify', 'nope'], page: { title: 'OBS', icon: 'zzz' } });
   assert.ok(ok.ok, ok.why);
-  assert.deepStrictEqual(ok.m.needs, ['peer', 'page'], 'unknown caps dropped; a page needs page');
-  assert.deepStrictEqual(ok.m.wants, ['notify'], 'a need isn’t a want too');
+  assert.deepStrictEqual(ok.m.needs, ['peer', 'page'], 'a page needs page');
+  assert.deepStrictEqual(ok.m.wants, ['notify'], 'a need isn’t a want too; an unknown want is left out');
   assert.strictEqual(ok.m.page.icon, 'apps', 'unknown icon');
   assert.strictEqual(ok.m.default, false, 'only bundled ones are on by default');
+  assert.match(M.manifest({ id: 'obs', name: 'OBS', version: '1.2.0', needs: ['nope'] }).why, /doesn’t give nope/, 'an unknown need refuses (since 3.4.0)');
   assert.strictEqual(M.manifest({ id: 'x', name: 'X', version: '1.0.0' }).ok, false, 'id too short');
   assert.strictEqual(M.manifest({ id: 'Bad', name: 'X', version: '1.0.0' }).ok, false, 'uppercase id');
   assert.strictEqual(M.manifest({ id: 'abc', name: 'X', version: 'one' }).ok, false, 'version');
@@ -64,7 +65,7 @@ function writePlugin(dir, manifest, main) {
     { key: 'c', type: 'choice', options: [{ value: 'a' }, { value: 'b' }], default: 'z' },
     { key: 'b', type: 'bool' },
     { key: 't', type: 'text', max: 3, default: 'hello' },
-    { key: 'bad', type: 'color' },
+    { key: 'bad', type: 'date' },
   ] }).m;
   assert.deepStrictEqual(s.settings.map((d) => d.key), ['n', 'c', 'b', 't'], 'unknown type dropped');
   assert.deepStrictEqual(M.settings(s, {}), { n: 10, c: 'a', b: false, t: 'hel' }, 'defaults kept in range');
@@ -299,7 +300,7 @@ async function meshTest() {
   assert.deepStrictEqual(await A.act({ do: 'setting', id: 'ping', key: 'every', value: 99999 }), { ok: true });
   assert.strictEqual(A.view().list.find((p) => p.id === 'ping').values.every, 3600);
   const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'A', 'plugins-host.json'), 'utf8'));
-  assert.deepStrictEqual(saved, { on: { ping: true }, enabled: { ping: true }, settings: { ping: { every: 3600 } }, grants: {}, grantFor: {}, shortcuts: {}, installs: {}, secrets: {}, store: { plugins: {}, serial: 0 } });
+  assert.deepStrictEqual(saved, { on: { ping: true }, enabled: { ping: true }, settings: { ping: { every: 3600 } }, grants: {}, grantFor: {}, shortcuts: {}, installs: {}, secrets: {}, access: {}, store: { plugins: {}, serial: 0 } });
 
   // Enabled (the Plugins page) and on (its page's switch): a page shows once enabled, and runs only
   // while both are; disabled, it stops and its page goes; on again needs nothing more.

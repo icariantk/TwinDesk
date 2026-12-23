@@ -88,6 +88,10 @@
     else if (d.type === 'choice') {
       ctl = UI.select(d.options.map((o) => ({ ...o, label: tx(p, o.label) })), (v) => save(v));
       ctl.el.setAttribute('aria-label', tx(p, d.label)); // the row's label isn't tied to it
+    } else if (d.type === 'color') {
+      const el = UI.el('div');
+      let was;
+      ctl = { el, set: (v) => { if (v === was) return; was = v; keepFocus(el, () => el.replaceChildren(PluginRows.swatches({ value: v, options: d.options }, tx(p, d.label), t('Any colour'), save))); }, disable: (off) => { for (const x of el.querySelectorAll('button, input')) x.disabled = off; } };
     } else {
       const input = UI.el('input', { type: d.type === 'number' ? 'number' : d.secret ? 'password' : 'text', spellcheck: false, autocomplete: 'off', attrs: { 'aria-label': tx(p, d.label) } });
       if (d.type === 'number') { input.min = d.min; input.max = d.max; }
@@ -517,7 +521,7 @@
         if (res && !res.ok && res.error) el.title = res.error;
         else if (b.tab && go) go(b.tab);
       });
-    }, b.primary ? 'small primary' : 'small');
+    }, `small${b.primary ? ' primary' : ''}${b.danger ? ' danger' : ''}`);
     return el;
   }
 
@@ -529,6 +533,14 @@
     });
   }
 
+  // A row's other controls (upstream's: a switch, a select, pictures, a slider, an input, a colour, keys, a menu).
+  const more = (p, r) => PluginRows.controls({ ...r, label: tx(p, r.label, r.vars), value: null, button: null, buttons: null }, {
+    t,
+    run: (op, args, confirm) => { if (!confirm || window.confirm(tx(p, confirm))) call({ do: 'call', id: p.id, op, args }); },
+    button: (label, fn, b = {}) => UI.button(tx(p, label), fn, `small${b.primary ? ' primary' : ''}${b.danger ? ' danger' : ''}`),
+    toggle: (label, on, fn, disabled) => { const sw = UI.switch(fn, { label, disabled: disabled || !p.running }); sw.set(on); return sw.el; },
+  });
+
   function cardOf(p, c, i, defs, chats, go) {
     {
       if (c.chat) {
@@ -537,7 +549,7 @@
       }
       const rows = [];
       if (c.note && c.note.text) rows.push(UI.note(c.note.kind, tx(p, c.note.text), lit));
-      for (const r of c.rows) {
+      const rowOf = (r) => {
         let controls = [];
         if (r.value) controls = [UI.el('span', { class: `value${r.value.kind ? ' ' + r.value.kind : ''}`, text: tx(p, r.value.text, r.vars), attrs: { 'data-literal': '' } })];
         else if (r.toggle) {
@@ -546,13 +558,18 @@
           controls = [sw];
         }
         else if (r.button) controls = [opButton(p, r.button, go)];
-        else if (r.buttons) controls = r.buttons.map((b) => opButton(p, b, go));
         else if (r.setting) {
           const d = defs.find((x) => x.key === r.setting);
-          if (d) { const row = settingRow(p, d); row.update(p); rows.push(row); continue; }
+          if (d) { const row = settingRow(p, d); row.update(p); return row; }
         }
-        rows.push(UI.row(tx(p, r.label, r.vars), tx(p, r.hint, r.vars), controls, lit));
-      }
+        if (r.buttons) controls = [...controls, ...r.buttons.map((b) => opButton(p, b, go))];
+        const row = UI.row(tx(p, r.label, r.vars), tx(p, r.hint, r.vars), [...controls, ...more(p, r)], lit);
+        const pic = PluginRows.icon(r);
+        if (pic) row.prepend(pic);
+        return row;
+      };
+      rows.push(...c.rows.map(rowOf));
+      if (c.list) rows.push(UI.el('div', { class: 'plugin-list', attrs: { tabindex: '0', role: 'group', 'aria-label': tx(p, c.title) || p.name } }, c.list.map(rowOf)));
       return UI.card(tx(p, c.title), rows, { cls: 'keep-on' });
     }
   }
@@ -594,6 +611,21 @@
   // What the card shows, without what changes at every use or refusal (when, and Last): drawn again each time, a
   // plugin that keeps asking would take its switches and Stop from under the pointer.
   const remoteKey = (p) => (p.grants ? [p.running, p.grantFor, p.grants, p.use && p.use.now && p.use.name, wasRefused(p) && p.refused.name] : null);
+
+  // Which of the other computers' own copy of it gets through to this one (ctx.peer): all, unless the person says otherwise.
+  function accessCard(p) {
+    if (!p.access) return null;
+    const rows = p.access.map((d) => {
+      const sel = UI.select([{ value: 'always', label: t('Always allowed') }, { value: 'hour', label: t('For an hour') }, { value: 'no', label: t('Not allowed') }], (how) => call({ do: 'allow', id: p.id, device: d.id, how }));
+      sel.el.setAttribute('aria-label', d.name);
+      sel.el.classList.add('local-setting');
+      sel.set(d.how);
+      const hint = [d.away ? t('Not connected') : '', d.until ? t('Allowed until {time}', { time: new Date(d.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }) : ''].filter(Boolean).join(' · ');
+      return UI.row(d.name, hint, [sel], lit);
+    });
+    return UI.card(t('Other computers'), [UI.note('info', t('Which of your computers may use {name} on this one. All of them, unless you change it.', { name: p.name }), lit),
+      ...(rows.length ? rows : [UI.row(t('No other computer connected'), '')])]);
+  }
 
   // What a plugin asked for, in words.
   const capsText = (p) => {
@@ -714,8 +746,8 @@
           if (!p) { box.replaceChildren(); chats.clear(); key = ''; remoteWas = ''; return; }
           // A chat changes in place (below), so only the other cards count here, and writing in a chat
           // doesn't hold them back.
-          const k = JSON.stringify([p.running, p.cards.map((c) => (c.chat ? 'chat' : c)), p.settings, remoteKey(p)]);
-          const typing = editing(box) && !document.activeElement.closest('.pchat');
+          const k = JSON.stringify([p.running, p.cards.map((c) => (c.chat ? 'chat' : c)), p.settings, remoteKey(p), p.access]);
+          const typing = (editing(box) || PluginRows.busy(box)) && !document.activeElement.closest('.pchat');
           if (k !== key && !typing) keepFocus(box, () => {
             key = k;
             const shown = new Set(p.cards.flatMap((c) => [...c.rows.map((r) => r.setting).filter(Boolean), ...(c.hide || [])]));
@@ -723,9 +755,10 @@
             const rk = JSON.stringify(remoteKey(p));
             if (rk !== remoteWas) { remote = remoteCard(p); remoteWas = rk; } // the same: stays where it is while the others change
             for (const i of [...chats.keys()]) if (!(p.cards[i] && p.cards[i].chat)) chats.delete(i);
-            const own = [...(remote ? [remote] : []), ...(rest.length ? [UI.card(t('Settings'), rest)] : [])];
+            const access = accessCard(p);
+            const own = [...(remote ? [remote] : []), ...(access ? [access] : []), ...(rest.length ? [UI.card(t('Settings'), rest)] : [])];
             for (const n of own) n.dataset.pwin = '1';
-            const nodes = [...(remote ? [remote] : []), ...cardsOf(p, p.settings, chats, go), ...(rest.length ? [own[own.length - 1]] : [])];
+            const nodes = [...(remote ? [remote] : []), ...cardsOf(p, p.settings, chats, go), ...(access ? [access] : []), ...(rest.length ? [own[own.length - 1]] : [])];
             const names = [...new Set(p.cards.map((c) => c.tab).filter(Boolean))];
             if (JSON.stringify(names) !== JSON.stringify(tabs)) {
               tabs = names;
@@ -926,7 +959,7 @@
         const stk = JSON.stringify(v.store || null);
         if (v.store && stk !== stKey) keepFocus(storeBox, () => { stKey = stk; drawStore(v.store); });
         const working = (v.store && v.store.working) || '';
-        const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.update, p.update && working, p.enabled, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : [p.settings, remoteKey(p)]]));
+        const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.update, p.update && working, p.enabled, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : [p.settings, remoteKey(p), p.access], p.adds, s.look && s.look.style]));
         if (k !== key && !editing(list)) keepFocus(list, () => {
           key = k;
           const rows = v.list.map((p) => {
@@ -936,6 +969,13 @@
             // A row each: the buttons say whose they are.
             const named = (b, label) => { b.setAttribute('aria-label', label); return b; };
             if (p.page && p.enabled) controls.unshift(named(UI.button(t('Open'), () => UI.go('plugin-' + p.id), 'small'), t('Open {app}', { app: tx(p, p.name) })));
+            else if (p.adds && p.adds.pages.length && p.enabled) controls.unshift(named(UI.button(t('Open'), () => UI.go(p.adds.pages[0]), 'small'), t('Open {app}', { app: tx(p, p.name) })));
+            for (const th of p.running && p.adds ? p.adds.themes : []) { // its themes: also in General › Appearance › Style
+              const using = !!(s.look && s.look.style === th.id);
+              const use = UI.button(using ? t('In use') : t('Use'), () => call({ do: 'theme', theme: th.id }), 'small');
+              use.disabled = using;
+              controls.unshift(named(use, `${t('Use')} ${th.name}`));
+            }
             if (p.update) {
               const up = named(UI.button(working === p.id ? t('Updating…') : t('Update'), () => {
                 if (!p.update.needs.length || asks(t('Update {name}?', { name: p.name }), t('The new version also asks to:'), p.update.needs)) storeCall({ do: 'storeInstall', id: p.id, needs: p.update.needs });
@@ -964,6 +1004,7 @@
               return r;
             }))] : []),
             ...(p.grants ? [remoteCard(p)] : []),
+            ...(p.access && p.access.length ? [accessCard(p)] : []),
           ]);
           list.replaceChildren(UI.card(t('Installed'), rows.length ? rows : [UI.row(t('No plugins yet'), t('Plugins that come with TwinDesk and the ones you add are listed here.'))]), ...own);
         });

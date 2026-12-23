@@ -15,6 +15,10 @@
 //   Photos (media.*: the viewer's Copy, Share and Open)  shared/plugins/photos         phonePhotos
 //   Photo backup                                         shared/plugins/photo-backup   hubBackup (backup)
 //   Phone Files (fs.*, Upload)                           shared/plugins/phone-files    phoneFiles
+//   Back up contacts (contacts.dump)                     shared/plugins/calls          (its own switch on the phone)
+// The phone windows' trays (shared/phonetray.js, the app's) ask the phone for photos and files too: taps, each
+// fn(m) → true when the answer was that tray's. Photos and Phone Files ask first (the phoneTapped hook, given while
+// a tray is open), so their pages don't get it.
 // Internet over USB and the phone's internet here are the Phone internet plugin's; shared folders with the phone,
 // the Phone folders plugin's. They hear the switches as the app's 'settings' event for 'hub'.
 //
@@ -29,14 +33,40 @@ const Hooks = require('./app-hooks.js');
 const T = P.T;
 const WHAT = ['calls', 'messages', 'media', 'files'];
 const RUNS = { calls: 'phoneCalls', messages: 'phoneMessages', media: 'phonePhotos', files: 'phoneFiles' }; // the plugin's hook: it runs
+// What a tray hears, and the switch it's under.
+const TAPPED = { [T.MEDIA_LIST]: 'media', [T.MEDIA_THUMB]: 'media', [T.MEDIA_BACKUP]: 'media', [T.FS_LIST]: 'files', [T.FS_DONE]: 'files' };
 const isPhone = (ctx) => !!ctx && P.isPhoneOs(ctx.os); // an iPhone answers Photos and Files; Calls and Messages it says it can't
 const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
+const picture = (v, max) => (typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= max ? v : '');
+
+// The open trays, and the phoneTapped hook while there is one.
+class Taps extends Set {
+  constructor(hub) {
+    super();
+    this.hub = hub;
+    this.off = null;
+  }
+
+  add(fn) {
+    super.add(fn);
+    if (!this.off) this.off = Hooks.provide('phoneTapped', this.hub, (m) => this.hub.tapped(m));
+    return this;
+  }
+
+  delete(fn) {
+    const had = super.delete(fn);
+    if (!this.size && this.off) { this.off(); this.off = null; }
+    return had;
+  }
+}
 
 class PhoneHub extends EventEmitter {
   constructor({ server, getSettings, save }) {
     super();
     Object.assign(this, { server, getSettings, save });
     this.state = null; // hub.state: the phone's permissions (null: no phone, or one too old to know these)
+    this.taps = new Taps(this); // the phone windows' trays
+    this.told = new WeakMap(); // an answer → whether a tray took it (it's asked by its page's plugin and by this)
 
     server.on('client', (ctx) => isPhone(ctx) && this.started());
     server.on('closed', (ctx) => isPhone(ctx) && this.stopped());
@@ -58,12 +88,13 @@ class PhoneHub extends EventEmitter {
           mms: !!(m.messages && m.messages.mms), // sends pictures and group texts
         },
         media: { perm: perm(m.media), remove: !!(m.media && m.media.remove), backup: !!(m.media && m.media.backup) }, // remove: takes media.delete; backup: media.index, media.has, media.backup
-        files: { perm: perm(m.files) },
+        files: { perm: perm(m.files), one: !!(m.files && m.files.one) }, // one: fs.save takes a batch (one file, quietly)
         bt: {
           allowed: bt.allowed !== false, radio: bt.radio !== false, name: str(bt.name, 100), bonded: bt.bonded === true ? true : bt.bonded === false ? false : null,
           le: !!bt.le, bonding: !!bt.bonding, forget: !!bt.forget, // le: paired over Bluetooth LE only (no calls' sound through it)
         },
         opens: !!m.opens,
+        contacts: m.contacts && typeof m.contacts === 'object' ? { on: !!m.contacts.on, perm: perm(m.contacts) } : null, // Back up contacts, allowed there (null: an app from before it)
       };
       this._askMissing(); // only now do we know which enabled features still say 'ask'
       this.emit('change');
@@ -78,10 +109,34 @@ class PhoneHub extends EventEmitter {
     });
     // Forget on the phone: it forgot this computer (the Calls plugin's sound forgets it too); a Save's exception goes.
     on(T.HUB_BT, (m) => m.unpair && this.emit('unasked'));
+    // The trays hear their answers with or without the page's plugin (a tray's photo comes as Photo backup's do).
+    for (const t of Object.keys(TAPPED)) on(t, (m) => this.tapped(m));
   }
 
   get settings() {
     return this.getSettings().hub;
+  }
+
+  // Whether a feature's plugin runs (a tray's section goes while it doesn't).
+  runs(what) {
+    return !!Hooks.call(RUNS[what]);
+  }
+
+  // The file receiver, which a tray's files come through.
+  receiver() {
+    const app = Hooks.service('phoneLink');
+    return (app && app.receiver && app.receiver()) || null;
+  }
+
+  // An answer of the phone's: true when a tray had asked for it. Every open tray hears it, once.
+  tapped(m) {
+    if (!this.taps.size || !m || !TAPPED[m.t] || !this.settings[TAPPED[m.t]]) return false;
+    if (this.told.has(m)) return this.told.get(m);
+    const clean = 'data' in m ? { ...m, data: picture(m.data, 12e6) } : m; // pictures only
+    let own = false;
+    for (const fn of this.taps) own = fn(clean) || own;
+    this.told.set(m, own);
+    return own;
   }
 
   get phone() {
@@ -115,6 +170,7 @@ class PhoneHub extends EventEmitter {
       backup: !!(s.media && Hooks.call('hubBackup')), bt: !!(s.calls && Hooks.call('callSound')), // bt: be this computer's hands-free (the Calls plugin's sound, where it can)
     });
     this._askMissing();
+    this.emit('policy'); // a plugin turned on or off, or a switch: the trays look again
   }
 
   // A feature switched on here (or already on when the phone connects) whose permission was

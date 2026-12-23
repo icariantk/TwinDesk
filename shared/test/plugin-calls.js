@@ -11,6 +11,11 @@
 //             computer or while switched off aren't passed on; a photo that isn't a picture is dropped; the session
 //             ending ends the call; Calls switched off mid-call ends it; turned off mid-call: 'phoneCall' says it
 //             ended, the window let go, its hooks gone, the phone told; no plugin: the hub tells the phone no calls
+//   quiet     a call the phone's Do Not Disturb keeps silent, followed here: no window, nothing paused; not followed,
+//             answered, or from an older phone app: as any other
+//   contacts  Back up contacts: nothing loaded until its settings are opened or once a day is on; allowed as hub.state
+//             says; now, once a day; turned off part way: it ends, no listener left on the link, nothing asked again;
+//             none served: none
 //   manifest  it fits each system; the module switched off in General › Modules keeps it off; no longer a module
 // Run with: node shared/test/plugin-calls.js
 'use strict';
@@ -194,6 +199,97 @@ async function noWindow() {
   c.stop();
 }
 
+async function quiet() {
+  Hooks._reset();
+  const link = phoneLink();
+  link.current = { os: 'android', deviceId: 'p' };
+  let follow = true;
+  Hooks.serve('phoneLink', { link: () => link, policy() {}, quiet: () => follow });
+  const settings = { hub: { calls: true, callPause: true } };
+  const f = fakes();
+  let pauses = null;
+  f.CallPause = class { constructor(x) { pauses = x.on; } onCall() {} };
+  const c = context(settings);
+  await main.activate(c.ctx, { electron: { BrowserWindow: class {} }, callWin: f.callWin, CallPause: f.CallPause });
+  const say = (m) => link.emit(`t:${T.CALL_STATE}`, { number: '1', ...m }, link.current);
+  say({ state: 'ringing', quiet: true });
+  assert.strictEqual(c.page().call.state, 'ringing', 'the page still shows it');
+  assert.strictEqual(f.wins.length, 0, 'no window');
+  assert.strictEqual(pauses(), false, 'nothing paused');
+  say({ state: 'offhook', quiet: true });
+  assert.strictEqual(f.wins.length, 1, 'answered: a call as any other');
+  assert.strictEqual(pauses(), true);
+  say({ state: 'ringing', quiet: true });
+  assert.strictEqual(f.wins[0].o.quiet(), true, 'the window made before hears it too');
+  say({ state: 'ringing' });
+  assert.strictEqual(pauses(), true, 'one it lets ring');
+  follow = false;
+  say({ state: 'ringing', quiet: true });
+  assert.strictEqual(pauses(), true, 'not followed here');
+  c.stop();
+}
+
+async function contacts() {
+  Hooks._reset();
+  const os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-calls-contacts-'));
+  const link = phoneLink();
+  link.current = { os: 'android', deviceId: 'p', name: 'Pixel' };
+  let hubState = null;
+  Hooks.serve('phoneLink', { link: () => link, policy() {}, hubState: () => hubState, contacts: () => ({ file: path.join(dir, 'contacts-backup.json'), documents: dir }) });
+  const settings = { hub: { calls: false } };
+  const o = { CallPause: fakes().CallPause };
+  const listeners = () => link.listenerCount('t:contacts.dump');
+  const start = async () => { const c = context(settings); await main.activate(c.ctx, o); return c; };
+  let c = await start();
+  assert.deepStrictEqual(c.page().contacts, { loaded: false }, 'not loaded');
+  c.handlers.contacts({ a: 'load' });
+  assert.ok(/update/.test(c.page().contacts.cant), 'an older phone app');
+  link.emit(`t:${T.HUB_STATE}`, { contacts: { on: false, perm: 'ok' } }, link.current);
+  assert.ok(/Allow it on the phone/.test(c.page().contacts.cant));
+  link.emit(`t:${T.HUB_STATE}`, { contacts: { on: true, perm: 'ok' } }, { os: 'win', deviceId: 'pc' });
+  assert.ok(/Allow it on the phone/.test(c.page().contacts.cant), 'a computer’s isn’t heard');
+  link.emit(`t:${T.HUB_STATE}`, { contacts: { on: true, perm: 'ok' } }, link.current);
+  assert.strictEqual(c.page().contacts.cant, '');
+  assert.strictEqual(c.handlers.contacts(null), undefined);
+  // Now: the phone answers with all of them.
+  const answer = () => { const m = link.sent.pop(); assert.strictEqual(m.t, 'contacts.dump'); link.emit('t:contacts.dump', { t: m.t, ref: m.ref, items: [{ name: 'Ada' }], next: 1, total: 1, done: true }, link.current); };
+  let run = c.handlers.contacts({ a: 'now' });
+  answer();
+  assert.strictEqual((await run).count, 1);
+  assert.ok(fs.existsSync(path.join(dir, 'TwinDesk', 'Pixel contacts.vcf')));
+  // Turned off part way: it ends, and nothing of it is left on the link.
+  run = c.handlers.contacts({ a: 'now' });
+  assert.strictEqual(listeners(), 1);
+  const asked = link.sent.length;
+  c.stop();
+  assert.strictEqual((await run).ok, false);
+  assert.strictEqual(listeners(), 0);
+  assert.strictEqual(link.sent.length, asked, 'nothing asked again');
+  assert.strictEqual(c.handlers.contacts({ a: 'now' }), undefined, 'off');
+  assert.ok(fs.existsSync(path.join(dir, 'TwinDesk', 'Pixel contacts.vcf')), 'the backup from before stays');
+  // Once a day on: loaded when turned on with a phone there, and at a connection; due: asked.
+  fs.writeFileSync(path.join(dir, 'contacts-backup.json'), JSON.stringify({ phones: { p: { auto: true } } }));
+  hubState = { contacts: { on: true, perm: 'ok' } }; // as the hub heard it, before this plugin ran
+  link.sent.length = 0;
+  c = await start();
+  assert.strictEqual(c.page().contacts.loaded, true);
+  assert.strictEqual(link.sent.filter((m) => m.t === 'contacts.dump').length, 1, 'due: asked at once');
+  link.emit('closed', link.current);
+  await new Promise((r) => setImmediate(r));
+  assert.strictEqual(listeners(), 0, 'the session ended');
+  c.stop();
+  // None served: no backup.
+  Hooks._reset();
+  Hooks.serve('phoneLink', { link: () => link, policy() {} });
+  c = context(settings);
+  await main.activate(c.ctx, { CallPause: fakes().CallPause });
+  assert.strictEqual(c.page().contacts, null);
+  assert.strictEqual(c.handlers.contacts({ a: 'load' }), undefined);
+  c.stop();
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 // The hub: the phone sends calls only while the plugin runs; it follows none itself.
 function hub() {
   Hooks._reset();
@@ -238,6 +334,8 @@ function manifest() {
 (async () => {
   await plugin();
   await noWindow();
+  await quiet();
+  await contacts();
   hub();
   manifest();
   console.log('plugin-calls: ok');

@@ -4,9 +4,11 @@
 // Multi-device's pair switches set them, so each platform's settings normalize with these.
 'use strict';
 
+const { valid: validKeys } = require('./jumpkeys.js');
+
 // Defaults: off; once on, everything but the popups on a computer, which every tab switch on the other
 // one would bring up.
-const DEFAULTS = { on: false, send: true, receive: true, web: true, docs: true, apps: true, mirror: true, push: true, notify: false, taskbar: true, tray: true, tab: true, video: true, windows: false, newWindows: true, newFiles: true, live: false };
+const DEFAULTS = { on: false, hotkey: '', send: true, receive: true, web: true, docs: true, apps: true, mirror: true, push: true, notify: false, taskbar: true, tray: true, tab: true, video: true, windows: false, newWindows: true, newFiles: true, live: false };
 // video: a video goes on at the same second (shared/mediapos.js); live: documents are shared, not copied
 // windows: an app's window between two computers; newWindows / newFiles: an app found for the first
 // time is on its list switched on (else off until it's let through there)
@@ -33,6 +35,7 @@ function normalize(h) {
   const out = { ...DEFAULTS };
   for (const k of Object.keys(DEFAULTS)) if (h && typeof h[k] === 'boolean') out[k] = h[k];
   for (const k of Object.values(LISTS)) out[k] = records(h && h[k]);
+  out.hotkey = h && validKeys(h.hotkey) ? h.hotkey : ''; // Send what’s in front (#430)
   // Multi-device: the device ReZume is with ({id, at}: when it was picked; shared/rezume-solo.js), or null.
   const w = h && h.with;
   out.with = w && typeof w.id === 'string' && w.id && w.id.length <= 64 ? { id: w.id, at: Number.isFinite(w.at) ? w.at : 0 } : null;

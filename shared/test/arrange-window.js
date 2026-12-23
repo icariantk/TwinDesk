@@ -26,6 +26,7 @@ async function run() {
   const model = require(path.join(dir, 'settings.js'));
   const Mods = require('../modules.js');
   const settings = model.normalize({ ui: { tab: 'connection', language: 'en' }, setup: { done: true } });
+  let on = true; // something connected
   let peer = { id: 'pc2', name: 'Other PC', os: 'win' };
   let caps = null; // a phone connected: its caps
   let webDevs = [];
@@ -35,15 +36,15 @@ async function run() {
   if (host.scan) host.scan();
   const pluginsView = () => { const v = host.view(); return { ...v, list: v.list.map((x) => ({ ...x, enabled: true, running: true })), state: { audio: {}, clipboard: {}, notifications: {}, web: { running: webDevs.length > 0, cfg: { ...settings.web }, devices: webDevs } } }; };
   const state = () => ({
-    ...settings, device: { id: 'local', name: 'This PC' }, peer, peers: [{ ...peer, connected: true, selected: true, state: 'connected' }],
-    link: { state: 'connected', macName: peer.name, rtt: 3 }, session: { ...peer, role: 'guest' }, peerSession: { ...peer, role: 'guest' }, paired: null, guests: [], found: [], addresses: ['192.0.2.10'],
+    ...settings, device: { id: 'local', name: 'This PC' }, peer: on ? peer : null, peers: on ? [{ ...peer, connected: true, selected: true, state: 'connected' }] : [],
+    link: on ? { state: 'connected', macName: peer.name, rtt: 3 } : { state: 'idle' }, session: on ? { ...peer, role: 'guest' } : null, peerSession: on ? { ...peer, role: 'guest' } : null, paired: null, guests: [], found: [], addresses: ['192.0.2.10'],
     discovery: { on: true }, stream: {}, wake: { peers: {} }, input: 'home', kvmState: { helper: '' },
     clipboard: { ...settings.clipboard, enabled: true, history: [] }, camera: { on: false }, vcam: {},
     pcScreen: { ...settings.pcScreen, mode: 'off', monitors: [], extendPx: [1920, 1080], mac: { accept: false }, vdd: { checked: true, installed: true } }, pcApps: {}, apps: { list: [] },
     terminal: { ...settings.terminal, server: {} }, files: { ...settings.files, received: '/tmp', smb: {}, incoming: [], drag: {}, clip: {} },
-    notifs: { ...settings.notifs, history: [], apps: [] }, phone: { nearby: [], assets: 0, settings: settings.phone, ...(caps ? { connected: { id: peer.id, name: peer.name, os: peer.os }, info: { caps } } : {}) },
+    notifs: { ...settings.notifs, history: [], apps: [] }, phone: { nearby: [], assets: 0, settings: settings.phone, ...(on && caps ? { connected: { id: peer.id, name: peer.name, os: peer.os }, info: { caps } } : {}) },
     setup: { missing: [], show: false }, net: { ...settings.net, radio: 'on' }, web: { running: webDevs.length > 0, cfg: { ...settings.web }, devices: webDevs },
-    hub: { ...settings.hub, connected: false }, about: { app: { name: 'TwinDesk', version: '4.0.0' }, pc: {} }, updates: {}, mesh: { selectedId: peer.id },
+    hub: { ...settings.hub, connected: false }, about: { app: { name: 'TwinDesk', version: '4.0.0' }, pc: {} }, updates: {}, mesh: { selectedId: on ? peer.id : '' },
     modules: Mods.view(settings.modules, []), ui: settings.ui,
     plugins: pluginsView(),
   });
@@ -73,12 +74,20 @@ async function run() {
   await win.loadFile(path.join(dir, 'app.html'), { query: { language: 'en' } });
   await ready();
   // ---- the right-click menu
-  await js(`document.querySelector('#nav .nav-item').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`);
+  await js(`document.querySelector(':is(#nav, #nav-pins) .nav-item').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`);
   assert.deepStrictEqual(await js(`[...document.querySelectorAll('.arrange-menu button')].map((b) => b.textContent)`), ['Arrange sidebar', 'Plugins & Modules']);
   await shot('1-menu');
   await click('.arrange-menu button', 'Plugins & Modules');
   await delay(150);
   assert.strictEqual(await js(`(document.querySelector('.page.active, .page.on, .page:not([hidden])') || {}).id`), 'page-plugins', 'the Plugins page (shared/ui-plugins.js)');
+
+  // A slow click on a page is a click: it opens the page, not Arrange.
+  const spot = JSON.parse(await js(`(() => { const r = document.querySelector(':is(#nav, #nav-pins) .nav-item[data-base="keyboard"]').getBoundingClientRect(); return JSON.stringify({ x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }); })()`));
+  win.webContents.sendInputEvent({ type: 'mouseDown', button: 'left', clickCount: 1, ...spot });
+  await delay(900);
+  win.webContents.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, ...spot });
+  await delay(250);
+  assert.deepStrictEqual(await js(`[!!document.querySelector('.arrange-top'), document.querySelector(':is(#nav, #nav-pins) .nav-item[data-base="keyboard"]').classList.contains('active')]`), [false, true], 'held a little: the page');
 
   // ---- a group with two pages dragged in, a page of one's own, one turned off
   await js('UI.arrangeOpen()');
@@ -87,7 +96,7 @@ async function run() {
   assert.ok(await js(`!document.querySelector('.arrange-pop') && !document.querySelector('#page-plugins').hidden`), 'from Arrange too: it closes, on the Plugins page');
   await js('UI.arrangeOpen()');
   // Switched off there while Arrange is open: under Turned off, and out of the sidebar; and back.
-  const offNow = (id) => js(`[document.querySelector('${row(id)}').hidden, document.querySelector('#nav .nav-item[data-base="${id}"]').parentElement.classList.contains('mod-off')]`);
+  const offNow = (id) => js(`[document.querySelector('${row(id)}').hidden, document.querySelector(':is(#nav, #nav-pins) .nav-item[data-base="${id}"]').parentElement.classList.contains('mod-off')]`);
   settings.modules = Mods.set(settings.modules, 'explore', false, false);
   push(); await delay(150);
   assert.deepStrictEqual(await offNow('explore'), [true, true]);
@@ -136,7 +145,7 @@ async function run() {
   await js(`document.querySelector('${row('explore')} .arrange-btn').click()`);
   await click('.arrange-menu button', 'Turn off');
   // Uninstall: only with upstream's Plugins window; here a plugin is removed on the Plugins page.
-  const plugins = await js('!!UI.api.plugins');
+  const plugins = await js('!!UI.pluginsWindow');
   const menuOf = async (id) => { await js(`document.querySelector('${row(id)} .arrange-btn').click()`); return js(`[...document.querySelectorAll('.arrange-menu button')].map((b) => b.textContent)`); };
   assert.ok(!(await menuOf('keyboard')).includes('Uninstall'), 'a basic one');
   assert.strictEqual((await menuOf('clipboard')).includes('Uninstall'), plugins);
@@ -152,7 +161,7 @@ async function run() {
   await shot('3-off');
 
   // ---- the sidebar while an Android device is connected
-  assert.deepStrictEqual(await js(`[...document.querySelectorAll('.arrange-kinds button')].map((b) => b.textContent)`), ['Android', 'iPhone', 'Mac/PC', 'Android TV', 'Web']);
+  assert.deepStrictEqual(await js(`[...document.querySelectorAll('.arrange-kinds button')].map((b) => b.textContent)`), ['Android', 'iPhone', 'Mac/PC', 'Android TV', 'Web', 'Nothing connected']);
   assert.strictEqual(await js(`document.querySelector('.arrange-kinds .on').textContent`), 'Mac/PC', 'the kind connected first');
   await click('.arrange-kinds button', 'Android');
   assert.ok(await js(`!!document.querySelector('${row('mirror')}') && !document.querySelector('${row(group)}')`), 'its pages, without the other kind’s groups');
@@ -186,16 +195,36 @@ async function run() {
 
   // ---- the sidebar with them
   const vis = (sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && e.offsetHeight > 0; })()`);
-  const nav = (id) => `#nav .nav-item[data-base="${id}"]`;
-  assert.ok(await vis(`.nav-group ${nav('keyboard').slice(5)}`), 'in its group');
+  const nav = (id) => `:is(#nav, #nav-pins) .nav-item[data-base="${id}"]`;
+  assert.ok(await vis(`.nav-group .nav-item[data-base="keyboard"]`), 'in its group');
   assert.ok(!(await vis(nav('files'))) && (!plugins || !(await vis(nav('camera')))) && !(await vis(nav('explore'))), 'on the page, and off: not in the sidebar');
   await click(nav(page));
   await delay(150);
-  assert.deepStrictEqual(await js(`[...document.querySelectorAll('.own-item')].map((b) => b.textContent).sort()`), await js(`['audio', 'files'].map((id) => document.querySelector('#nav .nav-item[data-base="' + id + '"] .label').textContent).sort()`));
+  assert.deepStrictEqual(await js(`[...document.querySelectorAll('.own-item')].map((b) => b.textContent).sort()`), await js(`['audio', 'files'].map((id) => document.querySelector(':is(#nav, #nav-pins) .nav-item[data-base="' + id + '"] .label').textContent).sort()`));
   await shot('6-page');
   await click('.own-view button', 'List');
   assert.strictEqual((await saved()).computer.find((x) => x.id === page).view, 'list');
   await shot('7-list');
+  // Cards under it, as on Home: Customize, Add card, a settings card there and back on its page after.
+  await click(`#page-${page} .hm-edit`);
+  await click(`#page-${page} .hg-bar .btn`, await js(`[...document.querySelectorAll('#page-${page} .hg-bar .btn')].find((b) => b.textContent.startsWith('Add card')).textContent`));
+  await delay(200);
+  const chip = await js(`document.querySelector('.hm-chip span + span').textContent`);
+  await click('.hm-chip');
+  await click('.hm-sheet-foot .btn', 'Done');
+  await click(`#page-${page} .hg-bar .btn.primary`, 'Done');
+  await delay(150);
+  const there = `document.querySelector('#page-${page} .hg-card .card-wrap > .card-title > span')`;
+  assert.strictEqual(await js(`${there}.textContent.trim()`), chip, 'the card is on the page');
+  assert.ok(await js(`${there}.offsetHeight > 0 && !document.querySelector('#page-${page} .hm-foot').hidden`));
+  const src = await js(`JSON.parse(localStorage.getItem('td.deck.${page}')).find((c) => !c.hidden).id.split(':')[1]`);
+  await shot('7-cards');
+  await js(`UI.go('general')`);
+  await delay(100);
+  assert.ok(await js(`!${there} && [...UI.pageEl('${src}').querySelectorAll('.card-title > span')].some((t) => t.textContent.trim() === ${JSON.stringify(chip)})`), 'back on its own page');
+  await click(nav(page));
+  await delay(150);
+  assert.strictEqual(await js(`${there}.textContent.trim()`), chip, 'and on the page again');
   await click('.own-item');
   await delay(100);
   assert.ok(await js(`document.querySelector('${nav(page)}').classList.contains('within') && [...document.querySelectorAll('#page-files, #page-audio')].some((p) => !p.hidden)`), 'its page open, the own page lit');
@@ -208,7 +237,7 @@ async function run() {
   await delay(100);
 
   // ---- another kind of device connects: its arrangement, without a reload; and back
-  const top = () => js(`[...document.querySelectorAll('#nav > li')].filter((li) => li.offsetHeight > 0 && !li.matches('.gap, .sep')).map((li) => li.querySelector('.label').textContent)`);
+  const top = () => js(`[...document.querySelectorAll(':is(#nav, #nav-pins) > li')].filter((li) => li.offsetHeight > 0 && !li.matches('.gap, .sep')).map((li) => li.querySelector('.label').textContent)`);
   const to = async (p, c) => { peer = p; caps = c; push(); await delay(250); };
   await js('window.same = 1');
   const pc = await top();
@@ -230,14 +259,53 @@ async function run() {
   await delay(200);
   await js(`UI.openWebDev('w1')`);
   await delay(200);
-  assert.strictEqual(await js(`[...document.querySelectorAll('#nav .nav-item')].find((b) => b.offsetHeight > 0).dataset.base`), 'wd-files', 'a web device picked: its own');
+  assert.strictEqual(await js(`[...document.querySelectorAll(':is(#nav, #nav-pins) .nav-item')].find((b) => b.offsetHeight > 0).dataset.base`), 'wd-files', 'a web device picked: its own');
   await shot('10-with-web');
   webDevs = [];
   await to({ id: 'pc2', name: 'Other PC', os: 'win' }, null);
   assert.deepStrictEqual(await top(), pc, 'and back');
   assert.strictEqual(await js('window.same'), 1, 'no reload');
   // No gap first, last or twice.
-  assert.ok(!(await js(`[...document.querySelectorAll('#nav > li')].filter((li) => li.offsetHeight > 0).some((li, i, a) => li.matches('.gap') && (!i || a[i - 1].matches('.gap') || !a[i + 1] || a[i + 1].matches('.sep')))`)));
+  assert.ok(!(await js(`[...document.querySelectorAll(':is(#nav, #nav-pins) > li')].filter((li) => li.offsetHeight > 0).some((li, i, a) => li.matches('.gap') && (!i || a[i - 1].matches('.gap') || !a[i + 1] || a[i + 1].matches('.sep')))`)));
+
+  // ---- nothing connected: its own; a device that's away keeps its kind's
+  const link = async (v) => { on = v; push(); await delay(250); };
+  await link(false);
+  const away = await top();
+  assert.ok(away.includes('Group 1'), 'away: the device’s ' + away.join());
+  await js('UI.arrangeOpen()');
+  assert.strictEqual(await js(`document.querySelector('.arrange-kinds .on').textContent`), 'Mac/PC', 'away: its kind');
+  await click('.arrange-actions button', 'Cancel');
+  await js('UI.focus.letGo()');
+  await delay(150);
+  await js('UI.arrangeOpen()');
+  assert.strictEqual(await js(`document.querySelector('.arrange-kinds .on').textContent`), 'Nothing connected');
+  assert.ok(await js(`[...document.querySelectorAll('.arrange-kinds button')].every((b) => b.scrollWidth <= b.clientWidth)`), 'every kind’s name fits');
+  assert.ok(await js(`!!document.querySelector('${row('home')}') && !document.querySelector('${row('overview')}') && !document.querySelector('${row('clipboard')}')`), 'only the short sidebar’s pages');
+  const mineAlone = await add('Group', 'On my own');
+  await drag(row('files'), `${row(mineAlone)} .arrange-head`, 0.8);
+  await drag(row(mineAlone), row('home'), 0.1);
+  await shot('12-none');
+  const none = new Promise((r) => win.webContents.once('did-finish-load', r));
+  await click('.arrange-actions button', 'Done');
+  await none;
+  await ready();
+  push();
+  await delay(250);
+  assert.strictEqual((await top())[0], 'On my own', (await top()).join());
+  await shot('13-with-none');
+  await link(true);
+  assert.deepStrictEqual(await top(), pc, 'the device’s own again');
+  assert.deepStrictEqual((await saved()).computer.map((x) => x.id || x), all.computer.map((x) => x.id || x), 'untouched');
+  await link(false);
+  assert.deepStrictEqual(await top(), away, 'away: still the device’s');
+  await js('UI.focus.letGo()');
+  await delay(150);
+  assert.strictEqual((await top())[0], 'On my own', 'let go: nothing connected’s');
+  assert.strictEqual(await js(`document.querySelector('.hm-me-ip').textContent`), '192.0.2.10', 'Home says this computer’s address');
+  await js(`UI.go('home')`);
+  await shot('14-home');
+  await link(true);
 
   // ---- the Keyboard page: one card for the two directions, none in another
   if (await js(`!!document.querySelector('${nav('keyboard')}')`)) {

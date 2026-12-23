@@ -10,6 +10,8 @@
 //   sysApps   Preinstalled apps: listed, removed and restored on the phone picked now; a bad package name, one the
 //             phone needs, an unknown request, no phone or wireless debugging not ready: refused and nothing run;
 //             turned off: refused
+//   manage    the page's own requests (./phoneapps.js) reach the phone picked now and keep the switch in settings.phone;
+//             a change with the switch off, a bad request, no phone, none served, or turned off: refused, nothing run
 //   manifest  it fits each system; its page lights up the Apps tab; the module switched off in General › Modules
 //             keeps it off; no longer a module; nothing of the app's installs apps itself or lists the phone's
 //             preinstalled apps (Connection no longer has them)
@@ -212,15 +214,57 @@ async function sysApps() {
   assert.strictEqual(br.ran.length, 0);
 }
 
+async function manage() {
+  Hooks._reset();
+  const ran = [];
+  const phone = { manageApps: [] };
+  let br = { state: 'ready', serial: 'S', server: { current: { deviceId: 'ph' } }, adb: { run: async (a) => { ran.push(a.slice(3).join(' ')); return { code: 0, out: '', err: '' }; } } };
+  const pinned = [];
+  Hooks.serve('phoneLink', { apps: () => ({ bridge: () => br, views: () => ({ pin: (id, name) => pinned.push([id, name]) }), settings: () => phone, save: (p) => Object.assign(phone, p) }) });
+  let c = context();
+  await main.activate(c.ctx, {});
+  // Negative: the switch off: nothing runs; a bad request, another phone's.
+  assert.strictEqual((await c.handlers.apps({ a: 'stop', dev: 'ph', id: 'com.a.b' })).needsSwitch, true);
+  for (const r of [null, 'x', { a: 'stop', dev: 'other', id: 'com.a.b' }, { a: 'info', id: 'a;reboot' }, { a: 'explode', id: 'com.a.b' }]) assert.strictEqual((await c.handlers.apps(r)).ok, false, JSON.stringify(r));
+  assert.deepStrictEqual(ran, []);
+  // Positive: the switch, kept for that phone; Force stop; Pin.
+  assert.deepStrictEqual(await c.handlers.apps({ a: 'manage', dev: 'ph', on: true }), { ok: true, on: true });
+  assert.deepStrictEqual(phone.manageApps, ['ph']);
+  await c.handlers.apps({ a: 'appInfo', dev: 'ph', id: 'com.a.b' });
+  assert.ok(/^am start --user 0 .*package:com\.a\.b$/.test(ran.pop()));
+  assert.strictEqual((await c.handlers.apps({ a: 'stop', dev: 'ph', id: 'com.a.b' })).ok, false, 'the phone didn’t say what it needs: not changed');
+  assert.ok(!ran.some((x) => /force-stop/.test(x)));
+  assert.strictEqual((await c.handlers.apps({ a: 'pin', dev: 'ph', id: 'com.a.b', name: 'B' })).ok, true);
+  assert.deepStrictEqual(pinned, [['com.a.b', 'B']]);
+  // Negative: no phone; turned off; nothing served.
+  const was = br;
+  br = null;
+  assert.strictEqual((await c.handlers.apps({ a: 'users' })).ok, false);
+  br = was;
+  c.stop();
+  const n = ran.length;
+  assert.strictEqual((await c.handlers.apps({ a: 'users', dev: 'ph' })).ok, false);
+  assert.strictEqual(ran.length, n, 'off: the phone isn’t asked');
+  Hooks._reset();
+  Hooks.serve('phoneLink', {});
+  c = context();
+  await main.activate(c.ctx, {});
+  assert.strictEqual((await c.handlers.apps({ a: 'users' })).ok, false, 'none served');
+  c.stop();
+}
+
 function manifest() {
   const dir = path.join(__dirname, '..', 'plugins', 'phone-apps');
   const r = M.manifest(JSON.parse(fs.readFileSync(path.join(dir, 'twindesk-plugin.json'), 'utf8')), { bundled: true });
   assert.ok(r.ok, r.why);
   for (const sys of ['mac', 'win', 'linux']) assert.ok(M.fit(r.m, sys, '3.3.4').ok, sys);
-  assert.deepStrictEqual(r.m.ui, ['ui.js', 'ui.css']);
+  assert.deepStrictEqual(r.m.ui, ['ui-manage.js', 'ui-share.js', 'ui.js', 'ui.css']);
   const ui = fs.readFileSync(path.join(dir, 'ui.js'), 'utf8');
-  assert.ok(/places\(\['papps'\]\)/.test(ui), 'Apps lights up when it’s turned on or off');
+  assert.ok(/places\(\['papps', 'ios-papps'\]\)/.test(ui), 'Apps lights up when it’s turned on or off');
   assert.ok(/id: 'papps'/.test(ui) && /hidden: \(s\) => !A\(s\)/.test(ui), 'its page, gone while it’s off');
+  const share = fs.readFileSync(path.join(dir, 'ui-share.js'), 'utf8');
+  assert.ok(/id: 'ios-papps'/.test(share) && /hidden: \(s\) => !Apps\.state\(s\) \|\| !sharing\(s\)/.test(share), 'an iPhone’s page: only while this and Apps run');
+  assert.ok(/box\.hidden = !a \|\| !sharing\(s\)/.test(share), 'Share apps: only while the Apps plugin runs');
   assert.deepStrictEqual(main.migrate({ modules: { off: ['papps'] } }), { $enabled: false });
   assert.deepStrictEqual(main.migrate({ modules: { off: ['mirror'] } }), {});
   const Mods = require('../modules.js');
@@ -229,12 +273,12 @@ function manifest() {
   // Only the plugin installs apps: the mains serve the bridge, nothing else of the app's installs.
   const root = path.join(__dirname, '..', '..');
   assert.ok(!fs.existsSync(path.join(root, 'shared', 'apkinstall.js')));
-  assert.ok(!fs.existsSync(path.join(root, 'shared', 'sysapps.js')));
+  for (const f of ['sysapps.js', 'phoneapps.js', 'ui-papps.js', 'ui-apps-share.js']) assert.ok(!fs.existsSync(path.join(root, 'shared', f)), f);
   assert.ok(!/sysApps|Preinstalled apps/.test(fs.readFileSync(path.join(root, 'shared', 'ui-adb.js'), 'utf8')), 'Connection no longer draws Preinstalled apps');
   assert.ok(/'sysApps'/.test(ui) && /sysCard\.hidden = !ready/.test(ui), 'the Apps page draws them, only with ADB ready');
   assert.ok(!/id: 'papps'/.test(fs.readFileSync(path.join(root, 'shared', 'ui-mirror.js'), 'utf8')), 'Mirroring no longer draws Apps');
   for (const sys of ['linux', 'windows', 'mac']) {
-    for (const f of [`${sys}/main.js`, `${sys}/mesh/main.js`]) assert.ok(/apps: \(\) => \(\{ bridge: /.test(fs.readFileSync(path.join(root, f), 'utf8')), `${f} serves Phone apps’ bridge`);
+    for (const f of [`${sys}/main.js`, `${sys}/mesh/main.js`]) assert.ok(/apps: \(\) => \(\{\s*bridge: [^\n]*views: [^\n]*\n\s*settings: [^\n]*save: /.test(fs.readFileSync(path.join(root, f), 'utf8')), `${f} serves Phone apps’ bridge, windows and settings`);
     for (const f of [`${sys}/ipc.js`, `${sys}/mesh/ipc.js`, `${sys}/phone-bridge.js`, `${sys}/mesh/phone-bridge.js`]) {
       const src = fs.readFileSync(path.join(root, f), 'utf8');
       assert.ok(!/apkinstall|phoneInstallApps|appInstall/.test(src), `${f} installs no apps itself`);
@@ -250,6 +294,7 @@ function manifest() {
   await plugin(dir);
   await refusals(dir);
   await sysApps();
+  await manage();
   manifest();
   fs.rmSync(dir, { recursive: true, force: true });
   console.log('plugin-phone-apps: ok');

@@ -27,7 +27,16 @@
 // allowed that device (the plugin's page: Other devices), for an hour or until switched off; Stop takes every
 // grant back and tells the plugin (ctx.onRevoke, ctx.remote.onRevoke).
 //   Window query: plugins = host.pageQuery() (the pages are registered at load, as every page)
-//   In an Electron app: start({system, push, hub | link}, () => window) does all of it.
+//   In an Electron app: start({system, push, hub | link, deps()}, () => window) does all of it.
+//
+// Upstream's plugins (3.4.0): ctx.actions, events, phone, control, confirm, shortcuts, window, phoneWindow and
+// crossing come from services.v2(cap, h) (shared/plugin-services.js, loaded with the first plugin that asks for one),
+// with deps() (what the app has) read at each use. What a plugin adds to the window (manifest contributes): its pages,
+// cards and General entries are in the window's query (host.query()), on or off, and drawn by shared/ui-plugin-adds.js
+// from host.surface(id, kind, what); its themes are shared/look.js's skins while it's on (host.looks()).
+//   host.allow(id, device, 'always' | 'hour' | 'no')   whether the same plugin there gets through to this one (ctx.peer):
+//     every computer does until the person here says otherwise (only what they changed is kept, cfg.access)
+//   host.argv(list)   `twindesk --plugin=<id>/<name>` (ctx.shortcuts.command, Linux): true: it was one, and it ran
 //
 // Features that came with TwinDesk and moved into a plugin (docs/plugins-proposal.md, 2.1) keep what
 // they had: their own messages (manifest `messages`: the prefixes they own, ctx.wire, so older TwinDesks
@@ -67,6 +76,8 @@ const HOUR_MS = 3600e3;
 const USE_MS = 30000; // a device that used a remote tool this recently is using the plugin here now
 const NOTE_MS = 5 * 60e3; // a device that starts using a plugin after this long: a notification here
 const BIN = Symbol('bin'); // ctx.bin()'s answers
+// The capabilities services.v2() builds, and their names in ctx.
+const V2 = { actions: 'actions', events: 'events', phone: 'phone', control: 'control', confirm: 'confirm', shortcuts: 'shortcuts', window: 'window', phonewindow: 'phoneWindow', crossing: 'crossing' };
 const HOST = '$plugins'; // the host's own messages (no plugin's id starts with $): a plugin sent through the mesh
 const SHARE_FILES = 300; // files of a plugin sent through the mesh, at most (and M.MAX_BIN bytes)
 
@@ -76,6 +87,7 @@ function transportOf(o) {
   if (o.hub) {
     const hub = o.hub;
     return {
+      mesh: true,
       ids: () => (hub.bus.connectedIds ? hub.bus.connectedIds() : []),
       send: (id, m) => hub.bus.send(id, m),
       on: (type, fn) => hub.bus.on(type, (m, from) => fn(m, from)),
@@ -93,7 +105,7 @@ function transportOf(o) {
   }
   const link = o.link;
   const cur = () => { const c = link.current; return c && c.deviceId ? c : null; };
-  let last = ''; // the device of the session that's up (link.current is gone by 'closed')
+  let last = (cur() || {}).deviceId || ''; // the device of the session that's up (link.current is gone by 'closed')
   const ups = [], downs = [];
   link.on('welcome', () => { const c = cur(); if (!c) return; last = c.deviceId; for (const fn of ups) fn(last); });
   link.on('closed', () => { const id = last; last = ''; if (id) for (const fn of downs) fn(id); });
@@ -167,6 +179,7 @@ class PluginHost {
     this.peers = new Map(); // device id -> {plugin id: version}, from its plugin.hi
     this.peerStates = new Map(); // device id -> {plugin id: {v, state}}: every plugin there (plugin.hi ps; none from an older app)
     this.net = null;
+    this.soon = null; // the same, before attach(): the plugins start first, and upstream's capabilities listen on it at once
     this.mesh = false;
     this.asks = new Map(); // q -> {resolve, reject, timer, to, plugin, and an answer's pieces so far}
     this.seq = 0;
@@ -176,6 +189,10 @@ class PluginHost {
     this.incoming = new Map(); // "from|plugin|q" -> a question with bytes, its pieces so far
     this.wired = new Set(); // message types ctx.wire listens to on the devices' connection
     this.trails = new Map(); // plugin id -> its last log lines (ctx.plugins: why one being made failed)
+    // The running ones, as shared/plugin-windows.js looks for them.
+    this.live = { get: (id) => { const p = this.plugins.get(id); return p && p.live ? { m: p.m, dir: p.dir } : undefined; } };
+    this.onUi = null; // (id): something a plugin shows in the window changed (ctx.ui, on, off)
+    this.onLooks = null; // the themes of the plugins that are on changed
     this.shop = null; // the plugin store (shared/plugin-shop.js), from start()
     this.cfg = this._load();
     // Shortcuts (shared/plugin-shortcuts.js): the running plugins' manifest shortcuts and the app's own, one list.
@@ -194,7 +211,7 @@ class PluginHost {
 
   attach(o) {
     if (this.net) return;
-    this.net = transportOf(o);
+    this.net = this.soon || transportOf(o);
     this.mesh = !!o.hub;
     this.net.on(M.T.HI, (m, from) => this._hi(m, from));
     this.net.on(M.T.MSG, (m, from) => this._msg(m, from));
@@ -382,7 +399,17 @@ class PluginHost {
         const { live } = p;
         may = () => p.live === live && this._granted(p, from);
         this._used(p, from, what);
-      } else fn = p.live.peerOps.get(what);
+      } else {
+        fn = p.live.peerOps.get(what);
+        if (fn) {
+          if (!this._mayUse(p.m.id, from)) {
+            if (!p.live.refused.has(from)) { p.live.refused.add(from); this.log(`[plugins] ${m.p}: ${this._nameOf(from)} isn’t allowed to use it here`); }
+            return void fail('not allowed');
+          }
+          const { live } = p;
+          may = () => p.live === live && this._mayUse(p.m.id, from);
+        }
+      }
     }
     if (!fn) return void fail(`no ${what} there`);
     const arg = m.tool !== undefined ? (m.d && typeof m.d === 'object' && !Array.isArray(m.d) ? m.d : {}) : m.d;
@@ -511,10 +538,59 @@ class PluginHost {
   // installed, received through the mesh or removed since needs the window loaded again (onPages).
   _pagesChanged() {
     const pages = this.pageQuery();
-    if (this.pagesWere !== undefined && pages !== this.pagesWere && this.onPages) {
-      try { this.onPages(pages); } catch (e) { this.log(`[plugins] the window’s pages: ${errText(e)}`); }
+    const plug = this.plugQuery();
+    const now = `${pages}\n${plug}`;
+    if (this.pagesWere !== undefined && now !== this.pagesWere && this.onPages) {
+      try { this.onPages(pages, plug); } catch (e) { this.log(`[plugins] the window’s pages: ${errText(e)}`); }
     }
-    this.pagesWere = pages;
+    this.pagesWere = now;
+    this._ui();
+  }
+
+  // Something plugin id shows in the window changed; its themes are looked at once it's done (an update stops a
+  // plugin and runs it again: the window's look stays).
+  _ui(id) {
+    if (id && this.onUi) try { this.onUi(id); } catch (e) { this.log(`[plugins] ${id}: ${errText(e)}`); }
+    if (this.looksSoon || !this.onLooks || this.quitting) return;
+    this.looksSoon = setImmediate(() => {
+      this.looksSoon = null;
+      const now = JSON.stringify(this.looks());
+      if (this.quitting || now === this.looksWere) return;
+      this.looksWere = now;
+      try { this.onLooks(this.looks()); } catch (e) { this.log(`[plugins] themes: ${errText(e)}`); }
+    });
+  }
+
+  // The themes of the plugins that are on (contributes.themes): colours only, '<plugin>/<theme>'.
+  looks() {
+    return [...this.plugins.values()].filter((p) => p.fit.ok && p.m.contributes && p.m.contributes.themes && this.wanted(p))
+      .flatMap((p) => p.m.contributes.themes.map((x) => ({ ...x, id: `${p.m.id}/${x.id}` })));
+  }
+
+  // The pages, cards and General entries of every plugin that fits here, on or off (a tab hides while its plugin is
+  // off, so switching one needs no reload), for the window's query (shared/ui-plugin-adds.js).
+  plugQuery() {
+    const out = [];
+    for (const p of this.plugins.values()) {
+      const c = p.fit.ok && p.m.contributes;
+      if (c && (c.pages.length || c.cards.length || c.general.length)) out.push({ id: p.m.id, name: p.m.name, pages: c.pages, cards: c.cards, general: c.general });
+    }
+    return out.length ? JSON.stringify(out) : '';
+  }
+
+  // What the window's address carries besides pageQuery(): {} with no such plugin.
+  query() {
+    const plug = this.plugQuery();
+    const skins = this.looks();
+    if (!plug && !skins.length) return {};
+    const ui = ((this.services.legacy && this.services.legacy()) || {}).ui || {};
+    return { ...(plug ? { plug } : {}), ...(skins.length ? { skins: JSON.stringify(skins), themeAccent: require('./look.js').themeAccent(ui.themeAccent) } : {}) };
+  }
+
+  argv(list) {
+    const m = /^--plugin=([a-z][a-z0-9-]{1,39}\/[a-z][a-z0-9-]{0,19})$/.exec((list || []).find((x) => typeof x === 'string' && x.startsWith('--plugin=')) || '');
+    if (m && this.services.command) this.services.command(m[1]);
+    return !!m;
   }
 
   // Two switches: enabled (the Plugins page: its page in the sidebar) and on (its page's switch: it runs).
@@ -533,7 +609,9 @@ class PluginHost {
     return this.enabled(p) && this.onWanted(p);
   }
 
-  start() {
+  // o: what attach() gets later, if it's known already.
+  start(o) {
+    if (o && !this.net) this.soon = transportOf(o);
     this.scan();
     for (const p of this.plugins.values()) if (!p.live && p.fit.ok && this.wanted(p)) this._run(p);
     this._sayHi();
@@ -564,6 +642,7 @@ class PluginHost {
   }
 
   stopAll() {
+    this.quitting = true; // the look stays as it is
     for (const p of this.plugins.values()) this._stop(p);
   }
 
@@ -571,10 +650,16 @@ class PluginHost {
 
   _run(p) {
     const file = path.resolve(p.dir, p.m.main);
-    if (!inside(p.dir, file)) { p.error = 'main is outside the plugin'; return false; }
+    if (p.m.main && !inside(p.dir, file)) { p.error = 'main is outside the plugin'; return false; }
     p.error = '';
-    p.live = { since: Date.now(), stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), remoteOps: new Map(), onRemoteRevoke: [], ends: null, onPeers: [], onSettings: [], onRevoke: [], onDevices: [], onUp: [], onDown: [], wire: new Map(), page: null, actions: null, state: null, tray: null };
+    p.live = { since: Date.now(), stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), remoteOps: new Map(), onRemoteRevoke: [], ends: null, onPeers: [], onSettings: [], onRevoke: [], onDevices: [], onUp: [], onDown: [], wire: new Map(), page: null, actions: null, state: null, tray: null, ui: new Map(), onState: new Set(), onPeerRevoke: [], refused: new Set(), accessEnds: null };
     try {
+      if (!p.m.main) { // themes and nothing else: no code
+        p.live.started = Promise.resolve();
+        this.log(`[plugins] ${p.m.id} ${p.m.version} on`);
+        this._ui(p.m.id);
+        return true;
+      }
       homeAppFiles(p.dir);
       const mod = require(file);
       if (!mod || typeof mod.activate !== 'function') throw new Error(`${p.m.main} doesn’t export activate(ctx)`);
@@ -588,12 +673,14 @@ class PluginHost {
         }
         // Started: its state now (one that waited for the app has none at the push that said it runs, and its
         // tabs may show only with it: the sidebar's animation waits for this one, shared/ui-plugin-moves.js).
-        if (p.live === live) this.push();
+        if (p.live === live) { this._ui(p.m.id); this.push(); }
       }, (e) => { if (p.live === live) this._fail(p, e); }); // else it's off, or on again: not the new one's failure
       this.log(`[plugins] ${p.m.id} ${p.m.version} on (${p.fit.granted.join(', ') || 'no capabilities'})`);
       this._trail(p.m.id, `on, ${p.m.version}`);
       if (p.m.shortcuts.length) this._syncShortcuts();
       this._ends(p);
+      this._accessEnds(p);
+      this._ui(p.m.id);
       return true;
     } catch (e) {
       this._fail(p, e);
@@ -631,15 +718,22 @@ class PluginHost {
     if (!live) return;
     p.live = null;
     clearTimeout(live.ends);
+    clearTimeout(live.accessEnds);
     for (const t of live.timers) { clearTimeout(t); clearInterval(t); }
     for (const fn of live.stops.reverse()) { try { fn(); } catch (e) { this.log(`[plugins] ${p.m.id} stop: ${errText(e)}`); } }
     for (const [q, a] of this.asks) if (a.plugin === p.m.id) { this.asks.delete(q); clearTimeout(a.timer); a.reject(new Error('plugin stopped')); }
     if (p.m.shortcuts.length) this._syncShortcuts(); // its keys let go (the actions hold the plugin's functions)
+    if (this.services.stopped) this._safe(p, this.services.stopped, p.m.id); // its windows
     unload(p.dir);
+    this._ui(p.m.id);
   }
 
   _safe(p, fn, ...args) {
-    try { return fn(...args); } catch (e) { this.log(`[plugins] ${p.m.id}: ${(e && e.stack) || e}`); this._trail(p.m.id, `threw: ${(e && e.stack) || e}`); return undefined; }
+    try {
+      const r = fn(...args);
+      if (r && typeof r.then === 'function' && typeof r.catch === 'function') r.catch((e) => this.log(`[plugins] ${p.m.id}: ${errText(e)}`)); // its caller still gets it
+      return r;
+    } catch (e) { this.log(`[plugins] ${p.m.id}: ${(e && e.stack) || e}`); this._trail(p.m.id, `threw: ${(e && e.stack) || e}`); return undefined; }
   }
 
   _trail(id, line) {
@@ -661,6 +755,19 @@ class PluginHost {
       const t = set(() => { if (set === setTimeout) live.timers.delete(t); this._safe(p, fn); }, Math.max(set === setInterval ? MIN_EVERY_MS : 0, Number(ms) || 0));
       live.timers.add(t);
       return () => { clear(t); live.timers.delete(t); };
+    };
+    const refresh = () => {
+      if (live.state) for (const fn of live.onState) this._safe(p, fn, this.stateOf(id)); // its own windows
+      this._ui(id);
+      this.push();
+    };
+    // What it draws in TwinDesk's window (contributes): only the places its manifest names.
+    const own = p.m.contributes || {};
+    const ui = (kind, list) => (what, fn) => {
+      if (gone()) return;
+      if (typeof fn !== 'function' || !(own[list] || []).some((x) => x.id === what)) return void this.log(`[plugins] ${id}: contributes has no ${kind} "${what}"`);
+      live.ui.set(`${kind}:${what}`, fn);
+      this._ui(id);
     };
     const ctx = {
       id,
@@ -698,10 +805,11 @@ class PluginHost {
       },
       handle: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.handlers.set(op, fn); },
       page: (fn) => { if (typeof fn === 'function') live.page = fn; },
+      ui: { page: ui('page', 'pages'), card: ui('card', 'cards'), general: ui('general', 'general'), refresh },
       // Its part of the window's state (state.plugins.state[id]), read again with every push: what its
       // window scripts (manifest ui) draw.
       state: (fn) => { if (typeof fn === 'function') live.state = fn; },
-      refresh: () => this.push(),
+      refresh,
       every: timer(setInterval, clearInterval),
       after: timer(setTimeout, clearTimeout),
       onStop: (fn) => { if (typeof fn !== 'function') return; if (gone()) this._safe(p, fn); else live.stops.push(fn); },
@@ -729,7 +837,8 @@ class PluginHost {
         ...(typeof onClick === 'function' ? [() => { if (p.live === live) this._safe(p, onClick); }] : []));
     }
     // TwinDesk's window on this plugin's own page (from its notification).
-    if (p.m.page && (can('notify') || can('page')) && this.services.openPage) ctx.openPage = () => { if (p.live === live) this.services.openPage(`plugin-${id}`); };
+    const first = p.m.page ? `plugin-${id}` : own.pages && own.pages.length ? M.tabId(id, own.pages[0].id) : '';
+    if (first && (can('notify') || can('page')) && this.services.openPage) ctx.openPage = () => { if (p.live === live) this.services.openPage(first); };
     if (can('open') && this.services.open) {
       // Web pages and files; a bundled plugin's own schemes (manifest schemes: spotify) too.
       ctx.open = (target) => {
@@ -739,7 +848,8 @@ class PluginHost {
         return this.services.open(target);
       };
     }
-    if (can('files') && this.services.pick) ctx.pickFiles = () => this.services.pick();
+    if (can('files') && this.services.pick) ctx.pickFiles = (o) => this.services.pick({ folders: !!o && o.folders === true });
+    if (can('files') && this.services.received) ctx.receivedFolder = () => this.services.received(); // where received files go
     if (can('screen') && this.services.screen) {
       const sc = this.services.screen;
       ctx.screen = {
@@ -754,7 +864,7 @@ class PluginHost {
     }
     if (can('input') && this.services.input) ctx.input = this.services.input;
     if (can('windows') && this.services.windows) ctx.windows = this.services.windows;
-    if (can('accessibility') && this.services.ui) ctx.ui = this.services.ui;
+    if (can('accessibility') && this.services.ui) Object.assign(ctx.ui, this.services.ui); // tree, at, act … beside the places it draws
     if (can('clipboard') && this.services.clipboard) ctx.clipboard = { read: () => this.services.clipboard.read(), write: (text) => this.services.clipboard.write(String(text || '').slice(0, 1e6)) };
     if (can('power') && this.services.power) {
       const pw = this.services.power;
@@ -862,6 +972,17 @@ class PluginHost {
         },
       };
     }
+    if (this.services.v2) {
+      const h = {
+        id, m: p.m, dir: p.dir, net: () => this.net || this.soon, alive: () => p.live === live, call: (op, args) => this.call(id, op, args),
+        safe: (fn, ...args) => (p.live === live ? this._safe(p, fn, ...args) : undefined),
+        onStop: (fn) => { if (p.live === live) live.stops.push(fn); else fn(); },
+      };
+      for (const [cap, name] of Object.entries(V2)) {
+        if (!can(cap)) continue;
+        try { const x = this.services.v2(cap, h); if (x) ctx[name] = x; } catch (e) { this.log(`[plugins] ${id}: ${cap}: ${(e && e.stack) || e}`); }
+      }
+    }
     return ctx;
   }
 
@@ -943,7 +1064,6 @@ class PluginHost {
         for (const dev of to === '*' ? this.net.ids().filter(has) : [to]) if (has(dev) && this.net.send(dev, msg)) n += 1;
         return n;
       },
-      // A question to one device: its handler's return value (or its error).
       // A question to one device: its handler's return value (or its error); ctx.bin() answers come as
       // {data, bin, mime}.
       // bin: bytes to send with the question (a picture): the other side's handler gets them third.
@@ -956,7 +1076,79 @@ class PluginHost {
       },
       on: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.peerOps.set(op, fn); },
       onChange: (fn) => { if (typeof fn === 'function') live.onPeers.push(fn); },
+      // Whether that computer may use it here, and when that ends: let go of what it was doing.
+      allowed: (dev) => this._mayUse(id, dev),
+      onRevoke: (fn) => { if (typeof fn === 'function') live.onPeerRevoke.push(fn); },
     };
+  }
+
+  // ---- which computers' own copy gets through to a plugin here (ctx.peer) ----
+
+  _talks(p) { return p.fit.granted.includes('peer'); }
+
+  _access(id) { return this.cfg.access[id] || {}; }
+
+  // An hour that would end later than in an hour (the clock was set back) is over.
+  _mayUse(id, dev) {
+    if (typeof dev !== 'string') return false;
+    const all = this._access(id);
+    if (!Object.hasOwn(all, dev)) return true;
+    const { how, until } = all[dev];
+    const now = Date.now();
+    return how === 'hour' && until > now && until <= now + HOUR_MS;
+  }
+
+  allow(id, dev, how) {
+    const p = this.plugins.get(id);
+    if (!p || !p.live || !this._talks(p) || typeof dev !== 'string' || dev.length > 100 || !['always', 'hour', 'no'].includes(how)) return false;
+    const all = { ...this._access(id) };
+    const known = Object.hasOwn(all, dev);
+    if (!known && !(this.net && this.net.ids().includes(dev))) return false;
+    const had = this._mayUse(id, dev);
+    if (how === 'always') delete all[dev];
+    else all[dev] = { how, until: how === 'hour' ? Date.now() + HOUR_MS : 0, name: String((this.net && this.net.info(dev).name) || (known && all[dev].name) || '').slice(0, 100) };
+    if (Object.keys(all).length) this.cfg.access[id] = all; else delete this.cfg.access[id];
+    this._save();
+    this.log(`[plugins] ${id}: ${this._nameOf(dev)} ${{ always: 'allowed', hour: 'allowed for an hour', no: 'not allowed' }[how]}`);
+    p.live.refused.delete(dev);
+    if (had && how === 'no') this._peerRevoked(p, dev);
+    this._accessEnds(p);
+    this.push();
+    return true;
+  }
+
+  _peerRevoked(p, dev) { if (p.live) for (const fn of p.live.onPeerRevoke) this._safe(p, fn, dev); }
+
+  // The next hour to end: the plugin hears it then, not at that computer's next question.
+  _accessEnds(p) {
+    const { live } = p;
+    if (!live) return;
+    const { id } = p.m;
+    clearTimeout(live.accessEnds);
+    const hours = Object.entries(this._access(id)).filter(([dev, a]) => a.how === 'hour' && this._mayUse(id, dev));
+    if (!hours.length) return;
+    live.accessEnds = setTimeout(() => {
+      if (p.live !== live) return;
+      const over = hours.map(([dev]) => dev).filter((dev) => !this._mayUse(id, dev));
+      for (const dev of over) this._peerRevoked(p, dev);
+      this._accessEnds(p);
+      if (over.length) this.push();
+    }, Math.max(50, Math.min(...hours.map(([, a]) => a.until)) - Date.now() + 5));
+    if (live.accessEnds.unref) live.accessEnds.unref();
+  }
+
+  // For its page: the computers connected now, and those with a choice of their own that aren't. A plugin that comes
+  // with TwinDesk has its own switches, so only the person's.
+  _accessView(p) {
+    if (p.m.bundled || !p.live || !this._talks(p)) return null;
+    const all = this._access(p.m.id);
+    const here = (this.net ? this.net.ids() : []).map((dev) => ({ dev, ...this.net.info(dev) })).filter((d) => !d.os || M.PLATFORMS.includes(d.os));
+    const away = Object.keys(all).filter((dev) => !here.some((d) => d.dev === dev)).map((dev) => ({ dev, name: all[dev].name, away: true }));
+    return [...here, ...away].map((d) => {
+      const a = Object.hasOwn(all, d.dev) ? all[d.dev] : null;
+      const how = !a ? 'always' : this._mayUse(p.m.id, d.dev) ? 'hour' : 'no';
+      return { id: d.dev, name: d.name || d.dev, away: !!d.away, how, until: how === 'hour' ? a.until : 0 };
+    });
   }
 
   _setSettings(p, partial) {
@@ -972,6 +1164,7 @@ class PluginHost {
     this.cfg.settings[p.m.id] = this._sealed(p, cur);
     this._save();
     if (p.live) for (const fn of p.live.onSettings) this._safe(p, fn, this._values(p));
+    this._ui(p.m.id);
     this.push();
     return true;
   }
@@ -1097,6 +1290,74 @@ class PluginHost {
     try { return { ok: true, value: await fn(args && typeof args === 'object' ? args : {}) }; } catch (e) { return { ok: false, error: errText(e) }; }
   }
 
+  // A window's own call, or a capability's (h.call): '@set' {key, value} is one of its settings.
+  async call(id, op, args) {
+    const p = this.plugins.get(id);
+    if (!p || !p.live) return { ok: false, error: 'off' };
+    if (op === '@set') return { ok: this._setSettings(p, { [String(args && args.key)]: args && args.value }) };
+    return this._call(p, op, args);
+  }
+
+  // For a window: what can't be sent there (a function, a window's object) is left out, never an error.
+  async callFrom(id, op, args) {
+    const r = await this.call(id, op, args);
+    if (!r.ok) return r;
+    const value = r.value && r.value[BIN] ? r.value.data : r.value;
+    try { structuredClone(value); } catch (_) { return { ok: true }; }
+    return { ok: true, value };
+  }
+
+  stateOf(id) {
+    const p = this.plugins.get(id);
+    return p && p.live && p.live.state ? this._safe(p, p.live.state) : null;
+  }
+
+  onState(id, fn) {
+    const live = (this.plugins.get(id) || {}).live;
+    if (!live) return () => {};
+    live.onState.add(fn);
+    return () => live.onState.delete(fn);
+  }
+
+  // One place of it in TwinDesk's window (ctx.ui): kind 'page' | 'card' | 'general'.
+  surface(id, kind, what) {
+    const p = this.plugins.get(id);
+    if (!p) return { on: false, running: false, error: '', cards: [] };
+    const fn = p.live && p.live.ui.get(`${kind}:${what}`);
+    const x = fn ? this._safe(p, fn) : null;
+    const cards = !fn ? [] : kind === 'page' ? M.page(x) : [M.one(x)];
+    for (const c of cards) for (const r of [...c.rows, ...(c.list || [])]) if (r.setting) this._settingRow(p, r);
+    return { on: this.wanted(p), running: !!p.live, error: p.error || '', cards };
+  }
+
+  // A row that is one of its settings, as the control that changes it (call '@set').
+  _settingRow(p, r) {
+    const d = p.m.settings.find((x) => x.key === r.setting);
+    delete r.setting;
+    if (!d) return;
+    const x = { op: '@set', args: { key: d.key }, value: this._values(p)[d.key] };
+    r.label ||= d.label;
+    r.hint ||= d.hint || '';
+    if (d.type === 'bool') r.switch = x;
+    else if (d.type === 'choice') r.select = { ...x, options: d.options };
+    else if (d.type === 'color') r.color = { ...x, options: d.options };
+    else r.input = { ...x, value: d.secret ? '' : String(x.value), placeholder: d.secret && x.value ? '••••••' : '', max: d.max && d.type === 'text' ? d.max : 40, ...(d.secret ? { password: true } : {}) };
+  }
+
+  // What plugins draw in the window (shared/ui-plugin-adds.js, ipc 'plugins'): {do: surface | state | set | call | view}.
+  async fromWindow(a) {
+    const p = a && typeof a === 'object' && typeof a.id === 'string' ? this.plugins.get(a.id) : null;
+    if (!p) return null;
+    switch (a.do) {
+      case 'state': return { on: this.wanted(p) };
+      case 'set': return this.act({ do: 'set', id: p.m.id, on: a.on === true });
+      case 'surface': return this.surface(p.m.id, String(a.kind), String(a.what));
+      case 'call': return this.callFrom(p.m.id, String(a.op), a.args);
+      case 'view': return { ok: !!this.services.view && this.services.view(p.m.id, String(a.what), a.rect && typeof a.rect === 'object' ? a.rect : null) };
+      default: return null;
+    }
+  }
+
   async act(a) {
     if (!a || typeof a !== 'object') return null;
     const p = typeof a.id === 'string' ? this.plugins.get(a.id) : null;
@@ -1171,6 +1432,11 @@ class PluginHost {
         this.push();
         return { ok: true };
       }
+      case 'allow': return { ok: !!p && this.allow(p.m.id, a.device, a.how) }; // its Other computers: always | hour | no
+      case 'theme': // Use, on a theme
+        if (!this.looks().some((x) => x.id === a.theme) || !this.services.useTheme) return { ok: false };
+        await this.services.useTheme(a.theme);
+        return { ok: true };
       case 'grantFor':
         if (!p || !['hour', 'always'].includes(a.value)) return { ok: false };
         this.cfg.grantFor[p.m.id] = a.value;
@@ -1291,9 +1557,10 @@ class PluginHost {
       const fit = M.fit(r.m, this.system, this.version);
       if (!fit.ok) problems.push(`it can’t run here: ${fit.why}`);
       const main = path.resolve(dir, r.m.main);
-      if (!inside(dir, main)) problems.push('main is outside the plugin');
-      else if (!fs.existsSync(main)) problems.push(`no ${r.m.main} (its main) in the folder`);
+      if (r.m.main && !inside(dir, main)) problems.push('main is outside the plugin');
+      else if (r.m.main && !fs.existsSync(main)) problems.push(`no ${r.m.main} (its main) in the folder`);
       if (r.m.page && r.m.page.html && !fs.existsSync(path.join(dir, ...r.m.page.html.split('/')))) problems.push(`no ${r.m.page.html} (its page.html) in the folder`);
+      for (const g of (r.m.contributes && r.m.contributes.pages) || []) if (g.html && !fs.existsSync(path.join(dir, ...g.html.split('/')))) problems.push(`no ${g.html} (the html of its page ${g.id}) in the folder`);
       const vm = require('vm');
       const walk = (d, depth) => {
         let ents = [];
@@ -1469,6 +1736,7 @@ class PluginHost {
     delete this.cfg.enabled[p.m.id];
     delete this.cfg.settings[p.m.id];
     delete this.cfg.grants[p.m.id];
+    delete this.cfg.access[p.m.id];
     delete this.cfg.grantFor[p.m.id];
     delete this.cfg.secrets[p.m.id];
     if (this.cfg.store.plugins[p.m.id]) {
@@ -1492,13 +1760,15 @@ class PluginHost {
         try { cards = M.page(p.live.page()); } catch (e) { cards = M.page([{ note: { kind: 'bad', text: errText(e) } }]); }
       }
       list.push({
-        id: p.m.id, name: p.m.name, version: p.m.version, description: p.m.description, author: p.m.author, homepage: p.m.homepage,
+        id: p.m.id, name: p.m.name, version: p.m.version, description: p.m.description, author: p.m.author, license: p.m.license, homepage: p.m.homepage,
         source: p.source, bundled: p.m.bundled, ...(this.cfg.store.plugins[p.m.id] ? { store: true, update: this.shop ? this.shop.updateOf(p) : null } : {}), enabled: this.enabled(p), on: this.wanted(p), running: !!p.live, since: p.live ? p.live.since : 0, ok: p.fit.ok, why: p.fit.why, error: p.error,
         needs: p.m.needs, wants: p.m.wants, granted: p.fit.granted, page: p.m.page, places: p.m.places, pair: p.m.pair, settings: p.m.settings, values, cards,
         devices: [...this.peers.values()].filter((pl) => pl[p.m.id]).length,
         tools: p.m.tools.map((t) => ({ op: t.op, description: t.description, remote: t.remote })),
         ...(p.files ? { programs: p.files.programs, unasked: FileTypes.runsPrograms(p.files) && !FileTypes.asksExec(p.m) } : {}),
         ...(this._offers(p) ? this._remoteView(p) : {}),
+        ...(this._accessView(p) ? { access: this._accessView(p) } : {}),
+        ...(p.m.contributes ? { adds: { pages: p.m.contributes.pages.map((x) => M.tabId(p.m.id, x.id)), themes: (p.m.contributes.themes || []).map((x) => ({ id: `${p.m.id}/${x.id}`, name: x.name })) } } : {}),
       });
     }
     list.sort((a, b) => a.name.localeCompare(b.name));
@@ -1592,7 +1862,7 @@ class PluginHost {
   // ---- plugins-host.json ----
 
   _load() {
-    const none = () => ({ on: {}, enabled: {}, settings: {}, grants: {}, grantFor: {}, shortcuts: {}, installs: {}, secrets: {}, store: { plugins: {}, serial: 0 } });
+    const none = () => ({ on: {}, enabled: {}, settings: {}, grants: {}, grantFor: {}, shortcuts: {}, installs: {}, access: {}, secrets: {}, store: { plugins: {}, serial: 0 } });
     if (!this.dataDir) return none();
     const file = path.join(this.dataDir, FILE);
     let text = null;
@@ -1668,6 +1938,14 @@ class PluginHost {
         installs[k] = {};
         for (const [d, until] of Object.entries(g).slice(0, 50)) if (d.length <= 100 && Number.isFinite(until)) installs[k][d] = until;
       }
+      // The computers a plugin's own copy says something else than always for: {plugin id: {device: {how, until, name}}}.
+      // One that can't be read stays not allowed: a damaged file never lets anyone in.
+      const access = {};
+      for (const [k, g] of Object.entries((v && v.access) || {})) {
+        if (!M.ID.test(k) || !g || typeof g !== 'object') continue;
+        const mine = Object.entries(g).filter(([d, a]) => d.length <= 100 && a && typeof a === 'object');
+        if (mine.length) access[k] = Object.fromEntries(mine.map(([d, a]) => [d, { how: a.how === 'hour' && Number.isSafeInteger(a.until) ? 'hour' : 'no', until: Number.isSafeInteger(a.until) ? a.until : 0, name: String(a.name || '').slice(0, 100) }]));
+      }
       const secrets = {};
       for (const [k, x] of Object.entries((v && v.secrets) || {})) {
         if (!M.ID.test(k) || !x || typeof x !== 'object') continue;
@@ -1677,7 +1955,7 @@ class PluginHost {
       const from = (v && v.store) || {};
       const store = { plugins: {}, serial: Number.isSafeInteger(from.serial) && from.serial > 0 ? from.serial : 0 };
       for (const [k, x] of Object.entries(from.plugins || {})) if (M.ID.test(k) && typeof x === 'string') store.plugins[k] = x.slice(0, 40);
-      return { on, enabled, settings, grants, grantFor, shortcuts, installs, secrets, store };
+      return { on, enabled, settings, grants, grantFor, shortcuts, installs, access, secrets, store };
     }
   }
 
@@ -1702,7 +1980,7 @@ function electronServices(getWin, o = {}) {
     openPage: (page) => { const w = parent(); if (w) { w.show(); w.focus(); w.webContents.send('go', page); } }, // ctx.openPage
     open: (target) => (/^https?:\/\//i.test(target) ? shell.openExternal(target) : path.isAbsolute(target) ? shell.openPath(target) : Promise.resolve('')),
     openLink: (target) => shell.openExternal(target), // a scheme the plugin's manifest names (ctx.open checks it)
-    pick: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openFile', 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
+    pick: async ({ folders = false } = {}) => { const r = await dialog.showOpenDialog(parent(), { properties: [...(folders ? ['openDirectory', 'createDirectory'] : ['openFile']), 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
     pickFolder: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openDirectory'] }); return r.canceled ? '' : r.filePaths[0] || ''; },
     pickPackage: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openFile'], filters: [{ name: 'TwinDesk plugin', extensions: ['tdplugin'] }] }); return r.canceled ? '' : r.filePaths[0] || ''; },
     saveFile: async (name, filters) => { // a place to save a file (Downloads by default)
@@ -1821,15 +2099,17 @@ function start(o, getWin) {
   require('./plugin-frame.js').handle(host); // plugins' own pages (manifest page.html): tdplugin://<id>/…
   // A plugin page added or gone (installed, sent through the mesh, removed): the window loaded again with the
   // new list, the rest of its URL (language, look, modules) kept. Switching plugins on and off needs none.
-  host.onPages = (pages) => {
+  host.onPages = (pages, plug) => {
     const w = getWin();
     if (!w || w.isDestroyed()) return; // the next window is made with them
     const url = new URL(w.webContents.getURL());
-    if ((url.searchParams.get('plugins') || '') === pages) return;
+    if ((url.searchParams.get('plugins') || '') === pages && (url.searchParams.get('plug') || '') === plug) return;
     url.searchParams.set('plugins', pages);
+    if (plug) url.searchParams.set('plug', plug); else url.searchParams.delete('plug');
     host.log(`[plugins] the sidebar’s plugin pages changed: the window loads again`);
     w.loadURL(url.toString());
   };
+  upstreamServices(host, o, getWin);
   host.indicator = electronIndicator(host, { open: () => { const w = getWin(); if (w && !w.isDestroyed()) { w.show(); w.focus(); } } });
   const { Shop } = require('./plugin-shop.js');
   // A dev checkout may try another store (tools/build.js of twindesk-plugins makes one); a built app never does.
@@ -1837,11 +2117,73 @@ function start(o, getWin) {
   const store = !app.isPackaged && env.TWINDESK_PLUGIN_STORE ? { base: env.TWINDESK_PLUGIN_STORE, minSerial: 0, ...(env.TWINDESK_PLUGIN_KEY ? { key: env.TWINDESK_PLUGIN_KEY } : {}) } : {};
   host.shop = new Shop(host, { fetch: (url, x) => require('electron').net.fetch(url, x), store, ...(o.updates ? { updates: o.updates } : {}) });
   host.shop.start();
-  app.on('before-quit', () => { host.shop.stop(); host.stopAll(); host.services.power.stop(); });
+  app.on('before-quit', () => { host.shop.stop(); host.stopAll(); host.services.end(); host.services.power.stop(); });
   app.on('will-quit', () => host.shortcuts.stop());
-  host.start();
+  host.start(o.hub || o.link ? o : null);
+  host.looksWere = JSON.stringify(host.looks());
+  require('./look.js').setSkins(host.looks()); // before the window is made
   if (o.hub || o.link) host.attach(o);
   return host;
 }
 
-module.exports = { PluginHost, transportOf, electronServices, electronIndicator, start };
+// What upstream's capabilities work with (shared/plugin-services.js, plugin-windows.js), each made when a plugin first
+// needs it, and what plugins draw in the window. o.deps(): what this app has now (each main's pluginDeps).
+function upstreamServices(host, o, getWin) {
+  const { ipcMain, app } = require('electron');
+  const deps = () => (o.deps ? o.deps() || {} : {});
+  const alive = () => { const w = getWin(); return w && !w.isDestroyed() ? w : null; };
+  let services = null;
+  let windows = null;
+  let accent = '';
+  const theWindows = () => (windows ||= new (require('./plugin-windows.js').PluginWindows)({ host: () => host, mainWin: getWin, language: () => (o.language ? o.language() : 'en'), accent: () => accent, log: host.log }));
+  // ctx.control.plugins: the person's plugins and their switches. One they added by hand is theirs to switch on.
+  const theirs = {
+    list: () => [...host.plugins.values()].filter((p) => p.source === 'user').map((p) => ({ id: p.m.id, name: p.m.name, version: p.m.version, source: host.cfg.store.plugins[p.m.id] ? 'store' : 'manual', on: host.wanted(p), running: !!p.live })),
+    set: (id, on) => {
+      const p = host.plugins.get(id);
+      if (!p || p.source !== 'user') return { ok: false, why: 'No such plugin' };
+      if (host.wanted(p) === !!on) return { ok: true, restart: false };
+      if (on && !host.cfg.store.plugins[id]) return { ok: false, why: 'Only you can switch this on, in TwinDesk' };
+      setImmediate(() => host.act({ do: 'set', id, on: !!on })); // it may be the one that asked
+      return { ok: true, restart: false };
+    },
+  };
+  Object.assign(host.services, {
+    v2: (cap, h) => {
+      services ||= new (require('./plugin-services.js').PluginServices)({ system: o.system, deps, net: () => host.net || host.soon, windows: theWindows, plugins: () => theirs, runs: (id) => host.running(id), log: host.log });
+      return services.v2(cap, h);
+    },
+    stopped: (id) => { if (windows) windows.stop(id); },
+    command: (k) => { if (services) services.runCommand(k); },
+    end: () => { if (services) services.stop(); },
+    view: (id, page, rect) => (rect || windows ? theWindows().view(id, page, rect) : false),
+    received: () => { // General › Received files; the Mac's own name for it is files.folder
+      const s = deps().settings || {};
+      return (o.system === 'mac' && s.files && s.files.folder) || require('./received.js').receivedDir(s, app.getPath('downloads'));
+    },
+    useTheme: (style) => deps().actions.setLook({ style }),
+  });
+  host.onLooks = (list) => {
+    require('./look.js').setSkins(list);
+    try { deps().actions.setLook({}); } catch (_) { /* the window isn't there yet */ }
+  };
+  let timer = null;
+  const changed = new Set();
+  host.onUi = (id) => {
+    changed.add(id);
+    timer ||= setTimeout(() => {
+      timer = null;
+      const w = alive();
+      if (w) w.webContents.send('plugins-ui', { restart: false, changed: [...changed] });
+      changed.clear();
+    }, 60);
+  };
+  ipcMain.handle('plugins', async (e, a) => {
+    const w = alive();
+    if (!w || e.sender !== w.webContents || !a) return null;
+    if (/^#[0-9a-f]{6}$/i.test(a.accent || '')) accent = a.accent;
+    try { return await host.fromWindow(a); } catch (x) { return { ok: false, error: errText(x) }; }
+  });
+}
+
+module.exports = { PluginHost, transportOf, V2, electronServices, electronIndicator, start };

@@ -116,6 +116,7 @@ module.exports = (Helper) => class FullKvmHelper extends Helper {
   }
 
   send(cmd, args = {}) {
+    if (cmd === 'crossAnim') super.send(cmd, args); // ours too: it plays the previews
     if (this.viaService && KVM.has(cmd)) {
       this._follow(cmd, args);
       return this.svc.send(cmd, args);

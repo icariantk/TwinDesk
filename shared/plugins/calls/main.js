@@ -9,13 +9,23 @@
 //   policy()   hub.policy again: the phone told whether to send its calls (the phoneCalls hook)
 //   calls()    {open(tab) (the window, at a tab), corner ('top' | 'bottom': where the call window goes),
 //              language() (the app's), media() (what plays here: shared/web/pcmedia.js, or null)}
+//   quiet()    calls the phone's Do Not Disturb keeps silent are kept silent here too (Notifications' switch)
+//   contacts() {file, documents, chooseFolder(), reveal(path)}: Back up contacts' settings and folder
+//   hubState() what the phone said it can (contacts: {on, perm}), once the Phone hub is loaded
 // Hooks it provides: phoneCalls() (hub.policy's calls), phoneCallNow() (the call going on, or null: Multi-device keeps
 // the phone it's on). Its event: 'phoneCall' (now, was) as a call starts, changes and ends (Call sound, Multi-device).
 // Its sound (./sound.js, the Call sound plugin before): this computer as the phone's hands-free over Bluetooth, its
 // state in state.sound and its actions through 'sound'; it mutes here first (callMute), and the call window shows it
 // (callSoundView/Do).
+// A call the phone's Do Not Disturb keeps silent, while this computer follows it (settings.notifs.followDnd): no window
+// and nothing paused for it. Answered, it's a call as any other.
+// Back up contacts (./contacts-backup.js, ./vcard.js; contacts.dump): in Calls' settings, its state in state.contacts and
+// its actions through 'contacts'. Its settings are contacts-backup.json, beside photo-backup.json. Light: loaded only
+// once its settings are opened, or at a connection when once a day is on for a phone.
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const P = require('../../protocol.js');
 const Hooks = require('../../app-hooks.js');
 const { gate } = require('../../plugin-gate.js');
@@ -43,6 +53,7 @@ function callOf(m, was) {
     since: same ? was.since : Date.now(), // this computer's clock: the timer counts from here
     held: !!m.held,
     silenced: !!m.silenced,
+    quiet: m.quiet === true, // the phone is in Do Not Disturb and doesn't let this call ring
     can: Array.isArray(m.can) ? m.can.filter((x) => ['hold', 'dtmf', 'silence'].includes(x)) : [], // an older phone app: none
     app: str(m.app, 60), // a call in an app (WhatsApp, Instagram…): its name; '' for the phone line
   };
@@ -67,18 +78,19 @@ exports.activate = async (ctx, o = {}) => {
   const on = () => !stopped && !!S.get().calls;
   const phone = () => { const c = link.current; return isPhone(c) ? c : null; };
   const send = (m) => link.sendToClient(m);
+  const quiet = () => !!(call && call.quiet && call.state === 'ringing' && app.quiet && app.quiet());
   const view = () => ({ call, ended, muted, audio: Hooks.call('callSoundView') || null, phone: phone() ? phone().name : '' });
 
   // Calls › Pause what plays here.
-  const pause = new (o.CallPause || CallPause)({ media: () => (svc.media ? svc.media() : null), on: () => S.get().callPause === true });
+  const pause = new (o.CallPause || CallPause)({ media: () => (svc.media ? svc.media() : null), on: () => S.get().callPause === true && !quiet() });
   // The small window for a call, made with the first call (none without Electron's windows: the tests).
   let win = null;
   const popup = () => {
-    if (!win && !call) return;
+    if (!win && (!call || quiet())) return;
     if (!win) {
       const electron = o.electron || ctx.electron;
       if (!electron || !electron.BrowserWindow) return;
-      win = (o.callWin || require('./callwin.js').callWin)({ electron, view, act: (r) => act(r), open: (tab) => svc.open && svc.open(tab), corner: svc.corner || 'top', language: () => (svc.language ? svc.language() : 'en') });
+      win = (o.callWin || require('./callwin.js').callWin)({ electron, view, act: (r) => act(r), open: (tab) => svc.open && svc.open(tab), corner: svc.corner || 'top', language: () => (svc.language ? svc.language() : 'en'), quiet });
     }
     win.update();
   };
@@ -138,8 +150,39 @@ exports.activate = async (ctx, o = {}) => {
     return false;
   }
 
-  link.on('client', (c) => { if (isPhone(c)) { ended = null; drop(); ctx.refresh(); } });
-  link.on('closed', (c) => { if (isPhone(c)) drop(); });
+  // ---- Back up contacts ----
+  const svcBook = (app.contacts && app.contacts()) || {};
+  const { file } = svcBook; // none served: no backup
+  let said = null; // the phone's hub.state, as this plugin heard it (null: ask the hub)
+  let contacts = null;
+  // What contacts-backup.js reads of the hub. Its listeners are its own, taken off by its stop(); no phone once stopped.
+  const book = {
+    server: app.link(),
+    get phone() { return stopped ? null : phone(); },
+    get state() { return said || (app.hubState && app.hubState()) || null; },
+  };
+  // Made now if `open` (its settings), or when once a day is on for a phone (one small file read, at a connection).
+  const loadContacts = (open) => {
+    if (contacts || stopped || !file) return contacts;
+    if (!open) {
+      let text = '';
+      try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return null; }
+      if (!/"auto":true/.test(text)) return null;
+    }
+    const { ContactsBackup } = require('./contacts-backup.js');
+    contacts = new ContactsBackup(book, svcBook);
+    contacts.on('change', () => { if (!stopped) ctx.refresh(); });
+    return contacts;
+  };
+  link.on(`t:${T.HUB_STATE}`, (m, c) => {
+    if (!isPhone(c)) return;
+    const b = m.contacts && typeof m.contacts === 'object' ? m.contacts : null;
+    said = { contacts: b && { on: !!b.on, perm: ['ok', 'partial', 'ask', 'none'].includes(b.perm) ? b.perm : 'ask' } };
+    if (contacts) { contacts.kick(); ctx.refresh(); }
+  });
+
+  link.on('client', (c) => { if (isPhone(c)) { said = null; ended = null; loadContacts(false); drop(); ctx.refresh(); } });
+  link.on('closed', (c) => { if (isPhone(c)) { said = null; if (contacts) contacts.stop(); drop(); } });
   link.on(`t:${T.CALL_STATE}`, (m, c) => isPhone(c) && onCall(m));
   for (const t of ANSWERS) {
     link.on(`t:${t}`, (m, c) => {
@@ -155,10 +198,13 @@ exports.activate = async (ctx, o = {}) => {
   ctx.hooks.provide('phoneCalls', () => !stopped); // hub.policy: the phone sends its calls only while this runs
   ctx.hooks.provide('phoneCallNow', () => (stopped ? null : call));
   if (phone() && app.policy) app.policy(); // turned on with a phone there: it's told
+  if (phone() && loadContacts(false)) contacts.kick();
 
   ctx.onStop(() => {
     stopped = true;
     g.stop();
+    if (contacts) contacts.stop(); // one under way ends, what was backed up before stays
+    contacts = null;
     const was = call;
     call = null;
     if (was) { pause.onCall(null); Hooks.emit('phoneCall', null, was); }
@@ -168,7 +214,14 @@ exports.activate = async (ctx, o = {}) => {
     if (phone() && app.policy) app.policy(); // the phone stops sending its calls
   });
 
-  ctx.state(() => ({ call, ended, muted, sound: sound.state() }));
+  ctx.state(() => ({ call, ended, muted, sound: sound.state(), contacts: !file ? null : contacts ? contacts.view : { loaded: false } }));
+  // {a: 'load'} when its settings open, then contacts-backup.js's act: now | auto {on} | folder | reveal
+  ctx.handle('contacts', (r) => {
+    const b = r && typeof r === 'object' ? loadContacts(true) : null;
+    if (!b) return undefined;
+    if (r.a === 'load') return void ctx.refresh();
+    return b.act(r);
+  });
   ctx.handle('sound', (r) => sound.act(r)); // {a: 'here'|'phone'|'connect'|'check'|'settings'|'forget'} | {a: 'device', id}
   // The page: {t: 'call.log' | 'contacts' | 'call.do', …}, to the phone (only while Calls is on and a phone is there).
   ctx.handle('ask', (m) => {

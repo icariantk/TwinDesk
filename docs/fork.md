@@ -21,7 +21,13 @@ features moved into plugins, the Agent and Computer use. It has to go on working
 3. Conflicts:
    - ours is the base: `shared/plugin-host.js`, `plugin-model.js`, `docs/plugins.md`, `shared/test/plugins.js`;
    - upstream's as it is: `shared/plugin-store.js`;
-   - stays out: `shared/plugins-app.js`, `plugins-window.*`, `plugins-preload.js`, `plugin-page-preload.js` (a second host);
+   - upstream's `shared/ui-plugins.js` (what plugins add to the window) is `shared/ui-plugin-adds.js` here, as that name is
+     our Plugins page: its changes go there;
+   - upstream's as they are, with small additions of ours: `shared/plugin-services.js` (`runs`, `hubOn`), `plugin-windows.js`,
+     `plugin-control.js`, `plugin-watch.js`, `plugin-phonewindow.js`, `plugin-rows.js`, `plugin-page-preload.js`, `plugin-confirm.*`,
+     `plugins-window.css` (the question's look);
+   - stays out: `shared/plugins-app.js`, `plugins-window.js` and `.html`, `plugins-preload.js` (a second host and its window),
+     and the Plugins entry above General (`UI.pluginsWindow` in `shared/ui-arrange.js`);
    - translations: entry by entry, upstream's wording where it changed or added one.
 4. Upstream's changes to a feature that's a plugin here go into that plugin (`shared/plugins/<id>/`), and what a store
    plugin's `ctx` gains goes into our host.
@@ -36,7 +42,8 @@ through `main`: the merge keeps upstream's version of it.
 
 ## Versions and updates
 
-- `<version>-fork.<n>`: 3.4.1-fork.1, then -fork.2; the next upstream release merged starts its own. A name of our own,
+- `<version>-fork.<n>`: 3.4.1-fork.1, then -fork.2; the next upstream release merged starts its own, once
+  it's higher (3.4.0 came into 3.4.1-fork.5: 3.4.0-fork.1 would look older than what's installed). A name of our own,
   as upstream may use the plain one.
 - Update checks ask this fork's releases (`REPO` in `shared/fork.js`), never upstream's.
 - A release here needs a tag `v<version>-fork.<n>` and the builds as its files; not a pre-release, or the check doesn't

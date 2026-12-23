@@ -88,6 +88,7 @@ class PhoneLink extends EventEmitter {
 class ScopedPhoneLink extends EventEmitter {
   constructor(parent, id) {
     super();
+    this.setMaxListeners(40); // as the link's: each feature listens once
     this.parent = parent;
     this.id = id;
     this.raw = parent.raw;

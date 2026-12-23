@@ -24,7 +24,7 @@
   const debugOn = (s, id) => (running(s, 'debug') && window.UI && UI.go ? () => { UI.go('debug'); setTimeout(() => { if (UI.debugPick) UI.debugPick(id); }, 0); } : null);
 
   function openPage() {
-    const a = document.querySelector('#nav .nav-item.active, #nav [aria-selected="true"]');
+    const a = document.querySelector(':is(#nav, #nav-pins) :is(.nav-item.active, [aria-selected="true"])');
     const c = a && a.getAttribute('aria-controls');
     return c ? c.replace(/^page-/, '') : '';
   }
@@ -147,7 +147,7 @@
       head.hidden = !rows.length;
     }
     // The sidebar: a mark on each feature that doesn't work with the selected device.
-    for (const b of document.querySelectorAll('#nav .nav-item')) {
+    for (const b of document.querySelectorAll(':is(#nav, #nav-pins) .nav-item')) {
       const id = (b.getAttribute('aria-controls') || '').replace(/^page-/, '');
       const bad = sel ? pluginsOf(s, id).filter((p) => sel.plugins[p.id] && !sel.plugins[p.id].ok && sel.plugins[p.id].there !== 'offline') : [];
       b.classList.toggle('pair-warn', bad.length > 0);
@@ -158,8 +158,7 @@
 
   // A page opened between two states: drawn from the last one.
   const watch = () => {
-    const nav = document.getElementById('nav');
-    if (nav) new MutationObserver(() => render(last)).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected'] });
+    for (const nav of document.querySelectorAll('#nav, #nav-pins')) new MutationObserver(() => render(last)).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected'] });
   };
   if (document.getElementById('nav')) watch();
   else document.addEventListener('DOMContentLoaded', watch);

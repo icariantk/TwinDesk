@@ -2,7 +2,8 @@
 // The small window for a phone call (the Calls plugin, ./main.js): who's calling with Answer and Decline, then the
 // time, Mute, End and where the sound is. Made when a call starts and closed a moment after it ends; never made
 // while Calls is off (the plugin isn't even loaded then).
-//   const w = callWin({electron, view() → {call, ended, muted, audio, phone}, act(r), open(tab), corner, language()})
+//   const w = callWin({electron, view() → {call, ended, muted, audio, phone}, act(r), open(tab), corner, language(),
+//                      quiet() → the call is one the phone's Do Not Disturb keeps silent: no window for it})
 //   w.update()    a call started, changed or ended, or its view changed
 //   w.close()     now
 //   w.dispose()   closed, and its window messages let go (the plugin turned off)
@@ -13,7 +14,7 @@ const path = require('path');
 const W = 360;
 const H = 124;
 
-function callWin({ electron, view, act, open, corner = 'top', language = () => 'en' }) {
+function callWin({ electron, view, act, open, corner = 'top', language = () => 'en', quiet = () => false }) {
   const { BrowserWindow, ipcMain, screen, nativeTheme } = electron;
   let win = null;
   let closeTimer = null;
@@ -58,7 +59,7 @@ function callWin({ electron, view, act, open, corner = 'top', language = () => '
 
   function update() {
     const v = view();
-    if (v.call) {
+    if (v.call && !quiet()) {
       clearTimeout(closeTimer);
       closeTimer = null;
       if (!win || win.isDestroyed()) make();

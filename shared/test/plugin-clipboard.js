@@ -160,7 +160,7 @@ function manifest() {
   for (const sys of ['linux', 'windows', 'mac']) {
     const page = fs.readFileSync(path.join(root, sys, 'ui-clipboard.js'), 'utf8');
     assert.ok(/hidden: \(s\) => !!ClipPlugin\(\) && !ClipPlugin\(\)\.state\(s\)/.test(page), `${sys}: its tab goes while the plugin is off`);
-    assert.ok(/PLUGGED = \[[^\]]*'clipboard'/.test(fs.readFileSync(path.join(root, sys, 'mesh', 'ui-overview.js'), 'utf8')), `${sys}: Overview's Clipboard rows go while it's off`);
+    assert.ok(!/api\.(setAudio|setClipboard|setNotifs|setFiles|setPcApps|setApps|setShareOn)\(/.test(fs.readFileSync(path.join(root, sys, 'mesh', 'ui-overview.js'), 'utf8')), `${sys}: Overview has no switches of the features (upstream 3.4.0 took them out)`);
     for (const f of [`${sys}/main.js`, `${sys}/mesh/main.js`]) {
       const src = fs.readFileSync(path.join(root, f), 'utf8');
       assert.ok(/Hooks\.serve\('clipboard', \{ on: \(v\) => (svc\.clipboard|clip)\.setOff\(!v\) \}\)/.test(src), `${f} serves the switch`);
