@@ -43,6 +43,8 @@ isn't `ok`, and say why if the person asked for it).
 - `remote: true` lets other devices of the mesh call it **here**, only if the person here allowed that device
   (the plugin's page › Other devices: for an hour, or until switched off; Stop takes it all back and the
   plugin hears `ctx.onRevoke`). The first use shows a notification.
+- Not for agents, but still something the person here should decide first (showing the screen, running something):
+  `remote` in `needs` and `ctx.remote.on(op, fn)` in place of `ctx.peer.on`. Same permission, same place.
 - TwinDesk's MCP server (`tools/twindesk-mcp`) lists them as `<plugin>_<op>`, with a `device` argument for
   remote ones; `ctx.bin` answers become images.
 

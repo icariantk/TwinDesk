@@ -21,6 +21,7 @@
   // only plugins that come with TwinDesk get it (the screen, later input): never one added by hand.
   const CAPS = {
     peer: { label: 'Talk to this plugin on your other devices', risk: 'low', enforced: true },
+    remote: { label: 'Be used from your other computers: only the ones you allow', risk: 'medium', enforced: true },
     page: { label: 'A page in the sidebar', risk: 'low', enforced: true },
     notify: { label: 'Show notifications', risk: 'low', enforced: true },
     open: { label: 'Open links and files', risk: 'medium', enforced: true },
@@ -170,6 +171,7 @@
     if (!platforms.length) return bad('platforms: mac, win and/or linux');
     const needs = capsOf(raw.needs);
     const wants = capsOf(raw.wants).filter((c) => !needs.includes(c));
+    if ([...needs, ...wants].includes('remote') && !needs.includes('peer')) return bad('needs: remote goes with peer');
     let page = null;
     if (raw.page && typeof raw.page === 'object') {
       page = { title: str(raw.page.title, 40) || name, desc: str(raw.page.desc, 300), icon: ICONS.includes(raw.page.icon) ? raw.page.icon : 'apps' };

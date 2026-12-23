@@ -557,13 +557,14 @@
     }
   }
 
-  // Other devices (a plugin with tools other devices may use here): who may, for how long, who's using
+  // Other devices (a plugin other devices may use here: its remote tools, or what it offers with ctx.remote): who may, for how long, who's using
   // it now (Stop takes every permission back), who asked and wasn't allowed.
   function remoteCard(p) {
     if (!p.grants) return null;
     const rows = [];
     const ops = p.tools.filter((x) => x.remote).map((x) => x.op).join(', ');
-    rows.push(UI.note('info', t('A device switched on here can use {plugin} on this computer ({tools}). Nothing else of this computer is opened to it.', { plugin: p.name, tools: ops }), lit));
+    rows.push(UI.note('info', ops ? t('A device switched on here can use {plugin} on this computer ({tools}). Nothing else of this computer is opened to it.', { plugin: p.name, tools: ops })
+      : t('Which of your computers may use {name} on this one. None until you allow it.', { name: p.name }), lit));
     if (p.use && p.use.now) {
       rows.push(UI.row(t('In use by {name}', { name: p.use.name }), t('Last: {op}', { op: p.use.op }), [UI.button(t('Stop'), () => call({ do: 'stopUse', id: p.id }), 'small primary')], lit));
     }
@@ -577,6 +578,7 @@
     for (const g of p.grants) {
       const sw = UI.switch((on) => call({ do: 'grant', id: p.id, device: g.id, on }), { label: g.name, disabled: !p.running });
       sw.set(g.allowed);
+      sw.el.classList.add('local-setting'); // a permission of this computer: taken back with nothing connected too (shared/feature-art.js)
       const hint = g.allowed ? (g.until ? t('Allowed until {time}', { time: new Date(g.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }) : t('Allowed until you switch it off'))
         : !g.has ? t('{plugin} isn’t on there', { plugin: p.name }) : '';
       rows.push(UI.row(g.name, hint, [sw], lit));

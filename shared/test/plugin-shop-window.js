@@ -99,11 +99,11 @@ async function testMode(mode) {
   await until('its tab, once the window loaded again', `!!document.querySelector('#nav [aria-controls="page-plugin-cat"]') && !!UI.state && (UI.state.plugins.list[0] || {}).running`);
   await js(`UI.go('plugin-cat'); 1`);
   let text = '';
-  for (let i = 0; i < 100 && text !== 'n=1'; i++) { await delay(50); const f = win.webContents.mainFrame.frames.find((x) => x.url.startsWith('tdplugin://cat/')); text = f ? await f.executeJavaScript('document.body.innerText.trim()').catch(() => '') : ''; }
+  for (let i = 0; i < 100 && text !== 'n=1'; i++) { await delay(50); const f = win.webContents.mainFrame.frames.find((x) => x.url.startsWith('tdplugin://cat/')); text = f ? await f.executeJavaScript('document.body ? document.body.innerText.trim() : ""').catch(() => '') : ''; }
   assert.strictEqual(text, 'n=1', 'its page talks to it, without loading the helper itself');
   await shot('page');
 
-  host.shop.fetch = store('1.1.0', ['notify', 'clipboard']);
+  host.shop.fetch = store('1.1.0', ['notify', 'clipboard', 'peer', 'remote']);
   await js(`UI.go('plugins'); window.said = []; window.confirm = (m) => { said.push(m); return true; }; 1`);
   await host.shop.check();
   await press('Update');
@@ -112,6 +112,21 @@ async function testMode(mode) {
   assert.ok((await js('said[0]')).includes('Read and change what you copy'), 'what it asks for on top');
   await until('updated', `!${btn('Update')}`);
   await shot('updated');
+  // It offers something to other devices now (ctx.remote), without any tool: its Other devices, where one is allowed.
+  assert.ok((await js('said[0]')).includes('Be used from your other computers'));
+  host.attach({ hub: { bus: { on() {}, onPeer() {}, send: () => true, connectedIds: () => ['mac1'] }, peers: () => [{ id: 'mac1', name: 'Studio Mac', os: 'mac', connected: true }] } });
+  push();
+  await js(`UI.go('plugin-cat'); 1`);
+  const own = `document.querySelector('#page-plugin-cat')`;
+  await until('Other devices', `!!${own} && ${own}.textContent.includes('Which of your computers may use Cat on this one') && ${own}.textContent.includes('Studio Mac')`);
+  const allow = `${own}.querySelector('[role="switch"][aria-label="Studio Mac"], input[aria-label="Studio Mac"]')`;
+  await until('its switch', `!!${allow}`);
+  await js(`${allow}.click(); 1`);
+  for (let i = 0; i < 100 && !(host.cfg.grants.cat || {}).mac1; i++) await delay(40);
+  assert.ok(host.cfg.grants.cat.mac1 > Date.now() + 3500e3, 'for an hour');
+  await until('until when', `${own}.textContent.includes('Allowed until')`);
+  await shot('devices');
+  await js(`UI.go('plugins'); 1`);
   await press('Remove');
   for (let i = 0; i < 100 && host.plugins.has('cat'); i++) await delay(40);
   assert.ok(!host.plugins.has('cat'));

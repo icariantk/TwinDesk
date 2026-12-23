@@ -33,6 +33,7 @@ and every `ctx.onStop` function, clears its timers and forgets its handlers.
 | Capability | In ctx | Mac | Windows | Linux |
 |---|---|---|---|---|
 | `peer` | `ctx.peer`: `devices()` → `[{id, name, os, has, version}]`; `send(to \| '*', op, data)` → count; `ask(to, op, data, ms?)` → Promise (10 s default); `on(op, fn(data, from))`; `onChange(fn)` | ✓ | ✓ | ✓ |
+| `remote` (needs `peer`) | `ctx.remote`: `on(op, fn(data, from))` like `peer.on`, but only for the devices the person here allowed (the others get `not allowed`); `allowed(device)`; `onRevoke(fn(device))`: let go, its permission is over | ✓ | ✓ | ✓ |
 | `page` | a sidebar page (from the manifest's `page`) | ✓ | ✓ | ✓ |
 | `notify` | `ctx.notify(title, body, onClick)` | ✓ | ✓ | ✓ |
 | `open` | `ctx.open(url or absolute path)` (web pages and files) | ✓ | ✓ | ✓ |

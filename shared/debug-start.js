@@ -274,7 +274,8 @@ function startDebug(opts) {
       if (!p.grants) return { error: `${p.name} has no tools for other devices` };
       const g = p.grants.find((x) => x.id === from);
       if (g && g.allowed) return { already: g.until || 0 };
-      return { label: `use ${p.name} on this computer (${p.tools.filter((x) => x.remote).map((x) => x.op).slice(0, 6).join(', ')}…)`, where: `${p.name} › Other devices, or ${WHERE}` };
+      const ops = p.tools.filter((x) => x.remote).map((x) => x.op).slice(0, 6).join(', ');
+      return { label: `use ${p.name} on this computer${ops ? ` (${ops}…)` : ''}`, where: `${p.name} › Other devices, or ${WHERE}` };
     }
     if (what === 'plugin.install') {
       // Another computer's plugin (its agent shares it, ctx.plugins.share): installed into the person's plugins here.

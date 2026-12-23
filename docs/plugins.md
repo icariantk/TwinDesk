@@ -88,6 +88,7 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | Capability | In ctx | Mac | Windows | Linux | Android, iPhone, TV, Web |
 |---|---|---|---|---|---|
 | `peer` | `ctx.peer` — the same plugin on the other devices | ✓ | ✓ | ✓ | — |
+| `remote` (with `peer`) | `ctx.remote`: `on(op, fn(data, from))`, `allowed(device)`, `onRevoke(fn(device))` — what only the devices allowed here may ask for (below, Tools for agents, and other devices) | ✓ | ✓ | ✓ | — |
 | `page` | a sidebar page (set by `page` in the manifest) | ✓ | ✓ | ✓ | — |
 | `notify` | `ctx.notify(title, body, onClick)` | ✓ | ✓ | ✓ | — |
 | `open` | `ctx.open(url or absolute path)` | ✓ | ✓ | ✓ | — |
@@ -438,6 +439,15 @@ see who's using it now and the last thing it did, and **Stop** takes every permi
 **ask** for it (`device_request what=plugin.grant`, docs/debug.md, Asking): the person here answers For an
 hour or Always in a notification, and Debug › Permissions lists it with Revoke. The first use
 by a device (and again after 5 minutes without one) shows a notification on that computer.
+
+`ctx.peer.on(op, fn)` answers the same plugin on **every** connected device. For what the person here should decide
+first (showing the screen, running something) without a tool for agents, a plugin asks for `remote` and offers it with
+`ctx.remote.on(op, fn)`; the other side asks with `ctx.peer.ask()` as ever. It has the same permission as its remote
+tools, in the same place, with the same Stop and asking. The others get `not allowed`, an answer isn't sent once the
+device isn't allowed any more, and `ctx.remote.onRevoke(fn(device))` is called for each device whose permission is taken
+back or whose hour ends. An op given to both `peer.on` and `remote.on` is for allowed devices only. This is the same
+`remote` as upstream's engine has in https://github.com/InukaAsith/TwinDesk/pull/583, so one plugin runs in both; a
+TwinDesk without it must not run such a plugin unguarded: list it in `needs`, not `wants`.
 
 ## Writing a new feature as a plugin
 

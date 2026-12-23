@@ -22,9 +22,10 @@
 // Answers may carry bytes (ctx.bin(data, buffer, mime): a screenshot), and so may questions
 // (ctx.peer.ask(to, op, data, ms, bytes): the handler gets them as its third argument), sent in pieces as
 // Debug's are (shared/meshdebug.js): at most 16 MB, the next piece only while the socket has room, not
-// through Bluetooth beyond 64 KB. A plugin's tools marked remote run here for another device only if the person
-// here allowed that device (the plugin's page: Other devices), for an hour or until switched off; Stop
-// takes every grant back and tells the plugin (ctx.onRevoke).
+// through Bluetooth beyond 64 KB. A plugin's tools marked remote, and what it offers with ctx.remote.on() (the
+// capability remote, the same as in upstream's engine), run here for another device only if the person here
+// allowed that device (the plugin's page: Other devices), for an hour or until switched off; Stop takes every
+// grant back and tells the plugin (ctx.onRevoke, ctx.remote.onRevoke).
 //   Window query: plugins = host.pageQuery() (the pages are registered at load, as every page)
 //   In an Electron app: start({system, push, hub | link}, () => window) does all of it.
 //
@@ -364,6 +365,7 @@ class PluginHost {
     if (!p || !p.live) return void fail('not on there');
     let fn;
     let what;
+    let may = null; // ctx.remote.on(): still allowed? asked again before (and while) the answer goes
     if (m.tool !== undefined) { // another device's agent, through its Local API: only if the person here allowed it
       what = String(m.tool).slice(0, 64);
       const t = M.OP.test(what) && p.m.tools.find((x) => x.op === what && x.remote);
@@ -374,12 +376,18 @@ class PluginHost {
     } else {
       if (!p.fit.granted.includes('peer') || !M.OP.test(m.op || '')) return void fail('not on there');
       what = m.op;
-      fn = p.live.peerOps.get(what);
+      fn = p.live.remoteOps.get(what); // before peerOps: one that is for allowed devices stays so
+      if (fn) {
+        if (!this._granted(p, from)) { this._refused(p, from, what); return void fail('not allowed'); }
+        const { live } = p;
+        may = () => p.live === live && this._granted(p, from);
+        this._used(p, from, what);
+      } else fn = p.live.peerOps.get(what);
     }
     if (!fn) return void fail(`no ${what} there`);
     const arg = m.tool !== undefined ? (m.d && typeof m.d === 'object' && !Array.isArray(m.d) ? m.d : {}) : m.d;
     Promise.resolve().then(() => fn(arg, from, bin || undefined)).then(
-      (d) => (ask ? this._answer(from, m.p, m.q, d) : null),
+      (d) => (ask ? this._answer(from, m.p, m.q, d, may) : null),
       (e) => fail(errText(e)),
     );
   }
@@ -398,8 +406,10 @@ class PluginHost {
   }
 
   // The answer to question q: JSON, or with ctx.bin() its bytes in pieces.
-  async _answer(to, pid, q, value) {
+  // may(): whether that device may still have it, for one that only allowed devices get.
+  async _answer(to, pid, q, value, may = null) {
     const head = { t: M.T.MSG, p: pid, r: q };
+    if (may && !may()) return this._send(to, { ...head, e: 'not allowed' }); // taken back meanwhile
     if (!(value && value[BIN])) return this._send(to, this._fits(value) ? { ...head, d: value === undefined ? null : value } : { ...head, e: 'answer too large' });
     const bin = value.bin;
     if (bin.length > M.MAX_BIN || !this._fits(value.data)) return this._send(to, { ...head, e: 'answer too large' });
@@ -409,6 +419,7 @@ class PluginHost {
     try {
       for (let at = 0, part = 0; part === 0 || at < bin.length; at += PIECE, part++) {
         const end = Math.min(bin.length, at + PIECE);
+        if (part && may && !may()) return await this._send(to, { ...head, e: 'not allowed' });
         await this._send(to, { ...head, x: 1, part, more: end < bin.length, ...(part === 0 ? { d: value.data === undefined ? null : value.data, m: value.mime } : {}), b: bin.subarray(at, end).toString('base64') });
       }
     } finally {
@@ -562,7 +573,7 @@ class PluginHost {
     const file = path.resolve(p.dir, p.m.main);
     if (!inside(p.dir, file)) { p.error = 'main is outside the plugin'; return false; }
     p.error = '';
-    p.live = { since: Date.now(), stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], onDevices: [], onUp: [], onDown: [], wire: new Map(), page: null, actions: null, state: null, tray: null };
+    p.live = { since: Date.now(), stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), remoteOps: new Map(), onRemoteRevoke: [], ends: null, onPeers: [], onSettings: [], onRevoke: [], onDevices: [], onUp: [], onDown: [], wire: new Map(), page: null, actions: null, state: null, tray: null };
     try {
       homeAppFiles(p.dir);
       const mod = require(file);
@@ -582,6 +593,7 @@ class PluginHost {
       this.log(`[plugins] ${p.m.id} ${p.m.version} on (${p.fit.granted.join(', ') || 'no capabilities'})`);
       this._trail(p.m.id, `on, ${p.m.version}`);
       if (p.m.shortcuts.length) this._syncShortcuts();
+      this._ends(p);
       return true;
     } catch (e) {
       this._fail(p, e);
@@ -618,6 +630,7 @@ class PluginHost {
     const live = p.live;
     if (!live) return;
     p.live = null;
+    clearTimeout(live.ends);
     for (const t of live.timers) { clearTimeout(t); clearInterval(t); }
     for (const fn of live.stops.reverse()) { try { fn(); } catch (e) { this.log(`[plugins] ${p.m.id} stop: ${errText(e)}`); } }
     for (const [q, a] of this.asks) if (a.plugin === p.m.id) { this.asks.delete(q); clearTimeout(a.timer); a.reject(new Error('plugin stopped')); }
@@ -701,6 +714,15 @@ class PluginHost {
       onRevoke: (fn) => { if (typeof fn === 'function') live.onRevoke.push(fn); },
     };
     if (can('peer')) ctx.peer = this._peerApi(p);
+    if (can('remote')) {
+      ctx.remote = {
+        // Like peer.on(), for the devices the person here allowed: the others get 'not allowed'.
+        on: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.remoteOps.set(op, fn); },
+        allowed: (dev) => typeof dev === 'string' && this._granted(p, dev),
+        // A device isn't allowed any more (taken back, Stop, or its hour is over): let go of what it was doing.
+        onRevoke: (fn) => { if (typeof fn === 'function') live.onRemoteRevoke.push(fn); },
+      };
+    }
     if (can('notify') && this.services.notify) {
       // onClick(): the notification was clicked, while the plugin still runs.
       ctx.notify = (title, body, onClick) => this.services.notify(String(title || p.m.name).slice(0, 100), String(body || '').slice(0, 300),
@@ -971,19 +993,41 @@ class PluginHost {
     return out;
   }
 
-  // ---- other devices using a plugin's tools here ----
+  // ---- other devices using a plugin here: its remote tools, and what it offers with ctx.remote ----
 
-  // Whether the person here let device `from` use plugin p's remote tools (an expired grant goes).
+  _offers(p) { return p.fit.granted.includes('remote') || p.m.tools.some((t) => t.remote); }
+
+  // Whether the person here let device `from` use plugin p here (an expired grant goes).
   _granted(p, from) {
+    this._expire(p);
+    return Object.hasOwn(this.cfg.grants[p.m.id] || {}, from);
+  }
+
+  // The hours that are over go, and the plugin hears it. One that would end later than in an hour (the clock was
+  // set back) is over too.
+  _expire(p) {
     const g = this.cfg.grants[p.m.id] || {};
-    if (!(from in g)) return false;
-    if (g[from] && g[from] < Date.now()) {
-      delete g[from];
-      this._save();
-      this.push();
-      return false;
-    }
-    return true;
+    const now = Date.now();
+    const over = Object.keys(g).filter((dev) => g[dev] && (g[dev] <= now || g[dev] > now + HOUR_MS));
+    if (!over.length) return;
+    for (const dev of over) delete g[dev];
+    this._save();
+    this._revoked(p, over);
+    this.push();
+  }
+
+  _revoked(p, devs) { if (p.live) for (const dev of devs) for (const fn of p.live.onRemoteRevoke) this._safe(p, fn, dev); }
+
+  // The next hour to end: a plugin with ctx.remote hears it then, not at the device's next question.
+  _ends(p) {
+    const { live } = p;
+    if (!live || !p.fit.granted.includes('remote')) return;
+    clearTimeout(live.ends);
+    this._expire(p);
+    const next = Math.min(...Object.values(this.cfg.grants[p.m.id] || {}).filter((until) => until));
+    if (!Number.isFinite(next)) return;
+    live.ends = setTimeout(() => { if (p.live === live) this._ends(p); }, Math.max(50, next - Date.now() + 5));
+    if (live.ends.unref) live.ends.unref();
   }
 
   _nameOf(id) {
@@ -1023,10 +1067,12 @@ class PluginHost {
 
   // Every grant of plugin p taken back, and the plugin told (it lets go of what a device was doing).
   stopUse(p) {
+    const had = Object.keys(this.cfg.grants[p.m.id] || {});
     delete this.cfg.grants[p.m.id];
     this.uses.delete(p.m.id);
     this._save();
     if (p.live) for (const fn of p.live.onRevoke) this._safe(p, fn);
+    this._revoked(p, had);
     if (p.fit.granted.includes('input') && this.services.input) this._safe(p, () => this.services.input.releaseAll()); // nothing left held down
     this.log(`[plugins] ${p.m.id}: stopped, every device's permission taken back`);
     if (this.indicator) this.indicator.update();
@@ -1102,10 +1148,13 @@ class PluginHost {
         if (a.on === true && Number.isFinite(a.until) && a.until >= 0) g[a.device] = a.until;
         else if (a.on === true) g[a.device] = this.cfg.grantFor[p.m.id] === 'always' ? 0 : Date.now() + HOUR_MS;
         else {
+          const had = Object.hasOwn(g, a.device);
           delete g[a.device];
           if (p.live) for (const fn of p.live.onRevoke) this._safe(p, fn, a.device);
+          if (had) this._revoked(p, [a.device]);
         }
         this._save();
+        this._ends(p);
         this.push();
         return { ok: true };
       }
@@ -1202,6 +1251,7 @@ class PluginHost {
       return { ok: false, error: errText(e), code: e.code || '' };
     }
     gone(old);
+    if (had && !!this.cfg.store.plugins[id] !== !!store) delete this.cfg.grants[id]; // the store's, then one added by hand (or back): asked for again
     if (store) this.cfg.store.plugins[id] = r.m.version; else delete this.cfg.store.plugins[id];
     if (on) { this.cfg.enabled[id] = true; this.cfg.on[id] = true; }
     this._save();
@@ -1448,7 +1498,7 @@ class PluginHost {
         devices: [...this.peers.values()].filter((pl) => pl[p.m.id]).length,
         tools: p.m.tools.map((t) => ({ op: t.op, description: t.description, remote: t.remote })),
         ...(p.files ? { programs: p.files.programs, unasked: FileTypes.runsPrograms(p.files) && !FileTypes.asksExec(p.m) } : {}),
-        ...(p.m.tools.some((t) => t.remote) ? this._remoteView(p) : {}),
+        ...(this._offers(p) ? this._remoteView(p) : {}),
       });
     }
     list.sort((a, b) => a.name.localeCompare(b.name));
@@ -1462,7 +1512,7 @@ class PluginHost {
     return { system: this.system, mesh: this.mesh, api: M.API, folder: this.userDir, list, ...(this.shop ? { store: this.shop.view() } : {}), devices: this._actions(), state, pairs: this.net ? this.pairsView() : { devices: [] }, shortcuts: { list: this.shortcuts.view(known), devices: known } };
   }
 
-  // Other devices and this plugin's remote tools: who may, who uses them now, who was refused.
+  // Other devices and what this plugin offers them (remote tools, ctx.remote): who may, who uses them now, who was refused.
   _remoteView(p) {
     const g = this.cfg.grants[p.m.id] || {};
     const now = Date.now();
@@ -1559,7 +1609,7 @@ class PluginHost {
   }
 
   // The first start with a file of our own: from plugins.json, ours (with what's on, grants, shortcuts) or the
-  // one upstream's TwinDesk wrote ({installed: {id: {on, source, version}}, settings, secrets}). It stays as it was,
+  // one upstream's TwinDesk wrote ({installed: {id: {on, source, version}}, settings, secrets, allowed}). It stays as it was,
   // for the TwinDesk that wrote it, and a copy is kept: upstream's writes over ours.
   _loadOld() {
     const old = path.join(this.dataDir, OLD_FILE);
@@ -1568,13 +1618,16 @@ class PluginHost {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
     const theirs = v.installed && typeof v.installed === 'object' ? v.installed : null;
     if (theirs) {
-      v = { ...v, on: { ...v.on }, enabled: { ...v.enabled }, store: { plugins: {}, serial: v.serial } };
+      v = { ...v, on: { ...v.on }, enabled: { ...v.enabled }, grants: { ...v.grants }, store: { plugins: {}, serial: v.serial } };
       for (const [id, x] of Object.entries(theirs)) {
         if (!x || typeof x !== 'object') continue;
         const on = x.on === true && (x.source === 'store' || v.manual === true);
         if (!(id in v.on)) v.on[id] = on;
         if (!(id in v.enabled)) v.enabled[id] = on;
         if (x.source === 'store' && typeof x.version === 'string') v.store.plugins[id] = x.version;
+        // Which devices may use it here (allowed: {id: {device: {until, name}}}).
+        const devs = v.allowed && typeof v.allowed === 'object' && v.allowed[id];
+        if (devs && typeof devs === 'object' && !(id in v.grants)) v.grants[id] = Object.fromEntries(Object.entries(devs).map(([dev, a]) => [dev, a && a.until]));
       }
     }
     const cfg = this._clean(v);
