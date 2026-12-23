@@ -509,6 +509,32 @@ async function startedTest() {
   const n = states.length;
   await new Promise((r) => setTimeout(r, 60));
   assert.strictEqual(states.length, n, 'stopped meanwhile: nothing pushed for it');
+
+  // Off while it's still starting: its timers don't start, what it cleans up is cleaned up, and its failure isn't
+  // taken for the one's that was turned on after it.
+  writePlugin(path.join(dir, 'user', 'slow'), { id: 'slow', name: 'Slow', version: '1.0.0', main: 'main.js' }, `
+    globalThis.tdRuns = globalThis.tdRuns || 0;
+    exports.activate = async (ctx) => {
+      const first = ++globalThis.tdRuns === 1;
+      await new Promise((r) => setTimeout(r, 30));
+      if (!first) return;
+      ctx.every(250, () => { globalThis.tdSlow = 'every'; });
+      ctx.after(0, () => { globalThis.tdSlow = 'after'; });
+      ctx.onStop(() => { globalThis.tdSlowStopped = (globalThis.tdSlowStopped || 0) + 1; });
+      throw new Error('the first one failed');
+    };`);
+  const s = new PluginHost({ system: 'linux', version: '3.3.3', bundledDir: path.join(dir, 'user'), userDir: path.join(dir, 'none'), dataDir: path.join(dir, 'slow-data'), services: {}, push() {}, log: quiet });
+  s.start();
+  await s.act({ do: 'set', id: 'slow', on: true });
+  assert.strictEqual(globalThis.tdRuns, 1);
+  await s.act({ do: 'set', id: 'slow', on: false });
+  await s.act({ do: 'set', id: 'slow', on: true });
+  assert.strictEqual(globalThis.tdRuns, 2);
+  await new Promise((r) => setTimeout(r, 400));
+  assert.strictEqual(globalThis.tdSlow, undefined, 'no timer of a plugin that is off');
+  assert.strictEqual(globalThis.tdSlowStopped, 1, 'its onStop ran, once');
+  assert.ok(s.plugins.get('slow').live && !s.plugins.get('slow').error, 'the one on now runs on');
+  s.stopAll();
   h.stopAll();
 }
 
