@@ -1,7 +1,7 @@
 {
   "id": "agent",
   "name": "Agent",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "An AI agent inside TwinDesk: tell it what to do and it uses your mesh through TwinDesk's own tools (Computer use, the devices' status and logs). Claude (Claude Code's Agent SDK) or Codex, signed in with your own account.",
   "author": "TwinDesk",
   "engines": { "api": 1, "twindesk": ">=3.3.4" },
@@ -9,7 +9,7 @@
   "main": "main.js",
   "pair": { "mode": "both", "devices": "computers" },
   "needs": ["exec", "net"],
-  "wants": ["localApi", "notify", "open", "files", "plugins", "peer"],
+  "wants": ["localApi", "notify", "open", "files", "plugins", "peer", "electron"],
   "page": { "title": "Agent", "icon": "message", "desc": "Tell an AI agent what to do on your computers." },
   "settings": [
     { "key": "provider", "type": "choice", "label": "Agent", "default": "claude", "options": [
@@ -23,6 +23,11 @@
     { "key": "reach", "type": "choice", "label": "The agent may", "default": "use", "options": [
       { "value": "use", "label": "Use computers and read their status and logs" },
       { "value": "all", "label": "Also run commands, update and restart TwinDesk on devices" }
+    ] },
+    { "key": "ask", "type": "choice", "label": "Ask me first", "hint": "A window on this computer shows what the agent wants to do; nothing happens until you allow it, and no answer in 2 minutes is a no.", "default": "risky", "options": [
+      { "value": "risky", "label": "Before risky actions" },
+      { "value": "every", "label": "Before every click, key and change" },
+      { "value": "off", "label": "Never" }
     ] },
     { "key": "maxTurns", "type": "number", "label": "Steps at most, each run", "default": 60, "min": 1, "max": 500 },
     { "key": "channel", "type": "bool", "label": "Send answers to Claude Code", "hint": "When an ask of another computer's agent that Claude Code started ends or stalls, TwinDesk's MCP server puts it into that Claude Code session by itself (a Claude Code channel). TwinDesk's own agent gets its answers either way.", "default": true },

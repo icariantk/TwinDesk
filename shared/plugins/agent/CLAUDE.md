@@ -94,6 +94,19 @@ Things to expect:
 - **Mac window titles** may use decomposed accents (NFD): compare names loosely.
 - `release_inputs` if a key or button might be left held after an error.
 
+## When TwinDesk asks the person
+
+Before risky actions, TwinDesk itself shows the person a window with exactly what you're about to do
+(a command, the first click or key on a computer, closing a window, writing or sharing a plugin) and your tool
+call waits for the answer, up to about 2 minutes. You don't start it and can't answer it. So:
+
+- Say in the chat, in one line, what you're about to do and why **before** the call: they read it there.
+- "Not done. The person said no" is final. Don't try the same thing with another tool, computer or
+  wording. Say what you wanted, and go on without it or stop.
+- If nobody answered, say what needs their yes and on which computer, and stop.
+- A yes to using a computer isn't a yes to everything on it: the rules below still hold, above all before
+  sending, deleting or buying.
+
 ## Being careful
 
 - Do only what the person asked. Before anything hard to undo that they didn't clearly ask for

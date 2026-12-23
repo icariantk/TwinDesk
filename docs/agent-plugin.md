@@ -46,8 +46,8 @@ add an adapter there (and its settings to the manifest). For example, the Vercel
   `shared/`.
   - Claude gets `tools: []` (no built-in Bash, file or web tools), `strictMcpConfig` and `settingSources: []`
     (nothing from this computer's Claude Code settings, CLAUDE.md or other MCP servers). It also gets
-    `allowedTools: ['mcp__twindesk']` with `permissionMode: 'dontAsk'`: TwinDesk's tools run without
-    asking, and nothing else runs.
+    `allowedTools: ['mcp__twindesk']` with `permissionMode: 'dontAsk'`: the SDK
+    asks nobody and runs nothing else; TwinDesk asks (Asking before risky actions).
   - Codex gets TwinDesk's server as its one MCP server, a read-only sandbox without network or web search
     for its own commands, and `approvalPolicy: 'never'`.
 - **The agent may** (setting): by default the agent may *use computers and read their status and logs*.
@@ -66,6 +66,30 @@ add an adapter there (and its settings to the manifest). For example, the Vercel
   **Edit** (What it may use › Instructions) and opened in their editor, its `<!-- comments -->` left out.
   Both are read again for every run. For Claude this is the system prompt; for Codex, which takes none,
   it leads the conversation's first prompt.
+
+## Asking before risky actions
+
+**Ask me first** (What it may use): *Before risky actions* (the default), *Before every click, key and change*, or *Never*.
+A small window on the computer the agent runs on shows what it wants to do, in full, with **Allow**, **Don't allow** and
+**Stop the agent**.
+
+| Asked | What |
+|---|---|
+| every time | `device_run`, `device_update`, `device_restart`; closing a window; deleting a plugin's file; sharing a plugin with other computers |
+| once, or **Allow for this task** | using a computer's mouse, keyboard and apps (for each computer); writing, testing and loading a plugin (for each plugin); giving a task to another computer's agent; any tool TwinDesk doesn't know, such as another plugin's |
+| never | tools that only look (status, logs, screenshots, reading controls and text), and `device_request`, which the person there answers |
+
+- **Where it's enforced:** the MCP server, not the agent. Each run has a key (`TWINDESK_AGENT_GATE`); the server puts every call to
+  the Agent's op `gate` (`shared/plugins/agent/gate.js`) and makes it only after its yes. No answer in 2 minutes, a closed window,
+  a window that can't be shown or TwinDesk gone: the call isn't made. Claude and Codex go through the same server.
+- A task is one message's run: its yeses end with it. The same call isn't asked again after a no, and after three no's
+  or unanswered questions nothing more is asked, or done, in that task.
+- One question at a time, and the agents' other risky calls wait meanwhile, so none of them can press Allow. The window never takes
+  the keyboard, its buttons work after 0.8 s, and characters that can't be seen are written out.
+- **What it doesn't do:** TwinDesk can't tell what a click does. After *Allow for this task* on a computer, the agent can also press
+  Send or Delete there; its instructions tell it to stop first, but only *Before every click, key and change* enforces it.
+- **Asked by another computer:** the question shows on the computer that does the work. With nobody there, it isn't done.
+- Agents outside TwinDesk (Claude Code in a terminal) aren't asked about here: their own app asks.
 
 ## Making plugins
 
@@ -205,6 +229,7 @@ plugin switched on (Plugins).
 is given and what the transcript and the page show, as well as Stop, resuming, and New conversation. The
 fake Claude starts the real MCP server from the options it gets and lists its tools, so the server's
 path, the Node it runs with, and the deny list are checked end to end.
+`shared/test/plugin-agent-ask.js` checks the asking, through the real MCP server too, and `plugin-agent-ask-window.js` the window (Electron).
 `shared/test/plugin-agent-make.js` checks Make plugins: refused while off, the skills, writes kept inside
 the person's folder, check, test, load, load again with new code, off, an error in `activate`, a
 first-party capability refused, and Your plugins on the page.

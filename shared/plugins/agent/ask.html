@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <title>TwinDesk Agent</title>
+  <link rel="stylesheet" href="ask.css">
+</head>
+<body>
+  <main role="alertdialog" aria-labelledby="title" aria-describedby="note">
+    <h1 id="title"></h1>
+    <p id="task" class="dim"></p>
+    <pre id="text" tabindex="0"></pre>
+    <p id="more" class="warn" hidden></p>
+    <p id="note"></p>
+    <footer>
+      <button id="stop" type="button" class="quiet">Stop the agent</button>
+      <span id="left" class="dim"></span>
+      <button id="no" type="button">Don’t allow</button>
+      <button id="task-yes" type="button" hidden>Allow for this task</button>
+      <button id="once" type="button" class="main">Allow</button>
+    </footer>
+  </main>
+  <script src="ask-page.js"></script>
+</body>
+</html>

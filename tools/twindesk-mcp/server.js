@@ -16,6 +16,8 @@
 // The Agent plugin's Send answers to Claude Code (on by default; TWINDESK_MCP_CHANNEL=1 or 0 overrides it): a Claude Code channel (claude/channel, research preview): the answers of this computer's
 // asks of other computers' agents (agent_ask) are pushed into the session as they end or stall, from agent_ask_wait.
 // Claude Code delivers them only when started with --dangerously-load-development-channels server:twindesk.
+// TWINDESK_AGENT_GATE: the run of TwinDesk's own agent this server works for (the Agent plugin sets it): every call is
+// put to the Agent first (its op gate), which asks the person about the risky ones, and is made only after its yes.
 // TWINDESK_AGENT_VIA: the devices a request from another computer's agent came through (the Agent plugin sets
 // it for the agent working on it), added to its agent_ask calls.
 'use strict';
@@ -312,6 +314,15 @@ async function runPluginTool(t, args) {
   return { content };
 }
 
+// TwinDesk's own agent: whether this call may be made. No clear yes (TwinDesk gone, the Agent off) is a no.
+async function gated(tool, input) {
+  const run = process.env.TWINDESK_AGENT_GATE;
+  if (run === undefined) return; // an agent outside TwinDesk: its own app asks
+  let r;
+  try { r = await call('POST', 'plugins/agent/gate', { run, tool, input }); } catch (e) { throw new Error(`Not done: TwinDesk couldn’t ask the person (${e.message})`); }
+  if (!r || r.ok !== true) throw new Error(`Not done. ${(r && r.why) || 'The person didn’t allow it.'}`);
+}
+
 // An update job (device_update): polled until it ends or `wait` seconds pass; one line of what it did.
 async function follow(job, wait) {
   const until = Date.now() + wait * 1000;
@@ -397,7 +408,9 @@ async function handle(msg) {
       const pt = tool ? null : pluginTools.find((t) => t.name === name);
       if (!tool && !pt) return reply(id, null, { code: -32602, message: 'unknown tool' });
       try {
-        return reply(id, tool ? await tool.run((params && params.arguments) || {}) : await runPluginTool(pt, params && params.arguments));
+        const args = (params && params.arguments) || {};
+        await gated(name, args);
+        return reply(id, tool ? await tool.run(args) : await runPluginTool(pt, args));
       } catch (e) {
         return reply(id, { content: [{ type: 'text', text: e.message }], isError: true });
       }
