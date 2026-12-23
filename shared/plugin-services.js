@@ -22,6 +22,8 @@
 //     plugins() {list(), set(id, on)}: the installed plugins and their switches (shared/plugin-host.js)
 //     runs(id)  this fork: whether a plugin that comes with TwinDesk runs; the features upstream has as modules are those
 //               (shared/plugin-pages.js). Without it (upstream's tests): everything does.
+//     own       this fork: {get(id, key), set(id, key, value)}: the settings such a plugin keeps itself
+//               (SETTINGS there). Without it: the app's own settings.
 //   v2(cap, h) → what ctx has under that capability
 'use strict';
 
@@ -798,8 +800,10 @@ function places(S) {
 }
 
 function control(S) {
-  const here = (p) => { const [g, k] = p.split('.'); const s = S.d.settings; return s && isObj(s[g]) && s[g][k] !== undefined ? s[g][k] : undefined; };
-  const can = (e) => { const g = e[0].split('.')[0]; const a = S.d.actions || {}; return g === 'hub' ? typeof a.hub === 'function' : (SETTERS[g] || []).some((n) => typeof a[n] === 'function'); };
+  // Kept by a plugin of ours (Power's): its own setting, and none while it's off.
+  const kept = (p) => (S.own && Object.hasOwn(Pages.SETTINGS, p) ? Pages.SETTINGS[p] : null);
+  const here = (p) => { const o = kept(p); if (o) return S.on(o[0]) ? o[2](S.own.get(o[0], o[1])) : undefined; const [g, k] = p.split('.'); const s = S.d.settings; return s && isObj(s[g]) && s[g][k] !== undefined ? s[g][k] : undefined; };
+  const can = (e) => { if (kept(e[0])) return true; const g = e[0].split('.')[0]; const a = S.d.actions || {}; return g === 'hub' ? typeof a.hub === 'function' : (SETTERS[g] || []).some((n) => typeof a[n] === 'function'); };
   const find = (p) => { const e = SETTINGS.find((x) => x[0] === p); return e && here(p) !== undefined && can(e) ? e : refuse(`No setting "${String(p).slice(0, 60)}"`); };
   const most = (p, x) => (p === 'kvm.speed' && S.system !== 'mac' ? 3 : x.max); // what each app keeps (*/settings.js)
   const valid = ([p, , type, x = {}], v) => {
@@ -814,8 +818,10 @@ function control(S) {
     try { e = find(p); } catch (x) { return { ok: false, why: x.message }; }
     if (!valid(e, v)) return { ok: false, why: e[3] && e[3].offOnly && v === true ? 'Only you can switch this on, in TwinDesk' : 'Not a value for it', value: here(p) };
     const [g, k] = p.split('.');
+    const o = kept(p);
     try {
-      if (g === 'hub') await S.call('hub', { do: 'set', what: k, on: v });
+      if (o) S.own.set(o[0], o[1], o[3](v, S.own.get(o[0], o[1])));
+      else if (g === 'hub') await S.call('hub', { do: 'set', what: k, on: v });
       else await S.call(SETTERS[g].find((n) => typeof S.d.actions[n] === 'function'), { [k]: v });
     } catch (x) { return { ok: false, why: x.message, value: here(p) }; }
     const now = here(p);

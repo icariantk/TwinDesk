@@ -484,6 +484,8 @@ section is upstream's own text. Where this fork differs:
   `accessibility` finds that capability's functions (`tree`, `at`, `act` …) beside them.
 - Calls, Messages, Photos, Phone Files, Notifications and the phone's media are plugins here: `phone`, `events` and
   `control.pages` treat one that's off as upstream treats a module that's off (`shared/plugin-pages.js`).
+- `app.keepAwake`, `app.keepAwakeAlways` and `app.lockTogether` in `control` are Power's settings here (`SETTINGS` in
+  `shared/plugin-pages.js`), and aren't offered while it's off.
 - `control.plugins` lists the plugins the person added, and switches on only the store's: one added by hand is switched
   on by the person.
 - Which computers' own copy of a plugin gets through (`ctx.peer`: *Other computers*, `host.allow`) is apart from

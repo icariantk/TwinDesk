@@ -1169,6 +1169,10 @@ class PluginHost {
     return true;
   }
 
+  // One setting of a plugin that comes with TwinDesk, for what upstream has as the app's own (shared/plugin-pages.js).
+  setting(id, key) { const p = this.plugins.get(id); return p && p.m.bundled ? this._values(p)[key] : undefined; }
+  setSetting(id, key, value) { const p = this.plugins.get(id); return !!p && p.m.bundled && this._setSettings(p, { [key]: value }); }
+
   // A plugin's settings in the clear: its secret ones are kept sealed (shared/seal.js) in plugins-host.json.
   _values(p) {
     return M.settings(p.m, this._open(p, this.cfg.settings[p.m.id]));
@@ -2150,7 +2154,7 @@ function upstreamServices(host, o, getWin) {
   };
   Object.assign(host.services, {
     v2: (cap, h) => {
-      services ||= new (require('./plugin-services.js').PluginServices)({ system: o.system, deps, net: () => host.net || host.soon, windows: theWindows, plugins: () => theirs, runs: (id) => host.running(id), log: host.log });
+      services ||= new (require('./plugin-services.js').PluginServices)({ system: o.system, deps, net: () => host.net || host.soon, windows: theWindows, plugins: () => theirs, runs: (id) => host.running(id), own: { get: (id, key) => host.setting(id, key), set: (id, key, v) => host.setSetting(id, key, v) }, log: host.log });
       return services.v2(cap, h);
     },
     stopped: (id) => { if (windows) windows.stop(id); },
