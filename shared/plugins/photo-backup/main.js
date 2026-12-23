@@ -14,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const P = require('../../protocol.js');
+const Hooks = require('../../app-hooks.js');
 const { gate } = require('../../plugin-gate.js');
 
 const T = P.T;
@@ -69,7 +70,7 @@ exports.activate = async (ctx, o = {}) => {
     if (backup) backup.kick(true); // the phone says what it can: a pass, if backup is on
   });
   // Its answers: for it only, never the window's.
-  for (const t of [T.MEDIA_INDEX, T.MEDIA_HAS, T.MEDIA_BACKUP, T.MEDIA_CHANGED]) on(t, (m) => backup && S.get().media && backup.onAnswer(m));
+  for (const t of [T.MEDIA_INDEX, T.MEDIA_HAS, T.MEDIA_BACKUP, T.MEDIA_CHANGED]) on(t, (m) => !Hooks.call('phoneTapped', m) && backup && S.get().media && backup.onAnswer(m)); // phoneTapped: a phone window's tray's own photo
   if (hub.phone && load(false)) backup.kick(true); // turned on with a phone there
 
   ctx.onStop(() => {

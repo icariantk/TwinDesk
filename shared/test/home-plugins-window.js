@@ -66,7 +66,7 @@ async function testMode(mode) {
   for (const c of ['wallpaper', 'qrPair', 'soundSpeakers']) { ipcMain.removeHandler(c); ipcMain.handle(c, () => null); }
   const js = (code) => win.webContents.executeJavaScript(`(() => { try { return (${code.replace(/^((?:[^;]*;\s*)+)true$/, (m, x) => `(() => { ${x} return true; })()`)}); } catch (e) { return { threw: String(e.stack) }; } })()`)
     .then((v) => { if (v && v.threw) throw new Error(`${code.slice(0, 80)}: ${v.threw}`); return v; });
-  const nav = () => js('[...document.querySelectorAll("#nav .nav-item[aria-controls]")].filter((b) => !b.closest("[hidden]")).map((b) => b.getAttribute("aria-controls").slice(5))');
+  const nav = () => js('[...document.querySelectorAll(":is(#nav, #nav-pins) .nav-item[aria-controls]")].filter((b) => !b.closest("[hidden]")).map((b) => b.getAttribute("aria-controls").slice(5))');
   const shot = async (name) => { if (process.env.TWINDESK_SHOTS) { await delay(700); fs.writeFileSync(path.join(process.env.TWINDESK_SHOTS, `${mode.replace('/', '-')}-${name}.png`), (await win.webContents.capturePage()).toPNG()); } };
   const go = async (id) => { win.webContents.send('go', id); await delay(150); };
   try {

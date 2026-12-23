@@ -108,7 +108,7 @@ function manifest() {
   const r = M.manifest(JSON.parse(fs.readFileSync(path.join(dir, 'twindesk-plugin.json'), 'utf8')), { bundled: true });
   assert.ok(r.ok, r.why);
   for (const sys of ['mac', 'win', 'linux']) assert.ok(M.fit(r.m, sys, '3.3.4').ok, sys);
-  assert.deepStrictEqual(r.m.places, ['apps']);
+  assert.deepStrictEqual(r.m.places, ['apps', 'papps', 'ios-papps']);
   assert.deepStrictEqual(main.migrate({ modules: { off: ['apps'] } }), { $enabled: false });
   assert.deepStrictEqual(main.migrate({ modules: { off: ['mirror'] } }), {});
   const Mods = require('../modules.js');
@@ -116,7 +116,7 @@ function manifest() {
   assert.ok(Mods.scriptOn(['mirror'], 'ui-apps.js'), 'its page script always loads');
   for (const sys of ['linux', 'windows', 'mac']) {
     assert.ok(/hidden: \(s\) => !!AppsPlugin\(\) && !AppsPlugin\(\)\.running\(s\)/.test(fs.readFileSync(path.join(root, sys, 'ui-apps.js'), 'utf8')), `${sys}: its tab goes while it's off`);
-    assert.ok(/PLUGGED = \[[^\]]*'apps'/.test(fs.readFileSync(path.join(root, sys, 'mesh', 'ui-overview.js'), 'utf8')), `${sys}: Overview's Apps rows go while it's off`);
+    assert.ok(!/api\.(setAudio|setClipboard|setNotifs|setFiles|setPcApps|setApps|setShareOn)\(/.test(fs.readFileSync(path.join(root, sys, 'mesh', 'ui-overview.js'), 'utf8')), `${sys}: Overview has no switches of the features (upstream 3.4.0 took them out)`);
   }
   for (const f of ['linux/main.js', 'windows/main.js', 'linux/mesh/main.js', 'windows/mesh/main.js']) {
     const src = fs.readFileSync(path.join(root, f), 'utf8');

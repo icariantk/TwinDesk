@@ -186,7 +186,7 @@ function manifest() {
   assert.ok(Mods.scriptOn(['camera'], '../shared/ui-mic.js') && Mods.scriptOn(['camera'], 'ui-audio.js'), 'its page scripts always load');
   for (const sys of ['linux', 'windows', 'mac']) {
     assert.ok(/hidden: \(s\) => !!AudioPlugin\(\) && !AudioPlugin\(\)\.state\(s\)/.test(fs.readFileSync(path.join(root, sys, 'ui-audio.js'), 'utf8')), `${sys}: its tab goes while it's off`);
-    assert.ok(/PLUGGED = \[[^\]]*'audio'/.test(fs.readFileSync(path.join(root, sys, 'mesh', 'ui-overview.js'), 'utf8')), `${sys}: Overview's Sound rows go while it's off`);
+    assert.ok(!/api\.(setAudio|setClipboard|setNotifs|setFiles|setPcApps|setApps|setShareOn)\(/.test(fs.readFileSync(path.join(root, sys, 'mesh', 'ui-overview.js'), 'utf8')), `${sys}: Overview has no switches of the features (upstream 3.4.0 took them out)`);
     for (const f of [`${sys}/main.js`, `${sys}/mesh/main.js`]) {
       const src = fs.readFileSync(path.join(root, f), 'utf8');
       assert.ok(/Hooks\.serve\('audio', \{\n    on: \(v\) => \{\n      (svc\.audio|sound)\.setOff\(!v\);\n      (svc\.)?ownSound\.setOff\(!v\);\n      const m = v \? (svc\.)?loadMic\(\) : (svc\.)?mic;/.test(src), `${f} serves the switch`);

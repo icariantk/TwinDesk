@@ -47,6 +47,27 @@ and every `ctx.onStop` function, clears its timers and forgets its handlers.
 | `deck` | `ctx.deck`: `kind(k, {run, after})`, `state(key, {want, get})`, `widget(what, {run})`, `caps(fn)`, `refresh()` | ✓ | ✓ | ✓ |
 | `tray` | `ctx.tray.items(fn() → [{label, click}])`: items in TwinDesk's tray menu | ✓ | ✓ | ✓ |
 
+## Upstream's capabilities (TwinDesk 3.4.0, any plugin)
+
+Say `"twindesk": ">=3.4.0"` in `engines`. What each function takes and gives is in docs/plugins.md, *The newer
+capabilities*; `shared/test/fixtures/plugins/full` uses every one.
+
+| Capability | In ctx |
+|---|---|
+| `actions` | `ctx.actions`: `catalog()`, `run({id, args})`, `apps()`: what TwinDesk's own shortcuts and buttons do |
+| `events` | `ctx.events`: `on(name, fn)`, `why(name)`: something happened on this computer or a phone |
+| `phone` | `ctx.phone`: the connected phone's calls, messages, photos, files, notifications, media |
+| `control` | `ctx.control`: TwinDesk's own devices, pages, sharing, pointer and settings |
+| `confirm` | `ctx.confirm({title, …})`: TwinDesk asks the person; the answer is theirs only |
+| `shortcuts` | `ctx.shortcuts`: keys that work everywhere |
+| `window` | `ctx.window`: windows of its own (html in its folder) |
+| `phonewindow` | `ctx.phoneWindow`: a layer over a phone's window |
+| `crossing` | `ctx.crossing`: how the pointer looks as it crosses |
+
+Always there too: `ctx.ui` (`page`, `card`, `general`, `refresh`: the places its manifest's `contributes` names),
+`ctx.receivedFolder()`, `ctx.pickFiles({folders: true})`, `ctx.peer.allowed(device)` and `ctx.peer.onRevoke(fn)`.
+A plugin with only `contributes.themes` runs no code.
+
 ## First-party capabilities (bundled plugins only)
 
 `messages` (`ctx.wire`: TwinDesk's own messages of its prefixes), `app` (`ctx.app.service(name)` /

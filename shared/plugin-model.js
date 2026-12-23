@@ -9,6 +9,9 @@
 //   settings(m, saved) → values                     the plugin's settings, defaults filled, out of range dropped
 //   page(model) → cards                             a page as a plugin describes it, kept to known shapes
 //   tool(raw) → {op, description, input, remote} | null   one of the manifest's tools (MCP, docs/plugins.md)
+//   one(model) → card                              what ctx.ui.card and ctx.ui.general return, as one card
+//   contributes(raw, name) → {ok, c, why}           what it adds to TwinDesk's window: pages, cards, General, themes
+//   onlyThemes(m), about(readme), insidePath(v, ext), tabId(plugin, page)
 //   shortcut(raw) → {op, label, keys, device} | null   one of the manifest's shortcuts (shared/plugin-shortcuts.js)
 // CommonJS in main and tests, a plain <script> in renderers (window.TdPlugins).
 'use strict';
@@ -50,6 +53,16 @@
     settings: { label: 'Read and change TwinDesk’s own settings for its feature', risk: 'high', enforced: true, firstParty: true },
     pairs: { label: 'Read which of your devices allow its feature, each pair’s own switch', risk: 'medium', enforced: true, firstParty: true },
     plugins: { label: 'Make, change and switch on your own plugins', risk: 'high', enforced: true, firstParty: true },
+    // Upstream's (3.4.0), for the store's plugins too: shared/plugin-services.js gives them.
+    actions: { label: 'Perform actions on this computer and your phones: apps, files, scripts, key presses, sound and windows', risk: 'high', enforced: true },
+    events: { label: 'Receive events: devices, calls, notifications, messages, battery, the active app and clipboard changes', risk: 'high', enforced: true },
+    phone: { label: 'Access your phones: notifications, messages, calls, photos, files, media and apps, where enabled', risk: 'high', enforced: true },
+    control: { label: 'View and change TwinDesk’s settings, and send files and the clipboard', risk: 'high', enforced: true },
+    confirm: { label: 'Ask for your confirmation', risk: 'low', enforced: true },
+    shortcuts: { label: 'Register keyboard shortcuts that work in every app', risk: 'medium', enforced: true },
+    window: { label: 'Open its own windows', risk: 'medium', enforced: true },
+    phonewindow: { label: 'Read and send keyboard, mouse and touch input in your phone’s windows', risk: 'high', enforced: true },
+    crossing: { label: 'Change the animation shown when the pointer crosses to another computer', risk: 'low', enforced: true },
   };
   const DESKTOP = Object.keys(CAPS);
 
@@ -79,7 +92,8 @@
   const OP = /^[a-zA-Z][\w.-]{0,63}$/;
   const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/;
   const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-  const capsOf = (v) => [...new Set((Array.isArray(v) ? v : []).filter((c) => typeof c === 'string' && CAPS[c]))];
+  const capsOf = (v) => [...new Set((Array.isArray(v) ? v : []).filter((c) => typeof c === 'string' && Object.hasOwn(CAPS, c)))];
+  const unknownCaps = (v) => (Array.isArray(v) ? v : []).filter((c) => !(typeof c === 'string' && Object.hasOwn(CAPS, c)));
 
   // 1.2.3 against 1.10.0: -1 | 0 | 1 (pre-releases count as their release).
   function compare(a, b) {
@@ -108,7 +122,16 @@
     });
   }
 
-  const TYPES = ['bool', 'text', 'number', 'choice'];
+  // Colours to pick from: {value, label, color}. value is an id or #rrggbb, color what's shown (a #rrggbb value itself without
+  // it; nothing: the window's accent), or colors: 2 to 6 of them in one. Any other #rrggbb can be picked too.
+  function colors(list) {
+    return (Array.isArray(list) ? list : []).slice(0, 12).filter((x) => x && typeof x.value === 'string' && x.value)
+      .map((x) => ({ value: HEX6.test(x.value) ? x.value.toLowerCase() : x.value.slice(0, 40), label: str(x.label, 60) || x.value.slice(0, 40), color: [x.color, x.value].find((c) => typeof c === 'string' && HEX6.test(c)) || '',
+        ...(Array.isArray(x.colors) && x.colors.length > 1 && x.colors.length < 7 && x.colors.every((c) => typeof c === 'string' && HEX6.test(c)) ? { colors: x.colors.map((c) => c.toLowerCase()) } : {}) }));
+  }
+  const colorOf = (list, v) => (typeof v !== 'string' ? '' : HEX6.test(v) ? v.toLowerCase() : list.some((x) => x.value === v) ? v : '');
+
+  const TYPES = ['bool', 'text', 'number', 'choice', 'color'];
   function setting(s) {
     if (!s || typeof s !== 'object' || !/^[a-zA-Z][\w]{0,39}$/.test(s.key || '') || !TYPES.includes(s.type)) return null;
     const o = { key: s.key, type: s.type, label: str(s.label, 80) || s.key, hint: str(s.hint, 300) };
@@ -126,8 +149,112 @@
       if (!o.options.length) return null;
       o.default = o.options.some((x) => x.value === s.default) ? s.default : o.options[0].value;
     }
+    if (s.type === 'color') {
+      o.options = colors(s.options);
+      o.default = colorOf(o.options, s.default) || (o.options[0] ? o.options[0].value : '#0a84ff');
+    }
     return o;
   }
+
+  const insidePath = (v, ext) => typeof v === 'string' && v.length <= 200 && ext.test(v) && /^[\w][\w./-]*$/.test(v) && !v.split('/').some((x) => !x || x === '.' || x === '..');
+
+  // ---- what a plugin adds to TwinDesk's window: contributes {pages, cards, general, themes} ----
+
+  const CONTRIB_ID = /^[a-z][a-z0-9-]{0,19}$/;
+  const PAGE = /^[a-z][a-z0-9-]{0,39}$/;
+  // A name in the window: {me} and {name} would be filled in as TwinDesk's own names are.
+  const title = (v, max) => str(typeof v === 'string' ? v.replace(/[{}]/g, '') : '', max);
+  const tabId = (plugin, id) => `p-${plugin}-${id}`;
+  // A theme: colours, and nothing that runs. Refused when it couldn't be read: its text on its background and cards
+  // needs the contrast WCAG asks for (4.5), its accent 3 on a card.
+  const HEX6 = /^#[0-9a-f]{6}$/i;
+  const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((n, c, i) => n + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const SHADES = ['background', 'card', 'text', 'accent', 'sidebar', 'control', 'muted', 'good', 'warn', 'bad']; // the first four: needed
+  function themes(list) {
+    const bad = (why) => ({ ok: false, why: `contributes.themes: ${why}` });
+    if (!Array.isArray(list) || list.length > 8) return bad('a list of up to 8');
+    const out = [];
+    for (const x of list) {
+      if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !CONTRIB_ID.test(x.id) || out.some((o) => o.id === x.id)) return bad('each needs an id of its own, 1–20 lowercase letters, digits and dashes');
+      const o = { id: x.id, name: title(x.name, 40), radius: Number.isFinite(x.radius) ? Math.min(24, Math.max(0, Math.round(x.radius))) : 10 };
+      if (!o.name) return bad(`${x.id}: name`);
+      for (const k of ['light', 'dark']) {
+        const c = x[k] && typeof x[k] === 'object' ? x[k] : {};
+        for (const [i, s] of SHADES.entries()) if (c[s] === undefined ? i < 4 : typeof c[s] !== 'string' || !HEX6.test(c[s])) return bad(`${x.id}.${k}.${s}: a colour like #1e1e1f`);
+        o[k] = Object.fromEntries(SHADES.filter((s) => c[s]).map((s) => [s, c[s].toLowerCase()]));
+        for (const [a, b, least] of [['text', 'background', 4.5], ['text', 'card', 4.5], ['text', 'sidebar', 4.5], ['text', 'control', 4.5], ['muted', 'card', 4.5], ['accent', 'card', 3]]) {
+          if (c[a] && c[b] && contrast(c[a], c[b]) < least) return bad(`${x.id}.${k}: ${a} can’t be read on ${b} (contrast ${contrast(c[a], c[b]).toFixed(1)}, at least ${least})`);
+        }
+      }
+      if (x.colors !== undefined) {
+        if (!Array.isArray(x.colors) || x.colors.length !== 3 || !x.colors.every((c) => typeof c === 'string' && HEX6.test(c))) return bad(`${x.id}.colors: three colours`);
+        o.colors = x.colors.map((c) => c.toLowerCase());
+      }
+      if (x.accents !== undefined) { // what Accent colour offers beside the theme's own; without them there's no such setting
+        if (!Array.isArray(x.accents) || x.accents.length > 12) return bad(`${x.id}.accents: a list of up to 12`);
+        o.accents = [];
+        for (const a of x.accents) {
+          const n = { id: a && a.id, name: title(a && a.name, 40) };
+          if (typeof n.id !== 'string' || !CONTRIB_ID.test(n.id) || !n.name || o.accents.some((y) => y.id === n.id)) return bad(`${x.id}.accents: each needs a name, and an id of its own`);
+          for (const k of ['light', 'dark']) {
+            if (typeof a[k] !== 'string' || !HEX6.test(a[k])) return bad(`${x.id}.accents.${n.id}.${k}: a colour like #1e1e1f`);
+            if (contrast(a[k], o[k].card) < 3) return bad(`${x.id}.accents.${n.id}.${k}: can’t be read on card (contrast ${contrast(a[k], o[k].card).toFixed(1)}, at least 3)`);
+            n[k] = a[k].toLowerCase();
+          }
+          o.accents.push(n);
+        }
+        if (!o.accents.length) delete o.accents;
+      }
+      out.push(o);
+    }
+    return { ok: true, list: out };
+  }
+  // An icon of its own for the sidebar: SVG path data on 64 × 64, {line} drawn as lines and {fill} filled, in the sidebar's colours.
+  function drawing(v) {
+    const o = {};
+    for (const k of ['line', 'fill']) if (v && typeof v[k] === 'string' && v[k].length <= 1500 && /^[Mm][MmLlHhVvCcSsQqTtAaZz0-9 .,-]*$/.test(v[k])) o[k] = v[k];
+    return o.line || o.fill ? o : null;
+  }
+  function contributes(raw, name) {
+    const out = { pages: [], cards: [], general: [] };
+    if (raw === undefined || raw === null) return { ok: true, c: null };
+    if (typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, why: 'contributes: an object of pages, cards, general and themes' };
+    if (raw.themes !== undefined) {
+      const r = themes(raw.themes);
+      if (!r.ok) return r;
+      if (r.list.length) out.themes = r.list;
+    }
+    const ICONS_NAV = require('./navlayout.js').ICONS; // manifests are only read in the main
+    for (const [kind, max] of [['pages', 8], ['cards', 20], ['general', 8]]) {
+      if (raw[kind] === undefined) continue;
+      if (!Array.isArray(raw[kind]) || raw[kind].length > max) return { ok: false, why: `contributes.${kind}: a list of up to ${max}` };
+      const ids = new Set();
+      for (const x of raw[kind]) {
+        if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !CONTRIB_ID.test(x.id) || ids.has(x.id)) return { ok: false, why: `contributes.${kind}: each needs an id of its own, 1–20 lowercase letters, digits and dashes` };
+        ids.add(x.id);
+        const o = { id: x.id, title: title(x.title, 40) || name };
+        if (kind === 'pages') {
+          o.desc = title(x.desc, 300);
+          o.icon = ICONS_NAV.includes(x.icon) ? x.icon : drawing(x.icon) || 'apps';
+          o.color = /^#[0-9a-f]{6}$/i.test(x.color || '') ? x.color : '#6e6e73';
+          if (x.html !== undefined) {
+            if (!insidePath(x.html, /\.html$/)) return { ok: false, why: 'contributes.pages: html is an .html file inside the plugin' };
+            o.html = x.html;
+          }
+        } else if (kind === 'cards') {
+          if (typeof x.page !== 'string' || !PAGE.test(x.page)) return { ok: false, why: 'contributes.cards: page is the id of a TwinDesk page' };
+          o.page = x.page;
+          if (typeof x.tab === 'string' && PAGE.test(x.tab)) o.tab = x.tab;
+        }
+        out[kind].push(o);
+      }
+    }
+    return { ok: true, c: out.pages.length || out.cards.length || out.general.length || out.themes ? out : null };
+  }
+
+  // Themes and nothing else: the Plugins window has them in a tab of their own.
+  const onlyThemes = (m) => !m.main && !!(m.contributes && m.contributes.themes);
 
   // A tool for agents (MCP): an op of the plugin's ctx.handle(), what it does, its arguments as JSON
   // Schema (an object), and remote: other devices may call it here (only those the person allowed).
@@ -163,12 +290,16 @@
     if (!SEMVER.test(raw.version || '')) return bad('version: like 1.0.0');
     const name = str(raw.name, 60);
     if (!name) return bad('name');
-    const main = str(raw.main || 'main.js', 200);
-    if (!/^[\w./-]+\.js$/.test(main) || main.split('/').includes('..') || main.startsWith('/')) return bad('main: a .js file inside the plugin');
+    const con = contributes(raw.contributes, name.replace(/[{}]/g, ''));
+    if (!con.ok) return bad(con.why);
+    const main = str(raw.main || (con.c && con.c.themes && !raw.page ? '' : 'main.js'), 200); // only themes: no code at all
+    if (main && (!/^[\w./-]+\.js$/.test(main) || main.split('/').includes('..') || main.startsWith('/'))) return bad('main: a .js file inside the plugin');
     const eng = raw.engines && typeof raw.engines === 'object' ? raw.engines : {};
     if (eng.api !== undefined && eng.api !== API) return bad(`engines.api: this TwinDesk has plugin API ${API}`);
     const platforms = Array.isArray(raw.platforms) ? raw.platforms.filter((p) => PLATFORMS.includes(p)) : PLATFORMS.slice();
     if (!platforms.length) return bad('platforms: mac, win and/or linux');
+    const odd = unknownCaps(raw.needs); // wants: what this TwinDesk hasn't is left out
+    if (odd.length) return bad(`needs: this TwinDesk doesn’t give ${odd.map(String).join(', ').slice(0, 100)}`);
     const needs = capsOf(raw.needs);
     const wants = capsOf(raw.wants).filter((c) => !needs.includes(c));
     if ([...needs, ...wants].includes('remote') && !needs.includes('peer')) return bad('needs: remote goes with peer');
@@ -220,8 +351,8 @@
       ok: true,
       why: '',
       m: {
-        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools, shortcuts, messages, helper, schemes, ui, places, pair,
-        description: str(raw.description, 300), author: str(raw.author, 100), homepage: /^https:\/\//.test(raw.homepage || '') ? str(raw.homepage, 300) : '',
+        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, contributes: con.c, settings, tools, shortcuts, messages, helper, schemes, ui, places, pair,
+        description: str(raw.description, 300), author: str(raw.author, 100), license: str(raw.license, 40), homepage: /^https:\/\//.test(raw.homepage || '') ? str(raw.homepage, 300) : '',
         twindesk: str(eng.twindesk, 40), api: API,
         default: bundled && raw.default === true,
         bundled: !!bundled,
@@ -257,6 +388,7 @@
     if (d.type === 'text') return typeof v === 'string' ? v.slice(0, d.max) : d.default;
     if (d.type === 'number') return Number.isFinite(Number(v)) && v !== '' && v !== null ? Math.min(d.max, Math.max(d.min, Number(v))) : d.default;
     if (d.type === 'choice') return d.options.some((o) => o.value === v) ? v : d.default;
+    if (d.type === 'color') return colorOf(d.options, v) || d.default;
     return undefined;
   }
 
@@ -270,12 +402,28 @@
   // A card may name its tab: cards with tabs are shown one tab at a time, under a tab bar (in their order). A
   // row may have up to three buttons instead of one; a button may ask first (confirm: the question) and switch
   // to a tab once it ran (tab).
+  // Upstream's rows (3.4.0): an icon and more controls, each naming an op that gets {…args, value}: a switch, a select,
+  // pictures to pick from, a slider, an input, a colour, a shortcut recorder, a menu. A card may have a long list too.
   const KINDS = ['', 'good', 'warn', 'bad'];
+  const ICON_MAX = 32 * 1024;
+  const LIST_MAX = 1000;
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+  const scalar = (v) => (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) ? v : typeof v === 'string' ? v.slice(0, 4000) : null);
+  // {op, args} of a control, or null when it names no op.
+  const run = (x) => (isObj(x) && typeof x.op === 'string' && OP.test(x.op) ? { op: x.op, args: isObj(x.args) ? x.args : {} } : null);
+  const icon = (v) => (typeof v === 'string' && v.length <= Math.ceil(ICON_MAX / 3) * 4 + 30 && /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(v) ? v : '');
+  // The picture of a choice: also an SVG, which as an <img> runs and loads nothing.
+  const picture = (v) => icon(v) || (typeof v === 'string' && v.length <= Math.ceil(ICON_MAX / 3) * 4 + 30 && /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+=*$/.test(v) ? v : '');
+  function options(list) {
+    return (Array.isArray(list) ? list : []).slice(0, 200).map((x) => (isObj(x) ? { value: scalar(x.value), label: str(x.label, 80) } : { value: scalar(x), label: '' }))
+      .filter((x) => x.value !== null).map((x) => ({ value: x.value, label: x.label || String(x.value) }));
+  }
   const FROM = ['you', 'agent', 'step', 'error', 'note'];
   const STEP = ['running', 'ok', 'failed', 'stopped'];
   const button = (b) => (b && OP.test(b.op || '') ? {
-    label: str(b.label, 40) || b.op, op: b.op, args: b.args && typeof b.args === 'object' ? b.args : {}, primary: b.primary === true,
-    ...(str(b.confirm, 200) ? { confirm: str(b.confirm, 200) } : {}), ...(str(b.tab, 30) ? { tab: str(b.tab, 30) } : {}),
+    label: str(b.label, 40) || b.op, op: b.op, args: isObj(b.args) ? b.args : {}, primary: b.primary === true,
+    ...(b.danger === true ? { danger: true } : {}), ...(str(b.confirm, 300) ? { confirm: str(b.confirm, 300) } : {}), ...(str(b.tab, 30) ? { tab: str(b.tab, 30) } : {}),
   } : null);
   // A file added to a message (an agent's chat): its name and kind, with its id and size while it waits to go.
   const FILE_KINDS = ['text', 'image', 'pdf', 'file'];
@@ -314,28 +462,74 @@
     return Object.keys(out).length ? out : null;
   };
   const toggle = (g) => (g && OP.test(g.op || '') ? { on: g.on === true, op: g.op, disabled: g.disabled === true } : null);
-  function page(model) {
-    const cards = Array.isArray(model) ? model : model && Array.isArray(model.cards) ? model.cards : [];
-    return cards.slice(0, 20).map((c) => ({
+  function row(r) {
+    const o = { label: str(r && r.label, 120), hint: str(r && r.hint, 300) };
+    if (!isObj(r)) return o;
+    if (vars(r.vars)) o.vars = vars(r.vars);
+    if (icon(r.icon)) o.icon = icon(r.icon);
+    const many = (v, n) => (Array.isArray(v) ? v : []).slice(0, n).map(button).filter(Boolean);
+    if (r.value !== undefined && r.value !== null) o.value = { text: str(String(r.value), 200), kind: KINDS.includes(r.kind) ? r.kind : '' };
+    else if (button(r.button)) o.button = button(r.button);
+    else if (toggle(r.toggle)) o.toggle = toggle(r.toggle);
+    else if (typeof r.setting === 'string') o.setting = r.setting.slice(0, 40);
+    if (many(r.buttons, 6).length) o.buttons = many(r.buttons, 6);
+    if (many(r.menu, 20).length) o.menu = many(r.menu, 20);
+    let x = run(r.switch);
+    if (x) o.switch = { ...x, value: r.switch.value === true, ...(r.switch.disabled === true ? { disabled: true } : {}) };
+    x = run(r.select);
+    if (x && options(r.select.options).length) o.select = { ...x, value: scalar(r.select.value), options: options(r.select.options) };
+    x = run(r.pick);
+    if (x) {
+      const list = (Array.isArray(r.pick.options) ? r.pick.options : []).slice(0, 40).filter((y) => isObj(y) && scalar(y.value) !== null && picture(y.image))
+        .map((y) => ({ value: scalar(y.value), label: str(y.label, 40) || String(scalar(y.value)), image: picture(y.image) }));
+      if (list.length) o.pick = { ...x, value: scalar(r.pick.value), options: list };
+    }
+    x = run(r.slider);
+    if (x) {
+      const min = num(r.slider.min, 0), max = num(r.slider.max, 100);
+      if (max > min) o.slider = { ...x, min, max, step: num(r.slider.step, 1) > 0 ? num(r.slider.step, 1) : 1, value: Math.min(max, Math.max(min, num(r.slider.value, min))) };
+    }
+    x = run(r.input);
+    if (x) o.input = { ...x, value: typeof r.input.value === 'string' || typeof r.input.value === 'number' ? String(r.input.value).slice(0, 4000) : '', placeholder: str(r.input.placeholder, 120), max: Math.round(Math.min(4000, Math.max(1, num(r.input.max, 200)))), ...(r.input.password === true ? { password: true } : {}) };
+    x = run(r.color);
+    if (x) { const list = colors(r.color.options); o.color = { ...x, value: colorOf(list, r.color.value), options: list }; }
+    x = run(r.keys);
+    if (x) o.keys = { ...x, value: str(r.keys.value, 80), ...(r.keys.any === true ? { any: true } : {}) }; // any: one key on its own, by its code
+    return o;
+  }
+  const rows = (list, max = 50) => (Array.isArray(list) ? list : []).slice(0, max).map(row);
+  function card(c) {
+    return {
       title: str(c && c.title, 80),
       ...(c && str(c.tab, 30) ? { tab: str(c.tab, 30) } : {}),
       note: c && c.note ? { kind: KINDS.includes(c.note.kind) ? c.note.kind || 'info' : 'info', text: str(c.note.text, 500) } : null,
       ...(c && c.chat && typeof c.chat === 'object' ? { chat: chat(c.chat) } : {}),
       // Settings that don't apply now (another provider's key): not drawn under Settings either.
       ...(c && Array.isArray(c.hide) ? { hide: c.hide.filter((k) => typeof k === 'string').slice(0, 40).map((k) => k.slice(0, 40)) } : {}),
-      rows: (c && Array.isArray(c.rows) ? c.rows : []).slice(0, 50).map((r) => {
-        const row = { label: str(r && r.label, 120), hint: str(r && r.hint, 300) };
-        if (!r || typeof r !== 'object') return row;
-        if (vars(r.vars)) row.vars = vars(r.vars);
-        if (r.value !== undefined) row.value = { text: str(String(r.value), 200), kind: KINDS.includes(r.kind) ? r.kind : '' };
-        else if (button(r.button)) row.button = button(r.button);
-        else if (Array.isArray(r.buttons) && r.buttons.some(button)) row.buttons = r.buttons.slice(0, 3).map(button).filter(Boolean);
-        else if (toggle(r.toggle)) row.toggle = toggle(r.toggle);
-        else if (typeof r.setting === 'string') row.setting = r.setting.slice(0, 40);
-        return row;
-      }),
-    }));
+      rows: rows(c && c.rows),
+      ...(c && Array.isArray(c.list) ? { list: rows(c.list, LIST_MAX) } : {}), // long: it scrolls in a box of its own
+    };
   }
+  const page = (model) => (Array.isArray(model) ? model : model && Array.isArray(model.cards) ? model.cards : []).slice(0, 20).map(card);
+  // What ctx.ui.card and ctx.ui.general return: rows, or one card {note, rows, list}.
+  const one = (model) => card(Array.isArray(model) ? { rows: model } : isObj(model) ? model : {});
+
+  // A plugin's README as its page in the Plugins window shows it: without its title and the bold line under it (the page has the
+  // description), the pictures (they're shown above it)
+  // and what only makes sense on GitHub.
+  function about(md) {
+    const out = [];
+    let skip = false;
+    let picture = false;
+    for (const l of String(md || '').replace(/\r/g, '').replace(/^\s*# .*\n+(\*\*[^*\n]+\*\*\n)?/, '').split('\n')) {
+      if (/^## /.test(l)) skip = /^## (Install|Pictures|Tests)\s*$/.test(l);
+      const caption = picture && /^\*[^*].*\*$/.test(l);
+      picture = /^!\[.*\]\(.*\)\s*$/.test(l);
+      if (!skip && !picture && !caption) out.push(l);
+    }
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000);
+  }
+
 
   // What a plugin puts on a device's row in Overview (ctx.devices.actions): {deviceId: [action]}.
   // when: 'offline' (shown while it isn't connected), 'online', or 'any'. busy: shown, not pressable.
@@ -355,7 +549,7 @@
     return out;
   }
 
-  const api = { API, CAPS, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, MAX_BIN, ID, OP, SEMVER, compare, satisfies, manifest, tool, shortcut, fit, settings, value, page, actions };
+  const api = { API, CAPS, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, MAX_BIN, ID, OP, SEMVER, compare, satisfies, manifest, tool, shortcut, fit, settings, value, page, one, actions, contributes, onlyThemes, about, insidePath, tabId };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TdPlugins = api;
 })(typeof window !== 'undefined' ? window : globalThis);

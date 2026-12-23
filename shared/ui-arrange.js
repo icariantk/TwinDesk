@@ -1,10 +1,12 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Arrange the sidebar (Mac, Windows, Linux): the pages in the order the person likes, in groups (they
 // open and close, as a browser's tab groups; one page dropped on another asks for one), or on pages of the person's own (a grid or list that
-// opens them). Opened from General › Appearance › Sidebar order, by holding the sidebar, or with a right
+// opens them, and under it cards as on Home: Customize, shared/ui-carddeck.js). Opened from General › Appearance › Sidebar order, or with a right
 // click on it (a menu: Arrange sidebar, Plugins & Modules). General and About stay at the bottom.
 // One arrangement per kind of device (Android, iPhone, Mac/PC, Android TV, Web: picked at the top of the
-// window): the sidebar has the one for the device in session, and changes with it. They are this window's
+// window): the sidebar has the one for the device in session, and changes with it. Nothing connected
+// (the short sidebar, no device at the top) has one too, Mac/PC's until it is made; a device that is away
+// keeps its kind's. They are this window's
 // own (localStorage); nothing changes on the devices. The data is shared/navlayout.js; a page that's new
 // since keeps its place after the one it follows by default.
 //
@@ -18,8 +20,9 @@
   const KEY = 'twindesk.navKinds'; // { android: items, … }; [] the default order
   const OLD = 'twindesk.navOrder'; // before there was one per kind: for each kind (not a web device's pages) until it's arranged
   const SHUT = 'twindesk.navShut'; // the groups closed in the sidebar
+  const NO_PLUGINS = 'twindesk.navPlugins'; // 'off': no Plugins above General (Arrange's switch)
   const GREY = 'linear-gradient(180deg, #8e8e93, #636366)'; // a group's and an own page's tile
-  const KINDS = [['android', 'Android'], ['ios', 'iPhone'], ['computer', 'Mac/PC'], ['tv', 'Android TV'], ['web', 'Web']];
+  const KINDS = [['android', 'Android'], ['ios', 'iPhone'], ['computer', 'Mac/PC'], ['tv', 'Android TV'], ['web', 'Web'], ['none', 'Nothing connected']];
   const L = window.NavLayout;
   const t = (s, v) => I18n.t(s, v);
   const load = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; } };
@@ -28,15 +31,27 @@
   const hasOwn = (k) => Array.isArray(saved()[k]);
   // A kind's arrangement, or null (the default order).
   const read = (k) => { const v = L.cleanItems(hasOwn(k) ? saved()[k] : k === 'web' ? null : load(OLD)); return v.length ? v : null; };
-  const write = (k, v) => store(KEY, { ...saved(), [k]: v || [] });
+  const CARDS = 'td.deck.'; // + an own page's id: its cards (shared/ui-carddeck.js)
+  const write = (k, v) => {
+    const all = { ...saved(), [k]: v || [] };
+    const ids = (o) => Object.values(o).flatMap((x) => L.cleanItems(x)).filter(isBox).map((x) => x.id);
+    const kept = ids(all);
+    for (const id of ids(saved())) if (!kept.includes(id)) for (const end of ['', '.rows']) { try { localStorage.removeItem(CARDS + id + end); } catch (_) { /* stays */ } } // the page was removed
+    store(KEY, all);
+  };
   const isBox = (x) => typeof x === 'object';
   const modOf = (base) => (window.TdModules ? TdModules.ofPage(base) : null);
   const modsOff = () => (UI.state && UI.state.modules && UI.state.modules.off) || [];
-  // The kind whose pages show: a web device picked, else the device in session (with nothing: computer).
-  const kindOf = (s) => (UI.webDev ? 'web' : s ? UI.deviceKind(s) : 'computer');
+  // The kind whose pages show: a web device picked, else the device in session (with nothing: the last one's, or computer).
+  const pagesKind = (s) => (UI.webDev ? 'web' : s ? UI.deviceKind(s) : 'computer');
+  // Nothing connected and no device kept at the top (shared/ui-focus.js): an away one keeps its own.
+  const alone = (s) => !!s && !UI.webDev && !UI.preview && !UI.anyConnected(s) && !(UI.focus && UI.focus.away(s));
+  // The kind whose arrangement the sidebar has: with nothing connected its own, once there is one.
+  const kindOf = (s) => (alone(s) && hasOwn('none') ? 'none' : pagesKind(s));
   // A page (one version of it) that the kind has.
   const isFor = (d, k) => {
     if (k === 'web') return !!d.web || UI.WEB_KEEP.includes(d.id);
+    if (k === 'none') return !d.web && UI.ALWAYS_PAGES.includes(UI.baseOf(d));
     if (d.web || (k !== 'computer' && (d.id === 'home' || d.id === 'explore'))) return false; // those two: nothing connected
     return Array.isArray(d.for) ? d.for.includes(k) : k !== 'tv' || UI.TV_PAGES.includes(d.id);
   };
@@ -50,7 +65,7 @@
 
   // ---------------------------------------------------------------- a page of the person's own
   // The sidebar button of a page's version shown now, or null.
-  const shownBtn = (base) => [...document.querySelectorAll(`#nav .nav-item[data-base="${base}"]`)].find((b) => b.parentElement && !b.parentElement.hidden && !b.parentElement.classList.contains('mod-off'));
+  const shownBtn = (base) => [...document.querySelectorAll(`:is(#nav, #nav-pins) .nav-item[data-base="${base}"]`)].find((b) => b.parentElement && !b.parentElement.hidden && !b.parentElement.classList.contains('mod-off'));
 
   function ownPage(x0, k0) {
     const cur = (s) => (read(kindOf(s)) || []).find((x) => x.id === x0.id); // as it is for the kind in session
@@ -70,11 +85,14 @@
         seg.el.classList.add('own-view');
         paint(x0.view);
         (page.querySelector('.page-head') || body).append(seg.el);
-        body.append(list);
+        const cards = el('div', { class: 'own-cards' });
+        body.append(list, cards);
+        let deck = null; // made the first time the page shows
         let key = '';
         return (s) => {
           const x = cur(s);
           if (!x) return;
+          if (!deck && !page.hidden) { deck = UI.cardDeck({ page, body: cards, key: CARDS + x0.id, own: [], sources: UI.deckPages, auto: true }); deck.fill(); } else if (deck) deck.render(s);
           const btns = x.items.map(shownBtn).filter(Boolean);
           const label = (b) => (b.querySelector('.label') || b).textContent;
           const on = (b) => !!b.querySelector('.state.on');
@@ -95,6 +113,7 @@
 
   // ---------------------------------------------------------------- the sidebar, for the kind in session
   let nav = null;
+  let pins = null; // Multi-device's: the line and what is under it, in a list of its own that stays at the window's bottom
   let base = []; // the sidebar as the shell built it: the default order
   const ownLis = new Map(); // the person's own pages' items, in the sidebar only for their kind
   let mine = []; // the gaps and groups laid out here
@@ -132,7 +151,9 @@
     const order = items ? build(items, k) : defaultLis(k);
     if (!items) mine = order.filter((li) => !base.includes(li));
     const at = order.findIndex((li) => li.classList.contains('sep'));
-    nav.replaceChildren(...order.slice(0, at < 0 ? order.length : at), ...extra, ...(at < 0 ? [] : order.slice(at)));
+    const bottom = at < 0 ? [] : order.slice(at);
+    nav.replaceChildren(...order.slice(0, at < 0 ? order.length : at), ...extra, ...(pins ? [] : bottom));
+    if (pins) pins.replaceChildren(...bottom);
     lit();
   }
 
@@ -201,7 +222,7 @@
     const { el } = UI;
     menu = el('div', { class: 'arrange-menu ' + cls, attrs: { role: 'menu' } }, items.map((i) => {
       if (i === '-') return el('hr');
-      const b = el('button', { class: i.on ? 'on' : '', attrs: { role: 'menuitem', ...(cls ? { title: i.label, 'aria-label': i.label } : {}) } }, [i.icon ? UI.icon(i.icon) : null, cls ? null : el('span', { text: i.label, attrs: { 'data-literal': '' } })]);
+      const b = el('button', { class: i.on ? 'on' : '', attrs: { role: 'menuitem', ...(cls ? { title: i.label, 'aria-label': i.label } : {}) } }, [i.icon ? (i.icon.nodeType ? i.icon : UI.icon(i.icon)) : null, cls ? null : el('span', { text: i.label, attrs: { 'data-literal': '' } })]);
       b.onclick = () => { closeMenu(); i.run(); };
       return b;
     }));
@@ -214,6 +235,7 @@
     const first = menu.querySelector('button');
     if (first) first.focus();
   }
+  UI.popMenu = popMenu; // the Phone apps page's too (shared/plugins/phone-apps/ui-manage.js)
   document.addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target)) closeMenu(); }, true);
   window.addEventListener('blur', closeMenu);
   document.addEventListener('keydown', (e) => {
@@ -232,12 +254,13 @@
   function pagesOf(k) {
     const out = new Map();
     const defs = new Map(UI.tabs.map((d) => ['page-' + d.id, d]));
+    const now = k === (alone(UI.state) ? 'none' : pagesKind(UI.state));
     const home = UI.tabs.some((d) => UI.baseOf(d) === 'overview' && isFor(d, k)); // the device's Home; the one with nothing connected stays before it
     for (const li of defaultLis(k)) {
       const id = baseId(li);
       const d = id && defs.get(li.firstElementChild.getAttribute('aria-controls'));
       if (!d || !isFor(d, k) || out.has(id) || (id === 'home' && home)) continue;
-      out.set(id, { label: li.querySelector('.label').textContent, tile: li.querySelector('.tile'), shown: k !== nowKind || !li.hidden });
+      out.set(id, { label: li.querySelector('.label').textContent, tile: li.querySelector('.tile'), shown: !now || !li.hidden });
     }
     return out;
   }
@@ -250,19 +273,19 @@
     const { el } = UI;
     let offAtOpen = modsOff();
     const mods = new Map(); // modules turned off or on here, for every kind
-    // Uninstalled (the Plugins window, shared/plugins-app.js, installs it again): off, and in no list here.
+    // Uninstalled (upstream's Plugins window installs it again): off, and in no list here.
     let wasGone = (UI.state && UI.state.modules && UI.state.modules.gone) || [];
     const gone = new Set();
     const isGone = (m) => gone.has(m) || (wasGone.includes(m) && !mods.get(m));
     const isOff = (id) => { const m = modOf(id); return !!m && (mods.has(m) ? !mods.get(m) : offAtOpen.includes(m)); };
     // One draft per kind: { pages, items, dirty, reset }; saved together by Done.
     const drafts = {};
-    let kind = kindOf(UI.state);
+    let kind = alone(UI.state) ? 'none' : pagesKind(UI.state);
     const draft = (k) => {
       const pages = pagesOf(k);
-      const was = read(k);
-      const fresh = !hasOwn(k); // from the one there was for all: groups and pages of its own from here on
-      const items = was ? L.place(was, [...pages.keys()]).map((x) => (fresh && isBox(x) ? { ...x, id: L.newId() } : x)) : defaultItems(k, pages);
+      const fresh = !hasOwn(k); // from the one there was for all, or for nothing connected Mac/PC's: groups and pages of its own from here on
+      const was = read(k === 'none' && fresh ? 'computer' : k);
+      const items = was ? L.place(was, [...pages.keys()]).filter((x) => k !== 'none' || !fresh || !isBox(x) || x.items.length).map((x) => (fresh && isBox(x) ? { ...x, id: L.newId() } : x)) : defaultItems(k, pages);
       return { pages, items, dirty: false, reset: false };
     };
     const d = () => drafts[kind] || (drafts[kind] = draft(kind));
@@ -369,7 +392,7 @@
       // Modules off since the start: their pages aren't in this window.
       const loaded = new Set(UI.tabs.map((x) => modOf(x.id)));
       for (const m of TdModules.LIST) {
-        if (!(TdModules.skipped || []).includes(m.id) || loaded.has(m.id) || isGone(m.id) || (kind === 'tv' && !m.pages.some((p) => UI.TV_PAGES.includes(p))) || (kind === 'web' && !m.pages.some((p) => UI.WEB_KEEP.includes(p)))) continue;
+        if (!(TdModules.skipped || []).includes(m.id) || loaded.has(m.id) || isGone(m.id) || (kind === 'tv' && !m.pages.some((p) => UI.TV_PAGES.includes(p))) || (kind === 'web' && !m.pages.some((p) => UI.WEB_KEEP.includes(p))) || (kind === 'none' && !m.pages.some((p) => UI.ALWAYS_PAGES.includes(p)))) continue;
         const on = mods.has(m.id) ? mods.get(m.id) : !offAtOpen.includes(m.id);
         const tile = el('span', { class: 'tile' }, [UI.icon(MOD_ICON[m.id] || m.id)]);
         tile.style.background = GREY;
@@ -419,7 +442,7 @@
 
     // ---- the window
     const tabs = el('div', { class: 'arrange-kinds', attrs: { role: 'tablist' } });
-    const hint = el('p', { class: 'hint', text: t('Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.') });
+    const hint = el('p', { class: 'hint', text: t('Drag to reorder. Drop one page on another to combine them. Each type of device keeps its own order.') });
     const restart = el('p', { class: 'hint arrange-restart', text: t('Turning a page off or on finishes when TwinDesk restarts.') });
     const restartBtn = UI.button(t('Done and restart'), () => done(true), 'small primary');
     const doneBtn = UI.button(t('Done'), () => done(false), 'small primary');
@@ -462,6 +485,11 @@
       };
       popMenu(at, [{ label: t('Make a group'), icon: 'folder', run: () => join('group') }, { label: t('Make a page'), icon: 'apps', run: () => join('page') }]);
     }
+    // Plugins above General: the same for every kind; kept by Done.
+    let plugOn = pluginsShown();
+    const plugSw = UI.switch((v) => { plugOn = v; }, { label: t('Show Plugins in the sidebar') });
+    plugSw.set(plugOn);
+    const plugRow = UI.pluginsWindow ? el('div', { class: 'arrange-plugins' }, [UI.row(t('Show Plugins in the sidebar'), '', [plugSw])]) : null;
     const addBtn = UI.button(t('Add'), () => popMenu(addBtn, [
       { label: t('Group'), icon: 'folder', run: () => add('group') },
       { label: t('Page'), icon: 'apps', run: () => add('page') },
@@ -481,6 +509,7 @@
         for (const m of gone) if (!turned.some((x) => x[0] === m)) await UI.setModule(m, false, UI.state, true); // off already
         const changed = Object.entries(drafts).filter(([, v]) => v.dirty);
         for (const [k, v] of changed) write(k, v.reset ? [] : L.cleanItems(v.items));
+        if (plugOn !== pluginsShown()) showPlugins(plugOn);
         close();
         if (andRestart) UI.api.relaunch();
         else if (changed.length) location.reload();
@@ -488,7 +517,7 @@
       } catch (e) { busy = false; restart.hidden = false; restart.textContent = t('Couldn’t save: {error}', { error: e.message }); }
     }
     const pop = el('div', { class: 'arrange-pop', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Arrange the sidebar') } }, [
-      el('div', { class: 'arrange-top' }, [el('h2', { text: t('Arrange the sidebar') }), UI.button(t('Plugins & Modules'), () => { UI.openPlugins(); done(); }, 'small')]), tabs, hint, list, restart,
+      el('div', { class: 'arrange-top' }, [el('h2', { text: t('Arrange the sidebar') }), UI.button(t('Plugins & Modules'), () => { UI.openPlugins(); done(); }, 'small')]), tabs, hint, list, plugRow, restart,
       el('div', { class: 'arrange-actions' }, [UI.button(t('Reset'), reset, 'small'), addBtn, el('span', { class: 'arrange-space' }), UI.button(t('Cancel'), close, 'small'), doneBtn, restartBtn]),
     ]);
     open = el('div', { class: 'arrange-overlay' }, [pop]);
@@ -500,17 +529,43 @@
     const first = tabs.querySelector('.on');
     if (first) first.focus();
   };
-  // Uninstall is offered where there are plugins (General › Plugins & Modules), for what plugins-app.js lets go: not the
+  // Uninstall is offered where there are plugins (General › Plugins & Modules), for what that window lets go: not the
   // basic ones, nor what Professional has built in.
   const BASIC = ['cursor', 'keyboard', 'multi', 'home', 'explore', ...(window.tdFullKvm ? ['fullkvm', 'phoneunlock'] : [])];
-  const canGo = (m) => !!(UI.api && UI.api.plugins) && !BASIC.includes(m);
+  const canGo = (m) => !!UI.pluginsWindow && !BASIC.includes(m);
   // Icons of modules whose pages aren't loaded (their page's icon, where it isn't the module's id).
   const MOD_ICON = { home: 'overview', share: 'display', notifications: 'bell', mount: 'folder', calls: 'call', messages: 'message', media: 'photo', pfiles: 'folder', papps: 'apps', mirror: 'phone', drop: 'message', web: 'globe', airplay: 'display', iossign: 'phone', phoneunlock: 'phone' };
+  UI.MOD_ICON = MOD_ICON; // the Plugins window's too (shared/ui-modules.js)
 
-  // The groups, and the sidebar held (Arrange) or right-clicked (the menu).
+  // UI.pluginsWindow: upstream's Plugins window. This fork has a Plugins page instead (shared/ui-plugins.js), in the
+  // sidebar as every page, and its features are plugins: nothing sets it, so neither this nor Uninstall shows.
+  // Plugins, above General: opens the Plugins window. One of the bottom items, so every arrangement keeps it there.
+  let plugLi = null;
+  const pluginsShown = () => { try { return localStorage.getItem(NO_PLUGINS) !== 'off'; } catch (_) { return true; } };
+  function showPlugins(on) {
+    try { if (on) localStorage.removeItem(NO_PLUGINS); else localStorage.setItem(NO_PLUGINS, 'off'); } catch (_) { /* this time only */ }
+    if (plugLi) plugLi.hidden = !on;
+  }
+  function addPlugins() {
+    const general = nav.querySelector('.nav-item[data-base="general"]');
+    if (!general || !UI.pluginsWindow) return;
+    const icon = UI.icon('apps');
+    icon.querySelector('path').setAttribute('d', 'M4 7h3.2a2 2 0 1 1 3.6 0H14v3.2a2 2 0 1 1 0 3.6V17H4z'); // a puzzle piece
+    const tile = UI.el('span', { class: 'tile' }, [icon]);
+    tile.style.background = 'linear-gradient(180deg, #2fd6a3, #0c9a73)';
+    const b = UI.el('button', { class: 'nav-item nav-plugins' }, [tile, UI.el('span', { class: 'label', text: t('Plugins') }), UI.el('span', { class: 'state' })]);
+    b.onclick = () => UI.openPlugins();
+    plugLi = UI.el('li', {}, [b]);
+    plugLi.hidden = !pluginsShown();
+    general.parentElement.before(plugLi);
+  }
+
+  // The groups, and the sidebar right-clicked (the menu). Not held: a slow click, or one while a page loads, counted as that.
   UI.arrangeHold = (el) => {
     if (!el) return;
     nav = el;
+    pins = document.getElementById('nav-pins');
+    addPlugins();
     for (const li of nav.children) {
       const id = baseId(li);
       if (!id.startsWith('x-')) { base.push(li); continue; }
@@ -518,25 +573,11 @@
       if (base.length && isGap(base[base.length - 1])) base.pop(); // the space before the first of them
     }
     nav.replaceChildren(...base);
+    if (pins) { const at = base.findIndex((li) => li.classList.contains('sep')); if (at >= 0) pins.replaceChildren(...base.slice(at)); }
     new MutationObserver(lit).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
     if (UI.api && UI.api.getState) Promise.resolve(UI.api.getState()).then((s) => hideOff((s && s.modules && s.modules.off) || []), () => {});
-    let timer = null;
-    let at = null;
-    let fired = false;
-    const stop = () => { clearTimeout(timer); timer = null; };
-    nav.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      fired = false;
-      at = [e.clientX, e.clientY];
-      stop();
-      timer = setTimeout(() => { timer = null; fired = true; UI.arrangeOpen(); }, 650);
-    });
-    nav.addEventListener('pointermove', (e) => { if (timer && at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 8) stop(); });
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) nav.addEventListener(ev, stop);
-    nav.addEventListener('click', (e) => { if (fired) { fired = false; e.stopPropagation(); e.preventDefault(); } }, true);
-    nav.addEventListener('contextmenu', (e) => {
+    for (const list of [nav, pins]) if (list) list.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      stop();
       popMenu({ x: e.clientX, y: e.clientY }, [
         { label: t('Arrange sidebar'), icon: 'activity', run: () => UI.arrangeOpen() },
         { label: t('Plugins & Modules'), icon: 'apps', run: () => UI.openPlugins() },

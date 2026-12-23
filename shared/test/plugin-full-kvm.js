@@ -90,7 +90,7 @@ function manifest() {
   assert.ok(!Mods.LIST.some((x) => x.id === 'fullkvm') && Mods.MOVED.includes('fullkvm'), 'no longer a module');
   assert.ok(Mods.scriptOn(['fullkvm'], 'ui-fullkvm.js'), 'its page script always loads');
   assert.ok(!/moduleOff/.test(read('shared/edition.js')), 'edition.js has no module switch any more');
-  assert.ok(/id: 'fullkvm',\n    hidden: \(s\) => !!window\.TdPlugin && !window\.TdPlugin\('full-kvm'\)\.running\(s\)/.test(read('shared/ui-fullkvm.js')), 'its page goes while it’s off');
+  assert.ok(/id: 'fullkvm',\n[^}]*?\n    hidden: \(s\) => \(!!window\.TdPlugin && !window\.TdPlugin\('full-kvm'\)\.running\(s\)\) \|\| /.test(read('shared/ui-fullkvm.js')), 'its page goes while it’s off');
   for (const f of ['linux/fullkvm/manager.js', 'windows/fullkvm/manager.js']) assert.ok(read(f).includes("on: () => require('../../shared/fullkvm-gate.js').on && "), `${f}: the unlock host answers no one while it's off`);
   for (const f of ['linux/main.js', 'windows/main.js', 'linux/mesh/main.js', 'windows/mesh/main.js']) {
     const src = read(f);

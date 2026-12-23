@@ -340,12 +340,15 @@ namespace MacShare
                         capture.DeadmanMs = (int)Json.Num(c, "deadmanMs", 1500);
                         capture.DoubleTapMs = (int)Json.Num(c, "doubleTapMs", 400);
                         capture.Gestures = Json.Bool(c, "gestures", true);
+                        capture.Flash.GlowOn = Json.Bool(c, "flash", true); // Mouse › Crossing animation
                         Shake.Home.SetLevel(Json.Str(c, "shake", "normal")); // Mouse › Shake strength (Shake.cs)
                         capture.CrossingModifier = Json.Str(c, "crossingModifier", "");
                         capture.StayFullscreen = Json.Bool(c, "stayFullscreen", false); // #373 (FullscreenGuard.cs)
                         capture.Emergency = new EmergencyShortcut(Json.Str(c, "emergencyKeys", EmergencyShortcut.Fallback));
                         if (Json.Has(c, "hidden")) Screens.SetHidden(Json.Obj(c, "hidden")); // the Full KVM service's helper hears it here
                         break;
+                    case "crossAnim": capture.Flash.SetAnim(Json.Obj(c, "anim")); break; // a plugin's (shared/crossanim.js), null: ours
+                    case "crossAnimPlay": capture.Flash.Play(new Point((int)Json.Num(c, "x", 0), (int)Json.Num(c, "y", 0)), Json.Str(c, "side", null), Json.Bool(c, "leaving", true)); break; // its preview
                     case "crossingWatch": capture.WatchCrossingFlags(); break; // hold-to-cross (Crossing.cs)
                     case "dragStrip": if (dragRelay != null) dragRelay.Update(c); break; // Full KVM: the service's capture (DragRelay.cs)
                     case "dragHold": capture.HoldReturn = Json.Bool(c, "on", false); break; // Full KVM: a drag on the way back, caught by the user's helper
@@ -440,6 +443,9 @@ namespace MacShare
                     case "ocr": Async(c, delegate (Dictionary<string, object> r) { Ocr.Read(c, r); }); return; // text on a picture (Ocr.cs)
                     // The Deck (DeckSys.cs): sound devices, Bluetooth, brightness, windows, lock and sleep, apps
                     case "deckAudio": case "deckAudioDefault": case "deckVolume": case "deckBt": case "deckBtRadio": case "deckBtConnect":
+                    case "sysWatch": // plugins' events, told by Windows (SysWatch.cs)
+                        SysWatch.Set(Json.Str(c, "who", ""), Json.Bool(c, "on", false), Emit);
+                        break;
                     case "deckBright": case "deckBrightSet": case "deckWinFront": case "deckMinWins": case "deckWinFrame": case "deckWinOp": case "deckSys":
                     case "deckState": case "deckApps": case "deckAppOpen": case "deckMix": case "deckMixSet": case "deckMedia": case "deckMediaCtl":
                         {

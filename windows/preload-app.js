@@ -65,6 +65,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setTab: call('setTab'),
   setMulti: call('setMulti'),
   setModules: call('setModules'), // General › Modules
+  plugins: call('plugins'), onPluginsUi: (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)), // what a plugin adds to the window (shared/ui-plugin-adds.js)
   plugin: call('plugin'), // Plugins (shared/plugin-host.js)
   onPlugin: (fn) => ipcRenderer.on('plugin-event', (_e, x) => fn(x)), // a bundled plugin's messages to its window scripts (ctx.toWindow)
   unlocker: call('unlocker'), // Unlock other computers (shared/unlock-client.js)
@@ -88,6 +89,7 @@ contextBridge.exposeInMainWorld('macshare', {
   pauseSend: call('pauseSend'),
   resumeSend: call('resumeSend'),
   forgetSend: call('forgetSend'),
+  transfer: call('transfer'), // {op, id}: File Sharing › Transfers (shared/transfers.js)
   clearFiles: call('clearFiles'),
   showFileShelf: call('showFileShelf'),
   revealDrop: call('revealDrop'), // Activity: show a received file by its index
@@ -120,6 +122,7 @@ contextBridge.exposeInMainWorld('macshare', {
   phoneInstallFull: call('phoneInstallFull'),
   phoneAssets: call('phoneAssets'),
   setPcApps: call('setPcApps'),
+  ownApps: call('ownApps'),
   setMacApps: call('setMacApps'),
   installVdd: call('installVdd'),
   removeVdd: call('removeVdd'),

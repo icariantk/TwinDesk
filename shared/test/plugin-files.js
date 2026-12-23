@@ -221,7 +221,7 @@ function manifest() {
   for (const s of ['ui-files.js', 'ui-drive.js']) assert.ok(Mods.scriptOn(['mirror'], s), `${s} always loads`);
   for (const sys of ['linux', 'windows', 'mac']) {
     assert.ok(/hidden: \(s\) => !!FilesPlugin\(\) && !FilesPlugin\(\)\.running\(s\)/.test(fs.readFileSync(path.join(root, sys, 'ui-files.js'), 'utf8')), `${sys}: its tab goes while it's off`);
-    assert.ok(/PLUGGED = \[[^\]]*'files'/.test(fs.readFileSync(path.join(root, sys, 'mesh', 'ui-overview.js'), 'utf8')), `${sys}: Overview's Shared folder rows go while it's off`);
+    assert.ok(!/api\.(setAudio|setClipboard|setNotifs|setFiles|setPcApps|setApps|setShareOn)\(/.test(fs.readFileSync(path.join(root, sys, 'mesh', 'ui-overview.js'), 'utf8')), `${sys}: Overview has no switches of the features (upstream 3.4.0 took them out)`);
   }
   for (const f of ['ui-device-pc.js', 'ui-device-android.js', 'ui-device-ios.js', 'ui-device-parts.js']) {
     assert.ok(/window\.TdPlugin\('files'\)\.running\(s\)/.test(fs.readFileSync(path.join(root, 'shared', f), 'utf8')), `${f}: Send files goes while it's off`);

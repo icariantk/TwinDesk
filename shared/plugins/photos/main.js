@@ -17,6 +17,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const P = require('../../protocol.js');
+const Hooks = require('../../app-hooks.js');
 const { gate } = require('../../plugin-gate.js');
 
 const T = P.T;
@@ -96,6 +97,7 @@ exports.activate = async (ctx, o = {}) => {
   for (const t of ANSWERS) {
     link.on(`t:${t}`, (m, c) => {
       if (!isPhone(c) || !on()) return;
+      if (Hooks.call('phoneTapped', m)) return; // a phone window's tray asked for it (shared/phonetray.js)
       if ('data' in m) m = { ...m, data: picture(m.data, 12e6) }; // pictures only (thumbnails, previews)
       ctx.toWindow(m);
     });

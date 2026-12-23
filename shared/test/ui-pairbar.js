@@ -62,8 +62,8 @@ function windowOf() {
   const open = (id) => { for (const [k, b] of Object.entries(navItems)) b.classList.toggle('active', k === id); };
   const document = {
     getElementById: (id) => (id === 'nav' ? nav : pages[id.replace(/^page-/, '')] || null),
-    querySelector: (sel) => (sel.startsWith('#nav .nav-item.active') ? Object.values(navItems).find((b) => b.classList.contains('active')) || null : null),
-    querySelectorAll: (sel) => (sel === '#nav .nav-item' ? Object.values(navItems) : []),
+    querySelector: (sel) => (sel.includes('.nav-item.active') ? Object.values(navItems).find((b) => b.classList.contains('active')) || null : null),
+    querySelectorAll: (sel) => (sel === ':is(#nav, #nav-pins) .nav-item' ? Object.values(navItems) : sel === '#nav, #nav-pins' ? [nav] : []),
     createElement: (tag) => new El(tag),
     addEventListener() {},
   };

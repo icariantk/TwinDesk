@@ -67,7 +67,7 @@
   const ALWAYS = ['home', 'connection', 'explore', 'files', 'multi', 'web', 'iossign', 'airplay', 'general', 'about', 'debug', 'meshmgr', 'fullkvm']; // fullkvm: Login & admin (Professional), this computer's own
   UI.ALWAYS_PAGES = ALWAYS;
   // Plugins, and a plugin's own page (plugin-<id>), are this computer's too: there with nothing connected, and with a TV.
-  const ofPlugins = (def) => def.id === 'plugins' || String(def.id).startsWith('plugin-');
+  const ofPlugins = (def) => def.id === 'plugins' || String(def.id).startsWith('plugin-') || !!def.plugin;
   const always = (def) => ALWAYS.includes(UI.baseOf(def)) || ofPlugins(def);
   const bare = (def, s) => !def.web && !always(def) && !previewing(s) && !UI.anyConnected(s)
     && (!awayOf(s) || AWAY_HIDE.includes(UI.baseOf(def)))
@@ -75,6 +75,18 @@
   const TV_PAGES = ['home', 'explore', 'connection', 'phone', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'general', 'about', 'multi', 'debug', 'fullkvm'];
   UI.TV_PAGES = TV_PAGES;
   UI.baseOf = (def) => (def ? def.variantOf || def.id : '');
+
+  // Opens a page hidden for now anyway, until another is shown (UI.tourPeek lets a hidden page show).
+  UI.peek = (id) => {
+    const want = UI.pick(id); // the version of the page shown for the device kind
+    const def = UI.tabs.find((d) => d.id === want) || UI.tabs.find((d) => UI.baseOf(d) === id);
+    if (!def || !def.hidden || !UI.state || !def.hidden(UI.state)) return;
+    UI.tourPeek = def.id;
+    const page = UI.pageEl ? UI.pageEl(def.id) : document.getElementById('page-' + def.id);
+    if (!page) return;
+    const mo = new MutationObserver(() => { if (page.hidden) { mo.disconnect(); if (UI.tourPeek === def.id) UI.tourPeek = null; } });
+    setTimeout(() => mo.observe(page, { attributes: true, attributeFilter: ['hidden'] }), 0);
+  };
 
   const register = UI.tab;
   UI.tab = function (def) {
@@ -84,7 +96,7 @@
     const own = mine && ((s) => (previewing(s) && !always(def) && !UI.pageOff(def.id, s) ? false : mine(s)));
     if (Array.isArray(def.for)) {
       def.hidden = (s) => !def.for.includes(UI.deviceKind(s)) || bare(def, s) || !!(own && own(s));
-    } else if (!def.web) {
+    } else if (!def.web && !def.plugin) { // a plugin's page (shared/ui-plugins.js) is there whatever is connected
       def.hidden = (s) => (UI.deviceKind(s) === 'tv' && !TV_PAGES.includes(def.id) && !ofPlugins(def)) || bare(def, s) || !!(own && own(s));
     }
     return register.call(UI, def);

@@ -14,7 +14,8 @@ function setupIpc(ctx) {
   require('../shared/preset-input').registerRecorder(ipcMain, ctx.kvm);
   const { link, discovery, screen, clip, kvm, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, settings } = ctx;
 
-  const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
+  const calls = {}; // by name, for the plugins that may change settings (shared/plugin-services.js)
+  const handle = (name, fn) => { calls[name] = fn; ipcMain.handle(name, (_e, ...args) => fn(...args)); };
   const change = (section, partial, after) => {
     if (!apply(settings, section, partial)) return;
     ctx.save();
@@ -36,10 +37,13 @@ function setupIpc(ctx) {
     if (!require('../shared/i18n.js').savedLanguage(language)) return;
     change('ui', { language }, () => ctx.onLanguage());
   });
-  // General › Appearance: { style }, { theme } and/or { accent } ('' follows the system); local only.
-  handle('setLook', (o) => o && typeof o === 'object' && change('ui', {
-    ...(typeof o.style === 'string' ? { style: o.style } : {}), ...(typeof o.theme === 'string' ? { theme: o.theme } : {}), ...(typeof o.accent === 'string' ? { accent: o.accent } : {}),
-  }, () => ctx.onLook && ctx.onLook()));
+  // General › Appearance: { style }, { theme }, { accent } ('' follows the system) and/or { themeAccent } (a theme's own); local only.
+  // {}: the plugins' themes changed (shared/plugin-host.js), so only the window is told.
+  handle('setLook', (o) => {
+    if (!o || typeof o !== 'object') return;
+    const p = Object.fromEntries(['style', 'theme', 'accent', 'themeAccent'].filter((k) => typeof o[k] === 'string').map((k) => [k, o[k]]));
+    if (Object.keys(p).length) change('ui', p, () => ctx.onLook && ctx.onLook()); else ctx.push();
+  });
   // Calls, Messages and Photos (shared/phonehub.js, loaded the first time it's used).
   handle('hub', (r) => ctx.hub().act(r));
 
@@ -140,6 +144,12 @@ function setupIpc(ctx) {
     change('app', { menu: { ...settings.app.menu, ...next } }, () => ctx.onMenu && ctx.onMenu());
   });
   handle('setProximityLock', (on) => {
+    if (on && typeof on === 'object' && typeof on.away === 'boolean') { // Lock when the phone moves away: {away}
+      if (on.away && !ctx.proximityLock?.supported) return;
+      if (!on.away) ctx.proximityLock?.cancel();
+      change('app', { proximityLockAway: on.away }, () => { ctx.proximityLock?.apply?.(); ctx.phoneState?.apply(); });
+      return;
+    }
     if (typeof on !== 'boolean' || (on && !ctx.proximityLock?.supported)) return;
     if (!on) ctx.proximityLock?.cancel();
     change('app', { proximityLock: on }, () => ctx.proximityLock?.apply?.()); // Linux: the session watcher starts or stops
@@ -148,6 +158,7 @@ function setupIpc(ctx) {
     const p = partial || {};
     const next = {};
     if (typeof p.auto === 'boolean') next.auto = p.auto;
+    if (typeof p.remind === 'boolean') next.remind = p.remind;
     if (typeof p.skipped === 'string') next.skipped = p.skipped;
     if (typeof p.install === 'boolean') next.install = p.install;
     change('updates', next, () => { if ('install' in next) ctx.updates.setInstall(next.install); ctx.updates.start(); });
@@ -270,6 +281,7 @@ function setupIpc(ctx) {
     change('notifs', p, () => {
       require('../shared/app-hooks.js').emit('settings', 'notifs'); // Notifications' battery and disconnect alerts follow their switches
       notifs.applySettings();
+      ctx.phoneState?.apply();
     });
   });
   handle('muteNotifApp', (arg) => arg && typeof arg.app === 'string' && notifs.setMuted(arg.app.slice(0, 300), arg.muted === true));
@@ -296,6 +308,7 @@ function setupIpc(ctx) {
   handle('pauseSend', (batch) => typeof batch === 'string' && fileDrop.pause(batch));
   handle('resumeSend', (id) => typeof id === 'string' && fileDrop.resume(id));
   handle('forgetSend', (id) => typeof id === 'string' && fileDrop.forget(id));
+  handle('transfer', (m) => { if (m && typeof m.op === 'string' && ctx.fileQueue()) ctx.fileQueue().act(m.op, m.id); });
   // Activity › Show in Explorer: index into the received list, never a path from the page.
   handle('revealDrop', (index) => {
     const recv = ctx.fileRecv;
@@ -313,6 +326,7 @@ function setupIpc(ctx) {
     change('pcScreen', partial, () => { pcScreen.applyInput(); if (!settings.pcScreen.input) pcApps.input.release(); if (settings.pcScreen.extendSize !== size) pcScreen.sizeExtend(); else pcScreen.apply(); });
   });
   handle('setMacApps', (partial) => change('macApps', partial, () => peerApps.apply()));
+  handle('ownApps', () => (pcApps && pcApps.ownApps ? pcApps.ownApps() : [])); // Apps › Apps it can open (shared/plugins/phone-apps/ui-share.js)
   handle('setPcApps', (partial) => change('pcApps', partial, () => { pcApps.apply(); pcApps.input.release(); if (peerApps) peerApps.apply(); }));
   handle('setPcScreenMode', (mode) => pcScreen.setMode(mode));
   // A phone as the peer (phone.js, phone-bridge.js, phoneview.js; there once our server runs)
@@ -343,7 +357,7 @@ function setupIpc(ctx) {
   phone('phoneCloseView', (id) => ctx.phoneViews.close(Number(id)));
   // Right-click on a phone app: open it, or pin it to Start (phoneview.js).
   phone('phoneAppMenu', (arg) => {
-    if (!arg || typeof arg.id !== 'string' || !/^[\w.]{1,200}$/.test(arg.id)) return;
+    if (!arg || typeof arg.id !== 'string' || !/^[\w.]{1,200}(@\d{1,5})?$/.test(arg.id)) return;
     const name = String(arg.name || arg.id).slice(0, 100);
     Menu.buildFromTemplate([
       { label: 'Open in a Window', click: () => ctx.phoneViews.openApp(arg.id, name) },
@@ -363,7 +377,8 @@ function setupIpc(ctx) {
   // Not on the same network: Bluetooth on/off, and giving up on moving to Wi-Fi (netlink.js).
   handle('setNet', (partial) => {
     if (partial?.ble === false && settings.net.ble !== false) ctx.proximityLock?.reset();
-    change('net', partial, () => ctx.applyNet());
+    change('net', partial, () => { ctx.applyNet(); ctx.phoneState?.apply(); });
+    if (partial?.autoPhone === true) require('../shared/autophone.js').kick();
   });
   handle('netCancel', () => { ctx.proximityLock?.reset(); return ctx.net?.cancel(); });
   handle('netJoinHotspot', (arg) => ctx.joinHotspot(arg));
@@ -398,7 +413,7 @@ function setupIpc(ctx) {
     terminal: () => require('../shared/app-hooks.js').emit('settings', 'terminal'), // the Terminal plugin applies them
     files: () => { smb.applyMount(); kvm.applyConfig(); fileClip.apply(); },
   };
-  return { set: (section, partial) => change(section, partial, AFTER[section]) };
+  return { calls, set: (section, partial) => change(section, partial, AFTER[section]) };
 }
 
 module.exports = setupIpc;

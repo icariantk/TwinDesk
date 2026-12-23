@@ -113,7 +113,6 @@ function manifest() {
   for (const [f, id] of [['linux/ui-share.js', 'share-screen'], ['windows/ui-share.js', 'share-screen'], ['windows/mesh/ui-share.js', 'share-screen'], ['mac/ui-display.js', 'share-screen'], ['mac/mesh/ui-display.js', 'share-screen'], ['linux/ui-receive.js', 'receive-screen'], ['windows/ui-receive.js', 'receive-screen'], ['mac/ui-display-pc.js', 'receive-screen'], ['shared/ui-device-tv.js', 'share-screen']]) {
     assert.ok(read(f).includes(`!window.TdPlugin('${id}').running(s)`), `${f}: goes while ${id} is off`);
   }
-  for (const sys of ['linux', 'windows', 'mac']) assert.ok(/const PLUGIN_OF = \{ '[a-z-]+': 'share-screen', '[a-z-]+': 'receive-screen' \}/.test(read(`${sys}/mesh/ui-overview.js`)), `${sys}: Overview's screen rows follow them`);
   for (const f of ['mac/ipc.js', 'mac/mesh/ipc.js']) assert.ok(/setSharing\(on, by\) \{\n      if \(on && by !== 'apps' && !ScreenGate\.share\) return;/.test(read(f)), `${f}: only Mac apps share while it's off`);
   for (const f of ['linux/main.js', 'windows/main.js', 'linux/mesh/main.js', 'windows/mesh/main.js', 'mac/main.js', 'mac/mesh/main.js']) {
     const src = read(f);

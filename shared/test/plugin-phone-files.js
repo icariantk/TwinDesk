@@ -116,6 +116,12 @@ async function plugin() {
   link.emit(`t:${T.FS_LIST}`, { t: T.FS_LIST }, { os: 'linux', deviceId: 'pc' });
   assert.deepStrictEqual(c.toWindow.map((m) => m.t), [T.FS_LIST, T.FS_DONE]);
 
+  // A phone window's tray asked for it (phoneTapped): not the page's.
+  const untap = Hooks.provide('phoneTapped', 'tray', (m) => m.path === './Download');
+  link.emit(`t:${T.FS_LIST}`, { t: T.FS_LIST, path: './Download', items: [] }, phone);
+  assert.strictEqual(c.toWindow.length, 2, 'the tray’s');
+  untap();
+
   // Negative: switched off, no phone.
   settings.hub.files = false;
   assert.strictEqual(c.handlers.ask({ t: T.FS_LIST, path: '' }), false);

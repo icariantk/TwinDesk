@@ -10,5 +10,5 @@
   "pair": { "mode": "both", "devices": "computers" },
   "default": true,
   "needs": ["app"],
-  "places": ["apps"]
+  "places": ["apps", "papps", "ios-papps"]
 }

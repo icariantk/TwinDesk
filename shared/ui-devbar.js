@@ -34,7 +34,7 @@
 
   // The page open now (the sidebar's lit tab), by its id.
   function openPage() {
-    const a = document.querySelector('#nav .nav-item.active, #nav [aria-selected="true"]');
+    const a = document.querySelector(':is(#nav, #nav-pins) :is(.nav-item.active, [aria-selected="true"])');
     const c = a && a.getAttribute('aria-controls');
     return c ? c.replace(/^page-/, '') : '';
   }
@@ -129,8 +129,7 @@
     window.addEventListener('resize', arrows);
     // The windows draw their tiles when the state changes, and light a tab when a page opens: follow both.
     new MutationObserver(refresh).observe(strip, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-selected'] });
-    const nav = document.getElementById('nav');
-    if (nav) new MutationObserver(refresh).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected'] });
+    for (const nav of document.querySelectorAll('#nav, #nav-pins')) new MutationObserver(refresh).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected'] });
     document.addEventListener('keydown', (e) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !/^[1-9]$/.test(e.key)) return;
       const all = [self, ...chips()];

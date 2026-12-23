@@ -16,6 +16,7 @@
 
 const crypto = require('crypto');
 const P = require('../../protocol.js');
+const Hooks = require('../../app-hooks.js');
 const { gate } = require('../../plugin-gate.js');
 
 const T = P.T;
@@ -78,7 +79,7 @@ exports.activate = async (ctx) => {
 
   for (const t of ANSWERS) {
     link.on(`t:${t}`, (m, c) => {
-      if (!isPhone(c) || !on()) return;
+      if (!isPhone(c) || !on() || Hooks.call('phoneTapped', m)) return; // phoneTapped: a phone window's tray asked for it (shared/phonetray.js)
       ctx.toWindow(m);
     });
   }
