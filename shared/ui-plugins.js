@@ -559,6 +559,7 @@
 
   // Other devices (a plugin other devices may use here: its remote tools, or what it offers with ctx.remote): who may, for how long, who's using
   // it now (Stop takes every permission back), who asked and wasn't allowed.
+  const wasRefused = (p) => !!p.refused && Date.now() - p.refused.at < 10 * 60e3 && !p.grants.some((g) => g.name === p.refused.name && g.allowed);
   function remoteCard(p) {
     if (!p.grants) return null;
     const rows = [];
@@ -566,9 +567,13 @@
     rows.push(UI.note('info', ops ? t('A device switched on here can use {plugin} on this computer ({tools}). Nothing else of this computer is opened to it.', { plugin: p.name, tools: ops })
       : t('Which of your computers may use {name} on this one. None until you allow it.', { name: p.name }), lit));
     if (p.use && p.use.now) {
-      rows.push(UI.row(t('In use by {name}', { name: p.use.name }), t('Last: {op}', { op: p.use.op }), [UI.button(t('Stop'), () => call({ do: 'stopUse', id: p.id }), 'small primary')], lit));
+      const last = (x) => t('Last: {op}', { op: x.use ? x.use.op : '' });
+      const row = UI.row(t('In use by {name}', { name: p.use.name }), last(p), [UI.button(t('Stop'), () => call({ do: 'stopUse', id: p.id }), 'small primary')], lit);
+      row.plugin = p.id;
+      row.update = (x) => row.setHint(last(x)); // in place: Stop stays under the pointer
+      rows.push(row);
     }
-    if (p.refused && Date.now() - p.refused.at < 10 * 60e3 && !p.grants.some((g) => g.name === p.refused.name && g.allowed)) {
+    if (wasRefused(p)) {
       rows.push(UI.note('warn', t('{name} asked to use it here and wasn’t allowed.', { name: p.refused.name }), lit));
     }
     const forSel = UI.select([{ value: 'hour', label: t('For an hour') }, { value: 'always', label: t('Until I switch it off') }], (v) => call({ do: 'grantFor', id: p.id, value: v }));
@@ -586,7 +591,9 @@
     if (!p.grants.length) rows.push(UI.row(t('No other device connected'), ''));
     return UI.card(t('Other devices'), rows);
   }
-  const remoteKey = (p) => (p.grants ? [p.grantFor, p.grants, p.use && [p.use.name, p.use.op, p.use.now], p.refused && [p.refused.name, p.refused.at]] : null);
+  // What the card shows, without what changes at every use or refusal (when, and Last): drawn again each time, a
+  // plugin that keeps asking would take its switches and Stop from under the pointer.
+  const remoteKey = (p) => (p.grants ? [p.running, p.grantFor, p.grants, p.use && p.use.now && p.use.name, wasRefused(p) && p.refused.name] : null);
 
   // What a plugin asked for, in words.
   const capsText = (p) => {
@@ -679,6 +686,8 @@
         const frame = pg.html ? pluginFrame(pg) : null; // its own HTML above its cards
         body.append(note, ...(frame ? [frame] : []), box);
         let key = '';
+        let remote = null; // its Other devices card, and what it showed
+        let remoteWas = '';
         const chats = new Map(); // card index -> its chat, kept while the page is open
         // Tabs (cards that name one): a bar above them, one tab shown at a time; cards without one go in the
         // first, the window's own (Other devices, Settings) in the last. The tab shown is kept while the page is.
@@ -702,7 +711,7 @@
           const p = of(s, pg.id);
           note.set(!p ? t('This plugin isn’t installed any more.') : !p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : '');
           if (frame) frame.update(p, s && s.plugins && s.plugins.state ? s.plugins.state[pg.id] : null);
-          if (!p) { box.replaceChildren(); chats.clear(); key = ''; return; }
+          if (!p) { box.replaceChildren(); chats.clear(); key = ''; remoteWas = ''; return; }
           // A chat changes in place (below), so only the other cards count here, and writing in a chat
           // doesn't hold them back.
           const k = JSON.stringify([p.running, p.cards.map((c) => (c.chat ? 'chat' : c)), p.settings, remoteKey(p)]);
@@ -711,7 +720,8 @@
             key = k;
             const shown = new Set(p.cards.flatMap((c) => [...c.rows.map((r) => r.setting).filter(Boolean), ...(c.hide || [])]));
             const rest = p.settings.filter((d) => !shown.has(d.key)).map((d) => settingRow(p, d));
-            const remote = remoteCard(p);
+            const rk = JSON.stringify(remoteKey(p));
+            if (rk !== remoteWas) { remote = remoteCard(p); remoteWas = rk; } // the same: stays where it is while the others change
             for (const i of [...chats.keys()]) if (!(p.cards[i] && p.cards[i].chat)) chats.delete(i);
             const own = [...(remote ? [remote] : []), ...(rest.length ? [UI.card(t('Settings'), rest)] : [])];
             for (const n of own) n.dataset.pwin = '1';
