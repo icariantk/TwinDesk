@@ -3026,6 +3026,8 @@
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Контроллер, подключённый к одному компьютеру, играет на другом — там как контроллер Xbox 360 или DualShock 4.",
   "Camera sharing is off: turn it on in Plugins": "Общая камера выключена: включите её в Plugins",
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "Терминал на другом компьютере с этого и на этом с другого, без паролей: `ssh twindesk` в любом терминале. Перенесено из «Основные › Модули».",
+  "Be used from your other computers: only the ones you allow": "Работать по запросу с других ваших компьютеров: только тех, которым вы разрешите",
+  "Which of your computers may use {name} on this one. None until you allow it.": "Какие из ваших компьютеров могут использовать {name} на этом. Никакие, пока вы не разрешите.",
   "Read which of your devices allow its feature, each pair’s own switch": "Читать, какие из ваших устройств разрешают его функцию — собственный переключатель каждой пары",
   "Phone internet": "Интернет телефона",
   "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "Телефон на USB-кабеле пользуется интернетом этого компьютера, а компьютер может пользоваться интернетом телефона: мобильными данными, Wi-Fi или VPN.",

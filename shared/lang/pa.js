@@ -3068,6 +3068,8 @@
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "ਇੱਕ ਕੰਪਿਊਟਰ ਵਿੱਚ ਲੱਗਾ ਕੰਟਰੋਲਰ ਦੂਜੇ 'ਤੇ ਖੇਡਦਾ ਹੈ, ਉੱਥੇ Xbox 360 ਜਾਂ DualShock 4 ਕੰਟਰੋਲਰ ਵਜੋਂ।",
   "Camera sharing is off: turn it on in Plugins": "ਕੈਮਰਾ ਸਾਂਝਾ ਕਰਨਾ ਬੰਦ ਹੈ: ਇਸ ਨੂੰ Plugins ਵਿੱਚ ਚਾਲੂ ਕਰੋ",
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "ਇਸ ਕੰਪਿਊਟਰ ਤੋਂ ਦੂਜੇ 'ਤੇ ਟਰਮੀਨਲ, ਅਤੇ ਦੂਜੇ ਤੋਂ ਇਸ 'ਤੇ, ਬਿਨਾਂ ਪਾਸਵਰਡ: ਕਿਸੇ ਵੀ ਟਰਮੀਨਲ ਵਿੱਚ `ssh twindesk`। General › Modules ਤੋਂ ਇੱਥੇ ਲਿਆਂਦਾ ਗਿਆ।",
+  "Be used from your other computers: only the ones you allow": "ਤੁਹਾਡੇ ਹੋਰ ਕੰਪਿਊਟਰਾਂ ਤੋਂ ਵਰਤਿਆ ਜਾਣਾ: ਸਿਰਫ਼ ਉਹ ਜਿਨ੍ਹਾਂ ਨੂੰ ਤੁਸੀਂ ਇਜਾਜ਼ਤ ਦਿਓ",
+  "Which of your computers may use {name} on this one. None until you allow it.": "ਤੁਹਾਡੇ ਕਿਹੜੇ ਕੰਪਿਊਟਰ ਇਸ ਉੱਤੇ {name} ਵਰਤ ਸਕਦੇ ਹਨ। ਤੁਹਾਡੀ ਇਜਾਜ਼ਤ ਤੱਕ ਕੋਈ ਨਹੀਂ।",
   "Read which of your devices allow its feature, each pair’s own switch": "ਪੜ੍ਹੋ ਕਿ ਤੁਹਾਡੀਆਂ ਕਿਹੜੀਆਂ ਡਿਵਾਈਸਾਂ ਇਸ ਦੇ ਫ਼ੀਚਰ ਦੀ ਇਜਾਜ਼ਤ ਦਿੰਦੀਆਂ ਹਨ, ਹਰ ਜੋੜੀ ਦਾ ਆਪਣਾ ਸਵਿੱਚ",
   "Phone internet": "ਫ਼ੋਨ ਇੰਟਰਨੈੱਟ",
   "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "USB ਕੇਬਲ 'ਤੇ ਲੱਗਾ ਫ਼ੋਨ ਇਸ ਕੰਪਿਊਟਰ ਦਾ ਇੰਟਰਨੈੱਟ ਵਰਤਦਾ ਹੈ, ਅਤੇ ਇਹ ਕੰਪਿਊਟਰ ਫ਼ੋਨ ਦਾ ਵਰਤ ਸਕਦਾ ਹੈ: ਉਸ ਦਾ ਮੋਬਾਈਲ ਡਾਟਾ, Wi-Fi ਜਾਂ VPN।",

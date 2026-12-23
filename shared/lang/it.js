@@ -3070,6 +3070,8 @@
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "Un controller collegato a un computer funziona su un altro, come controller Xbox 360 o DualShock 4.",
   "Camera sharing is off: turn it on in Plugins": "La condivisione della fotocamera è disattivata: attivala in Plugin",
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "Un terminale su un altro computer da questo, e su questo da un altro, senza password: `ssh twindesk` in qualsiasi terminale. Spostato da Generali › Moduli.",
+  "Be used from your other computers: only the ones you allow": "Essere usato dagli altri tuoi computer: solo quelli che consenti",
+  "Which of your computers may use {name} on this one. None until you allow it.": "Quali dei tuoi computer possono usare {name} su questo. Nessuno finché non lo consenti.",
   "Read which of your devices allow its feature, each pair’s own switch": "Leggere quali dispositivi consentono la sua funzione, con l’interruttore di ogni coppia",
   "Phone internet": "Internet del telefono",
   "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "Il telefono collegato con il cavo USB usa la connessione Internet di questo computer, e questo computer può usare quella del telefono: dati mobili, Wi-Fi o VPN.",

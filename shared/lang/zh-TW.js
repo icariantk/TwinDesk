@@ -3114,6 +3114,8 @@
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "插在一台電腦上的控制器可在另一台電腦上使用，在那裡作為 Xbox 360 或 DualShock 4 控制器。",
   "Camera sharing is off: turn it on in Plugins": "共用相機已關閉：請在 Plugins 中開啟",
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "從這台電腦在另一台電腦上開啟終端機，或從另一台電腦在這台電腦上開啟，無需密碼：在任何終端機中輸入 `ssh twindesk`。已從「一般 › 模組」移到這裡。",
+  "Be used from your other computers: only the ones you allow": "供您的其他電腦使用：僅限您允許的電腦",
+  "Which of your computers may use {name} on this one. None until you allow it.": "您的哪些電腦可以在這台電腦上使用 {name}。在您允許之前，任何電腦都不可以。",
   "Read which of your devices allow its feature, each pair’s own switch": "讀取你的哪些裝置允許它的功能，即每一對裝置自己的開關",
   "Phone internet": "手機網路",
   "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "透過 USB 連接的手機使用這台電腦的網路，這台電腦也可以使用手機的網路：行動數據、Wi-Fi 或 VPN。",

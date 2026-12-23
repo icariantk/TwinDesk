@@ -3026,6 +3026,8 @@
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.",
   "Camera sharing is off: turn it on in Plugins": "Camera sharing is off: turn it on in Plugins",
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.",
+  "Be used from your other computers: only the ones you allow": "Be used from your other computers: only the ones you allow",
+  "Which of your computers may use {name} on this one. None until you allow it.": "Which of your computers may use {name} on this one. None until you allow it.",
   "Read which of your devices allow its feature, each pair’s own switch": "Read which of your devices allow its feature, each pair’s own switch",
   "Phone internet": "Phone internet",
   "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.": "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.",

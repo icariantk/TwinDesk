@@ -147,6 +147,125 @@ function host(name, system, extra = {}) {
   return h;
 }
 
+// ctx.remote: what a plugin offers only to the devices allowed here (the same capability as upstream's engine).
+async function remoteTest() {
+  const base = { id: 'guarded', name: 'Guarded', version: '1.0.0', engines: { api: 1 } };
+  assert.ok(!M.manifest({ ...base, needs: ['remote'] }).ok && !M.manifest({ ...base, wants: ['remote', 'peer'] }).ok, 'remote goes with peer');
+  assert.ok(M.manifest({ ...base, needs: ['peer'], wants: ['remote'] }).ok);
+  for (const sys of ['mac', 'win', 'linux']) assert.ok(M.fit(M.manifest({ ...base, needs: ['peer', 'remote'] }).m, sys, '3.3.3').granted.includes('remote'), `added by hand, on ${sys}`);
+  const main = `exports.activate = (ctx) => {
+    const gone = [], all = [];
+    ctx.handle('ask', ({ to, op }) => ctx.peer.ask(to, op || 'use', {}).then((r) => r, (e) => e.message));
+    ctx.handle('has', () => !!ctx.remote);
+    ctx.onRevoke((dev) => all.push(dev || '*'));
+    if (!ctx.remote) return;
+    ctx.peer.on('use', () => 'unguarded');
+    ctx.peer.on('free', () => 'free');
+    ctx.remote.on('use', (d, from) => 'used by ' + from);
+    ctx.remote.on('slow', () => new Promise((r) => { global.tdSlow = r; }));
+    ctx.remote.on('big', () => ctx.bin({}, Buffer.alloc(3 * 1024 * 1024), 'image/png'));
+    ctx.remote.onRevoke((dev) => gone.push(dev));
+    ctx.handle('gone', () => ({ gone: gone.splice(0), all: all.splice(0) }));
+    ctx.handle('may', ({ dev }) => ctx.remote.allowed(dev));
+  };`;
+  const net = fakeMesh();
+  const H = {};
+  for (const [name, node] of [['RA', 'ra'], ['RB', 'rb'], ['RC', 'rc']]) {
+    const n = net.node(node);
+    H[name] = host(name, 'linux');
+    writePlugin(path.join(tmp, name, 'plugins', 'guarded'), { ...base, needs: name === 'RA' ? ['peer', 'remote'] : ['peer'] }, main);
+    H[name].start();
+    H[name].attach({ hub: n.hub });
+    await H[name].act({ do: 'set', id: 'guarded', on: true });
+    H[name].node = n;
+  }
+  const { RA, RB, RC } = H;
+  net.connect(RA.node, RB.node);
+  net.connect(RA.node, RC.node);
+  await tick();
+  const call = async (h, op, args = {}) => (await h.act({ do: 'call', id: 'guarded', op, args })).value;
+  const use = (h, op) => call(h, 'ask', { to: 'ra', op });
+  const view = (h) => h.view().list.find((p) => p.id === 'guarded');
+  const allow = (dev, on, until) => RA.act({ do: 'grant', id: 'guarded', device: dev, on, ...(until === undefined ? {} : { until }) });
+
+  // Nobody at first, whatever peer.on says; the page has Other devices for it, without any tool.
+  assert.strictEqual(await call(RB, 'has'), false, 'only for a plugin that asks for it');
+  assert.strictEqual(await use(RB), 'not allowed');
+  assert.strictEqual(await use(RB, 'free'), 'free', 'peer.on stays open to all');
+  assert.strictEqual(view(RB).grants, undefined);
+  assert.deepStrictEqual(view(RA).grants.map((g) => [g.id, g.allowed]).sort(), [['rb', false], ['rc', false]]);
+  assert.strictEqual(view(RA).refused.op, 'use', 'who asked is shown');
+
+  // That one only.
+  await allow('rb', true, 0);
+  assert.deepStrictEqual([await use(RB), await use(RC)], ['used by rb', 'not allowed']);
+  assert.ok(view(RA).use.now && RA.inUse().some((u) => u.id === 'guarded'), 'in use, as a tool is');
+  assert.deepStrictEqual([await call(RA, 'may', { dev: 'rb' }), await call(RA, 'may', { dev: 'constructor' }), await call(RA, 'may', { dev: 5 })], [true, false, false]);
+
+  // Taken back while it answers: no answer, and the plugin hears it once. One that wasn't allowed: nothing to hear.
+  await call(RA, 'gone');
+  const slowly = use(RB, 'slow');
+  await tick();
+  await allow('rb', false);
+  global.tdSlow('a picture');
+  assert.strictEqual(await slowly, 'not allowed');
+  assert.deepStrictEqual(await call(RA, 'gone'), { gone: ['rb'], all: ['rb'] });
+  await allow('rc', false);
+  assert.deepStrictEqual((await call(RA, 'gone')).gone, []);
+
+  // An answer in pieces ends where the permission does.
+  await allow('rb', true, 0);
+  const send = RA._send;
+  let pieces = 0;
+  RA._send = function (to, m) { if (m.x) { pieces += 1; if (pieces === 2) allow('rb', false); } return send.call(this, to, m); };
+  assert.strictEqual(await use(RB, 'big'), 'not allowed');
+  assert.ok(pieces < 5, `${pieces} pieces`);
+  RA._send = send;
+  await call(RA, 'gone');
+
+  // The hour's end, by itself; never longer because the clock was set back; Stop names every device.
+  await allow('rb', true, Date.now() + 150);
+  assert.strictEqual(await use(RB), 'used by rb');
+  await new Promise((r) => setTimeout(r, 260));
+  assert.deepStrictEqual((await call(RA, 'gone')).gone, ['rb'], 'heard without a question');
+  assert.deepStrictEqual(RA.cfg.grants.guarded, {}, 'and forgotten');
+  assert.strictEqual(await use(RB), 'not allowed');
+  RA.cfg.grants.guarded = { rb: Date.now() + 9e6 };
+  assert.strictEqual(await use(RB), 'not allowed', 'later than in an hour');
+  await allow('rb', true, 0);
+  await allow('rc', true);
+  await call(RA, 'gone');
+  await RA.act({ do: 'stopUse', id: 'guarded' });
+  assert.deepStrictEqual(await call(RA, 'gone'), { gone: ['rb', 'rc'], all: ['*'] });
+  assert.strictEqual(await use(RB), 'not allowed');
+
+  // Kept while it's off, with no timer left behind; off: not there.
+  await allow('rb', true);
+  const { live } = RA.plugins.get('guarded');
+  assert.ok(live.ends && !live.ends._destroyed);
+  await RA.act({ do: 'set', id: 'guarded', on: false });
+  assert.ok(live.ends._destroyed, 'its timer went with it');
+  await tick();
+  assert.strictEqual(await use(RB), 'not on there');
+  await RA.act({ do: 'set', id: 'guarded', on: true });
+  await tick();
+  assert.strictEqual(await use(RB), 'used by rb');
+
+  // From the store, then one added by hand under the same id: asked for again. An update by hand isn't.
+  const from = path.join(tmp, 'guarded-new');
+  writePlugin(from, { ...base, version: '1.0.1', needs: ['peer', 'remote'] }, main);
+  assert.ok(RA.install(from).ok && 'rb' in RA.cfg.grants.guarded, 'the same source');
+  RA.cfg.store.plugins.guarded = '1.0.1';
+  assert.ok(RA.install(from).ok && !RA.cfg.grants.guarded, 'another source');
+
+  // Upstream's plugins.json: the devices allowed there stay allowed.
+  const dir = path.join(tmp, 'RU');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'plugins.json'), JSON.stringify({ installed: { guarded: { version: '1.0.0', source: 'store', on: true } }, allowed: { guarded: { rb: { until: 0, name: 'RB' }, bad: 7 }, other: { rb: { until: 0 } } } }));
+  assert.deepStrictEqual(host('RU', 'linux').cfg.grants, { guarded: { rb: 0 } });
+  for (const h of [RA, RB, RC]) await h.act({ do: 'set', id: 'guarded', on: false });
+}
+
 async function meshTest() {
   const net = fakeMesh();
   const a = net.node('a'), b = net.node('b');
@@ -543,6 +662,7 @@ async function startedTest() {
     await startedTest();
     await toolsTest();
     await mcpTest();
+    await remoteTest();
     await meshTest();
     await sessionTest();
     await edgesTest();
