@@ -20,6 +20,8 @@ const { spawn, spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
 const Attach = require('./attach.js');
 
+// A tool call may wait for the person's answer first (gate.js: 140 s), then for the tool (an update: 300 s).
+const CALL_S = 450;
 const SERVER = 'twindesk'; // the MCP server's name, for each agent: Claude's tools are mcp__twindesk__<tool>
 
 const PROVIDERS = {
@@ -278,7 +280,7 @@ async function install(dataDir, id, onLine) {
 // ---- Claude: the Claude Agent SDK (Claude Code as a library) ----
 // Only TwinDesk's tools: no built-in tools (tools: []), no settings, CLAUDE.md or other MCP servers from
 // this computer (settingSources: [], strictMcpConfig), and every TwinDesk tool allowed without asking,
-// nothing else (dontAsk, no one to ask).
+// nothing else (dontAsk: the SDK asks nobody; TwinDesk does, gate.js).
 async function runClaude(o, emit) {
   const { query } = await load(o.dataDir, 'claude');
   const env = { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: `twindesk-agent/${o.version}` };
@@ -299,7 +301,7 @@ async function runClaude(o, emit) {
       ...(o.session ? { resume: o.session } : {}),
       systemPrompt: o.system,
       tools: [],
-      mcpServers: { [SERVER]: { type: 'stdio', command: o.mcp.command, args: o.mcp.args, env: o.mcp.env, timeout: 180000 } },
+      mcpServers: { [SERVER]: { type: 'stdio', command: o.mcp.command, args: o.mcp.args, env: o.mcp.env, timeout: CALL_S * 1000 } },
       strictMcpConfig: true,
       settingSources: [],
       allowedTools: [`mcp__${SERVER}`],
@@ -340,7 +342,7 @@ async function runCodex(o, emit) {
   const codex = new Codex({
     ...(o.auth ? { apiKey: String(o.auth).trim() } : {}),
     config: {
-      mcp_servers: { [SERVER]: { command: o.mcp.command, args: o.mcp.args, env: o.mcp.env, tool_timeout_sec: 180, startup_timeout_sec: 30 } },
+      mcp_servers: { [SERVER]: { command: o.mcp.command, args: o.mcp.args, env: o.mcp.env, tool_timeout_sec: CALL_S, startup_timeout_sec: 30 } },
     },
   });
   const opts = {

@@ -29,6 +29,9 @@
 // Continue opens another (and its provider) and the next message goes on from where it was left; Delete removes
 // it; New conversation starts one with the next message. After a restart the newest of this provider's is open.
 //
+// Asking first (gate.js, askwin.js; the setting `ask`): TwinDesk's MCP server hands every tool call of a run here (the op
+// gate, with the run's TWINDESK_AGENT_GATE) and makes it only after a yes; a risky one is a question in a window here.
+//
 // Making plugins (Make plugins, off by default): its tools (manifest `tools`, agent_<op> in the MCP server) give
 // the agent the skills for making plugins (shared/plugin-skills) and the person's plugins folder, through
 // ctx.plugins: write and read files there, check a folder as TwinDesk loads it, run its test, load it afresh
@@ -41,6 +44,8 @@ const path = require('path');
 const P = require('./providers.js');
 const FileTypes = require('../../plugin-filetypes.js');
 const Attach = require('./attach.js');
+const { Gate } = require('./gate.js');
+const askwin = require('./askwin.js');
 
 const { spawn } = require('child_process');
 
@@ -256,7 +261,7 @@ exports.activate = (ctx) => {
   // via: the devices a request came through (the first asked the next…), handed to the MCP server so the
   // agent's own asks carry them on (tools/twindesk-mcp: TWINDESK_AGENT_VIA): no circles, a few hops at most.
   // conv: the conversation the run is in, so its asks come back to it (TWINDESK_AGENT_CONV: their callbacks).
-  function mcp(via, conv) {
+  function mcp(via, conv, token) {
     const file = serverPath(ctx.dir);
     if (!fs.existsSync(file)) throw new Error(`TwinDesk’s MCP server isn’t in this build (${file})`);
     const s = ctx.settings();
@@ -265,6 +270,7 @@ exports.activate = (ctx) => {
       args: [file],
       env: {
         ELECTRON_RUN_AS_NODE: '1',
+        TWINDESK_AGENT_GATE: token, // each call asks here first (gate, below)
         TWINDESK_MCP_CHANNEL: '0', // its answers continue its conversation here; the channel is for Claude Code
         TWINDESK_MCP_DENY: [...(s.reach === 'all' ? [] : DENY_USE), ...(s.makePlugins && ctx.plugins ? [] : MAKE_TOOLS)].join(','),
         ...(via && via.length ? { TWINDESK_AGENT_VIA: via.join(',') } : {}),
@@ -273,6 +279,20 @@ exports.activate = (ctx) => {
       },
     };
   }
+
+  // Asking before risky actions: one Gate for the chat and what other computers asked for.
+  const gate = new Gate({
+    show: (q, answer) => askwin.show(ctx.electron, q, answer),
+    level: () => ctx.settings().ask, here: () => ({ id: myId(), name: me() }), nameOf: (d) => ctx.deviceName(d),
+    after: (ms, fn) => ctx.after(ms, fn), onChange: () => ctx.refresh(),
+  });
+  ctx.onStop(() => gate.stop());
+  ctx.handle('gate', async (a) => {
+    const { run, tool, input } = a || {};
+    const r = await gate.check(run, tool, input && typeof input === 'object' && !Array.isArray(input) ? input : {});
+    if (r.asked) ctx.log(`asked about ${String(tool).slice(0, 80)}: ${r.asked}`);
+    return { ok: r.ok === true, why: r.why || '' };
+  });
 
   // A run in runner r. o.from: the computer whose agent asked ({id, name}); o.via: the devices before it.
   async function start(r, prompt, o = {}) {
@@ -295,7 +315,6 @@ exports.activate = (ctx) => {
       r.log = [];
       r.session = '';
     }
-    const server = mcp(o.from ? [...(o.via || []), o.from.id] : [], r.conv.id);
     if (r.chat) state.sessionOf = id;
     const workDir = path.join(ctx.dataDir(), 'work');
     fs.mkdirSync(workDir, { recursive: true });
@@ -303,6 +322,9 @@ exports.activate = (ctx) => {
     const t0 = Date.now();
     // lastAt, step: its last sign of life and the tool it's in, for the asker's stall check (ask.status).
     const run = { provider: id, abort, t0, tools: 0, from: o.from || null, back: o.back || '', lastAt: t0, step: '' };
+    const token = gate.open(run, o.from ? `asked by ${o.from.name}: ${prompt}` : prompt);
+    let server;
+    try { server = mcp(o.from ? [...(o.via || []), o.from.id] : [], r.conv.id, token); } catch (e) { gate.close(token); throw e; }
     r.running = run;
     const first = r.log.length; // where this run's entries start
     addTo(r, 'you', o.typed === false ? '' : prompt, { provider: id, ...(o.from ? { from: o.from.name } : {}), ...(o.callback ? { callback: true } : {}), ...(files.length ? { files: files.map((f) => ({ name: f.name, kind: f.kind })) } : {}) });
@@ -348,6 +370,7 @@ exports.activate = (ctx) => {
         ctx.log(`run failed: ${e.stack || e.message}`);
         return { ok: false, text: msg, first };
       } finally {
+        gate.close(token);
         for (const e of r.tools.values()) e.state = 'stopped';
         r.tools.clear();
         for (const f of files) fs.rm(f.file, { force: true }, () => {}); // sent: the copies go
@@ -1107,7 +1130,7 @@ exports.activate = (ctx) => {
             : blocked ? { text: `${pv.name} · not ready`, kind: 'warn' }
               : { text: `${pv.name} · ${model}${state.session ? ' · goes on from the last run' : ''}`, kind: 'good' },
           messages,
-          busy: r ? { text: `Working · ${secs} s · ${r.tools} ${r.tools === 1 ? 'step' : 'steps'}` } : null,
+          busy: r ? { text: gate.asking(r) ? 'Waiting for your answer in the window that opened' : `Working · ${secs} s · ${r.tools} ${r.tools === 1 ? 'step' : 'steps'}` } : null,
           send: { op: 'run', arg: 'prompt', placeholder: `Tell ${pv.name} what to do on your computers…` },
           attach: { op: 'attach', files: attached.map(view), hint: `Text, pictures (png, jpg, gif, webp)${id === 'claude' ? ' and PDFs' : ''}: drop or paste them here too` },
           stop: { op: 'stop', label: 'Stop' },
@@ -1132,6 +1155,7 @@ exports.activate = (ctx) => {
       {
         title: 'What it may use', tab: 'Settings', rows: [
           { setting: 'reach' },
+          { setting: 'ask' },
           { setting: 'maxTurns' },
           { label: 'Instructions', hint: fs.existsSync(ownFile()) && fs.readFileSync(ownFile(), 'utf8').replace(/<!--[\s\S]*?-->/g, '').trim()
             ? `TwinDesk’s own (CLAUDE.md), then yours: ${ownFile()}` : 'TwinDesk’s own (CLAUDE.md). Add yours: what your computers are for, what it must never do.',
