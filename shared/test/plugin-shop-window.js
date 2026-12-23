@@ -126,6 +126,29 @@ async function testMode(mode) {
   assert.ok(host.cfg.grants.cat.mac1 > Date.now() + 3500e3, 'for an hour');
   await until('until when', `${own}.textContent.includes('Allowed until')`);
   await shot('devices');
+  // A device that keeps asking (or using it), and the plugin's other cards changing, leave its switches and Stop in place.
+  const kept = `${own}.contains(window.kept) && window.kept.isConnected`;
+  const cat = host.plugins.get('cat');
+  host._used(cat, 'mac1', 'one');
+  host.push();
+  await until('Stop', `${own}.textContent.includes('Last: one') && [...${own}.querySelectorAll('button')].some((x) => x.textContent === 'Stop')`);
+  await js(`window.kept = [...${own}.querySelectorAll('button')].find((x) => x.textContent === 'Stop'); 1`);
+  host._used(cat, 'mac1', 'two');
+  host.push();
+  await until('the last use', `${own}.textContent.includes('Last: two')`);
+  assert.ok(await js(kept), 'Stop is the same button');
+  cat.live.page = () => [{ title: 'More', rows: [{ label: 'another card' }] }];
+  host.push();
+  await until('its new card', `${own}.textContent.includes('another card')`);
+  assert.ok(await js(kept), 'and with another card changed');
+  await js(`window.kept.click(); 1`);
+  for (let i = 0; i < 100 && host.cfg.grants.cat; i++) await delay(40);
+  assert.ok(!host.cfg.grants.cat, 'Stop: every permission taken back');
+  host._refused(cat, 'mac1', 'one');
+  await until('who was refused', `${own}.textContent.includes('Studio Mac asked to use it here')`);
+  await js(`window.kept = ${allow}; window.redrawn = 0; new MutationObserver((l) => { redrawn += l.length; }).observe(kept.closest('.card'), { childList: true }); 1`);
+  for (let i = 0; i < 5; i++) { host._refused(cat, 'mac1', 'one'); await delay(60); }
+  assert.ok(await js(`${kept} && !window.redrawn`), 'refused again: the same switch');
   await js(`UI.go('plugins'); 1`);
   await press('Remove');
   for (let i = 0; i < 100 && host.plugins.has('cat'); i++) await delay(40);
