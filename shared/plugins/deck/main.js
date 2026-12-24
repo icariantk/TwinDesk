@@ -38,10 +38,11 @@ exports.activate = async (ctx, o = {}) => {
   ctx.onStop(Hooks.on('deckWeb', (bus) => join(bus, true)));
   ctx.onStop(() => { alive = false; deck.stop(); joined.clear(); });
 
-  // The page: shown while a device with a Deck is connected (view().surface).
+  // The page: shown while a device with a Deck is connected (view().near), with the Deck on or off by its switch.
   ctx.state(() => deck.view());
   // Its editor: the layout, Try (runs a tile here), the app picker, a tile's file, the live state its widgets show.
   ctx.handle('save', (r) => { if (!r.layout || typeof r.layout !== 'object') return false; deck.save(r.layout); return true; });
+  ctx.handle('turn', (r) => { deck.turn(r.on === true); return true; }); // the page's switch: every device here is told at once
   ctx.handle('run', (r) => (r.action && typeof r.action === 'object' ? deck.exec(r.action).then(() => ({ ok: true }), (e) => ({ ok: false, why: e.message })) : { ok: false }));
   ctx.handle('apps', () => deck.apps().catch(() => []));
   ctx.handle('state', (r) => deck.state(r.obs === true, r.obs === 'mix').catch(() => ({}))); // sound devices, Bluetooth devices, displays (OBS's: obs; each app's volume: 'mix')
