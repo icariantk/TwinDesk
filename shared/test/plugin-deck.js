@@ -340,9 +340,27 @@ async function deckPluginTest() {
   assert.deepStrictEqual(await c.handlers.apps({}), [{ id: 'a', name: 'A' }]);
   assert.strictEqual(typeof (await c.handlers.state({ obs: false })), 'object');
   assert.strictEqual(await c.handlers.pick({ kind: 'any' }), '', 'no Electron here: nothing picked');
+  // The page's switch: kept, every device told, nothing it sends runs, and its page stays to turn it on again.
+  const offers = () => one.sent.filter((m) => m.t === P.T.DECK_OFFER);
+  assert.deepStrictEqual([c.page().on, c.page().near], [true, true]);
+  c.handlers.turn({ on: false });
+  assert.strictEqual(settings.deckOff, true, 'kept in the app’s settings');
+  assert.strictEqual(offers().pop().off, true, 'the phone is told');
+  assert.deepStrictEqual([c.page().on, c.page().near], [false, true], 'off, its page still there');
+  one.emit(`t:${P.T.DECK_RUN}`, { id: 'x' });
+  assert.strictEqual(one.sent[one.sent.length - 1].ok, false, 'a tile pressed while off: refused');
+  const told = one.sent.length;
+  c.handlers.turn({ on: false });
+  assert.strictEqual(one.sent.length, told, 'off already: nothing said again');
+  c.handlers.turn({}); // not a yes: off
+  assert.strictEqual(settings.deckOff, true);
+  c.handlers.turn({ on: true });
+  assert.ok(settings.deckOff === false && !offers().pop().off, 'on: offered again');
   // Turned off: every Deck takes its listeners off; TwinDesk Web then says the Deck is off; nothing joins.
   for (const fn of c.stops.splice(0)) fn();
   for (const s of [one, two, three, web]) assert.strictEqual(s.listenerCount(`t:${P.T.DECK_HELLO}`), 0, 'its listeners off');
+  assert.strictEqual(offers().pop().off, true, 'the plugin off: a phone with a Deck hides it');
+  assert.ok(!three.sent.some((m) => m.off), 'one that never had it isn’t told');
   assert.strictEqual(one.listenerCount('client'), 0);
   const late = session(pixel);
   Hooks.emit('deckPhone', late);

@@ -7,7 +7,8 @@
 //   Beside it, the selected tile: its look, its action (chosen in the action picker) and the
 //   action's options. The window space: its layouts, each a set of zones drawn on a 12 × 12 grid.
 // The Deck plugin's page (manifest ui, after ./ui.css; ./main.js), there while it runs: its state and actions
-// through TdPlugin('deck'). Shown only while a device with a Deck is connected (its state's surface).
+// through TdPlugin('deck'). Shown only while a device with a Deck is connected (its state's near), on or off by the
+// switch at its top.
 'use strict';
 
 (function () {
@@ -47,8 +48,9 @@
     icon: 'deck',
     color: 'linear-gradient(#bf5af2, #5e5ce6)',
     desc: 'Tiles on your phone that run shortcuts, media, sound, windows and more on this computer.',
-    hidden: (s) => !(D(s) && D(s).surface && D(s).surface.length),
-    badge: (s) => (D(s) && D(s).surface && D(s).surface.length ? 'on' : ''),
+    hidden: (s) => !(D(s) && D(s).near),
+    master: { get: (s) => !!(D(s) && D(s).on), set: (v) => P.call('turn', { on: v }) },
+    badge: (s) => (D(s) && D(s).on && D(s).surface && D(s).surface.length ? 'on' : ''),
     build(body) {
       const api = deckApi;
       const mac = /Mac/.test(navigator.platform);
@@ -1067,7 +1069,7 @@
         can = d.can || [];
         caps = d.caps || {};
         if (d.platform) platform = d.platform;
-        where.textContent = d.surface && d.surface.length ? t('On {names}. Changes show there at once.', { names: d.surface.join(', ') }) : '';
+        where.textContent = !d.on ? '' : d.surface && d.surface.length ? t('On {names}. Changes show there at once.', { names: d.surface.join(', ') }) : '';
         const incoming = JSON.stringify(d.layout);
         const editing = body.contains(document.activeElement) && document.activeElement.matches('input, textarea, select');
         if (!L || (incoming !== sent && incoming !== JSON.stringify(L) && !editing && !saveTimer)) {

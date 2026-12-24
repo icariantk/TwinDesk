@@ -20,8 +20,11 @@
 //                      deck.arrange {display, items: [{key, wid?, zone}]}: apps side by side, each into
 //                      its zone; one not running is opened first (a saved set from the shelf)
 //   computer → device  deck.clip {text}: Clipboard › Send to the device
+// The switch on this computer's Deck page (settings.deckOff, at once, no restart): off, no device is
+// offered the Deck, one that has it is told (deck.offer {off}, TwinDesk Web: deck.layout {off}), and
+// nothing a device sends runs.
 // One Deck per session kind (the phones', TwinDesk Web's): a layout saved through one goes to the
-// others' devices too. Deck.view() → {surface: names of the devices with a Deck, layout, can, caps}
+// others' devices too. Deck.view() → {on, near: a device for it is here (on or off), surface: names of the devices with a Deck, layout, can, caps}
 // Plugins (shared/deck-ext.js) run some kinds (OBS Studio's obs, Spotify's spotify), fill some of
 // deck.state (obs, agents, builds), answer some widgets' taps (build) and add caps; without the plugin
 // on, its kind isn't offered and its state isn't there.
@@ -52,21 +55,26 @@ class Deck {
     const listen = (ev, fn) => { this.server.on(ev, fn); this.subs.push([ev, fn]); };
     const on = (t, fn) => listen(`t:${t}`, (m) => fn(m || {}));
     listen('client', (ctx) => this.offer(ctx));
-    listen('closed', () => { this.surface = null; this.onChange(); });
+    listen('closed', () => { this.surface = null; this.asked = false; this.onChange(); });
     on(T.DECK_HELLO, () => {
       const c = this.server.current;
       this.surface = { name: (c && c.name) || '' };
-      this._layout();
+      this.asked = false;
+      if (this.isOn()) this._layout(); else if (this.web) this._off();
       this.onChange();
     });
-    on(T.DECK_RUN, (m) => this.surface && this.run(String(m.id || '')));
-    on(T.DECK_SET, (m) => this.surface && this.set(String(m.id || ''), Number(m.value), typeof m.app === 'string' ? m.app.slice(0, 80) : '', typeof m.mute === 'boolean' ? m.mute : undefined));
-    on(T.DECK_STATE, (m) => this.surface && this.pushState(m.obs === true, m.mix === true));
-    on(T.DECK_SAVE, (m) => this.surface && m.layout && this.setLayout(M.fromDevice(this.layout, m.layout)));
-    on(T.DECK_APPS, () => this.surface && this._apps());
-    on(T.DECK_WINS, () => this.surface && this._wins());
-    on(T.DECK_PLACE, (m) => this.surface && this._place(m));
-    on(T.DECK_ARRANGE, (m) => this.surface && this._arrange(m));
+    on(T.DECK_RUN, (m) => {
+      if (this.live()) return this.run(String(m.id || ''));
+      if (this.surface) this.server.sendToClient({ t: T.DECK_DONE, id: String(m.id || ''), ok: false, why: 'The Deck is off on this computer' }); // an older phone keeps its page
+      return undefined;
+    });
+    on(T.DECK_SET, (m) => this.live() && this.set(String(m.id || ''), Number(m.value), typeof m.app === 'string' ? m.app.slice(0, 80) : '', typeof m.mute === 'boolean' ? m.mute : undefined));
+    on(T.DECK_STATE, (m) => this.live() && this.pushState(m.obs === true, m.mix === true));
+    on(T.DECK_SAVE, (m) => this.live() && m.layout && this.setLayout(M.fromDevice(this.layout, m.layout)));
+    on(T.DECK_APPS, () => this.live() && this._apps());
+    on(T.DECK_WINS, () => this.live() && this._wins());
+    on(T.DECK_PLACE, (m) => this.live() && this._place(m));
+    on(T.DECK_ARRANGE, (m) => this.live() && this._arrange(m));
     if (this.server.current) this.offer(this.server.current); // loaded with a device already there
     // A plugin switched on or off: what the editor and the device offer changed; its state moved.
     if (!Deck.ext) {
@@ -76,9 +84,24 @@ class Deck {
     }
   }
 
+  isOn() { return !(this.off && this.off()); }
+  live() { return !!this.surface && this.isOn(); }
+
   offer(ctx) {
-    if (!this.web && ctx && P.isPhoneOs(ctx.os)) this.server.sendToClient({ t: T.DECK_OFFER, v: 2 }); // a computer has no Deck to show
+    if (this.isOn() && !this.web && ctx && P.isPhoneOs(ctx.os)) this.server.sendToClient({ t: T.DECK_OFFER, v: 2 }); // a computer has no Deck to show
   }
+
+  _off() { this.server.sendToClient(this.web ? { t: T.DECK_LAYOUT, off: true, why: 'The Deck is off on this computer' } : { t: T.DECK_OFFER, v: 2, off: true }); }
+  // The page's switch: the device that's here has the Deck now, or no longer.
+  switched() {
+    if (!this.isOn()) { if (this.surface) this._off(); return; }
+    if (this.web) { this._layout(); return; }
+    this.asked = this._phone(); // the page stays while the phone answers
+    this.offer(this.server.current);
+  }
+  _phone() { const c = this.server.current; return !this.web && !!c && P.isPhoneOs(c.os); }
+  // A device for the page: one with a Deck; while it's off also a phone that wasn't offered it.
+  get near() { return !!this.surface || (this._phone() && (this.asked || !this.isOn())); }
 
   get layout() { return M.normalize(this.load ? this.load() : null); }
   get caps() { return { ...this.sys.caps(), ...X.allCaps() }; }
@@ -93,7 +116,7 @@ class Deck {
   static view() {
     const all = [...Deck.all];
     if (!all.length) return null;
-    return { surface: all.filter((d) => d.surface).map((d) => d.surface.name), layout: all[0].layout, can: all[0].can, caps: all[0].caps, platform: all[0].platform };
+    return { on: all[0].isOn(), near: all.some((d) => d.near), surface: all.filter((d) => d.surface).map((d) => d.surface.name), layout: all[0].layout, can: all[0].can, caps: all[0].caps, platform: all[0].platform };
   }
 
   // From this computer's Deck page or a device's editor.
@@ -106,7 +129,7 @@ class Deck {
   }
 
   _layout() {
-    if (!this.surface) return;
+    if (!this.live()) return;
     this.server.sendToClient({ t: T.DECK_LAYOUT, layout: M.forDevice(this.layout, { windows: this.caps.windows }), can: this.can, caps: this.caps, mac: this.platform === 'mac', platform: this.platform });
   }
 
@@ -145,7 +168,7 @@ class Deck {
   }
   async pushState(obs = false, mix = false) {
     const state = await this.state(obs, mix);
-    if (this.surface) this.server.sendToClient({ t: T.DECK_STATE, state });
+    if (this.live()) this.server.sendToClient({ t: T.DECK_STATE, state });
     return state;
   }
 
@@ -517,6 +540,7 @@ class Deck {
   }
 
   shutdown() {
+    if (this.live()) this._off(); // the device hides its Deck, as with the page's switch
     this.surface = null;
     for (const s of this.slide.values()) clearTimeout(s.timer);
     for (const [ev, fn] of this.subs.splice(0)) if (this.server.removeListener) this.server.removeListener(ev, fn);
@@ -570,6 +594,7 @@ function startDeck(o) {
   const base = {
     helper, platform: o.platform,
     load: () => o.settings().deck,
+    off: () => o.settings().deckOff === true, // the Deck page's switch
     save: (l) => { o.settings().deck = l; o.saveSettings(); },
     sys: o.sys || require('./deck-sys.js').sys(o.platform, { helper, press }),
     readClipboard: o.readClipboard, onChange: o.onChange,
@@ -589,6 +614,14 @@ function startDeck(o) {
     view: () => Deck.view(),
     // This computer's Deck page: save the layout, try a tile here, its pickers' lists.
     save: (l) => any().setLayout(l),
+    // The page's switch: kept, and every device here told at once.
+    turn: (on) => {
+      if ((o.settings().deckOff === true) === !on) return;
+      o.settings().deckOff = !on;
+      o.saveSettings();
+      for (const d of Deck.all) d.switched();
+      o.onChange();
+    },
     exec: (a) => any().exec(a),
     apps: () => base.sys.apps(),
     state: (obs) => any().state(!!obs),
