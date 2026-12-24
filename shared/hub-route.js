@@ -67,6 +67,7 @@ function viewOf(s) {
 class Route extends EventEmitter {
   constructor(hub, pick, opts = {}) {
     super();
+    this.setMaxListeners(40); // each feature listens once for closed and the like: not a leak
     this.hub = hub;
     this.pick = pick;
     this.targetId = null;

@@ -235,9 +235,42 @@ async function pluginTest() {
   A.act({ do: 'setting', id: 'power', key: 'awake', value: 'always' });
   assert.strictEqual(A.power.held, true);
 
+  // What store plugins change as the app's own (ctx.control: app.keepAwake …) is this plugin's setting here.
+  const { PluginServices } = require('../plugin-services.js');
+  const app = { keepAwake: true, keepAwakeAlways: true, lockTogether: true };
+  const control = new PluginServices({ system: 'linux', deps: () => ({ settings: { app }, actions: { setApp: () => assert.fail('not the app’s own') } }), net: () => null, log: quiet,
+    runs: (id) => A.running(id), own: { get: (id, key) => A.setting(id, key), set: (id, key, v) => A.setSetting(id, key, v) } }).v2('control', {});
+  const awakeIs = () => A.setting('power', 'awake');
+  const OK = (value) => ({ ok: true, value });
+  assert.deepStrictEqual([control.get('app.keepAwake'), control.get('app.keepAwakeAlways'), control.get('app.lockTogether')], [true, true, true]);
+  assert.deepStrictEqual(await control.set('app.keepAwakeAlways', false), OK(false));
+  assert.strictEqual(awakeIs(), 'connected');
+  assert.deepStrictEqual(await control.set('app.keepAwake', false), OK(false));
+  assert.strictEqual(awakeIs(), 'off');
+  assert.strictEqual(A.power.held, false, 'the display is let go at once');
+  assert.deepStrictEqual(await control.set('app.keepAwakeAlways', false), OK(false), 'already so');
+  assert.strictEqual(awakeIs(), 'off', 'and it stays off');
+  assert.deepStrictEqual(await control.set('app.keepAwake', true), OK(true));
+  assert.strictEqual(awakeIs(), 'connected');
+  assert.deepStrictEqual(await control.set('app.keepAwakeAlways', true), OK(true));
+  assert.strictEqual(A.power.held, true);
+  assert.deepStrictEqual(await control.set('app.keepAwake', true), OK(true));
+  assert.strictEqual(awakeIs(), 'always', 'on already: Always stays');
+  assert.deepStrictEqual(await control.set('app.lockTogether', false), OK(false));
+  assert.strictEqual(A.setting('power', 'lockTogether'), false);
+  assert.strictEqual((await control.set('app.lockTogether', 'yes')).ok, false, 'not a switch’s value');
+  assert.deepStrictEqual(await control.set('app.lockTogether', true), OK(true));
+  assert.strictEqual(A.setting('nope', 'x'), undefined);
+  assert.strictEqual(A.setSetting('nope', 'x', true), false);
+  assert.strictEqual(control.list().filter((x) => /^app\.(keepAwake|lockTogether)/.test(x.path)).length, 3);
+
   // Switched off: the display is let go and locks aren't heard.
   A.act({ do: 'set', id: 'power', on: false });
   assert.strictEqual(A.power.held, false);
+  assert.deepStrictEqual(control.list(), [], 'and its settings aren’t offered');
+  assert.throws(() => control.get('app.keepAwake'), /No setting/);
+  assert.strictEqual((await control.set('app.keepAwake', false)).ok, false);
+  assert.strictEqual(awakeIs(), 'always', 'nor changed');
   A.power.fire();
   await tick();
   assert.deepStrictEqual(old.seen.filter((m) => m.t === 'lock.now').length, 1);

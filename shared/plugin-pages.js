@@ -14,4 +14,12 @@ const PAGES = {
 // The phone's parts (settings.hub) and the plugin each one is.
 const HUB = { calls: 'calls', messages: 'messages', media: 'photos', files: 'phone-files' };
 
-module.exports = { PAGES, HUB };
+// Settings upstream keeps in the app's own and a plugin keeps here: path → [plugin id, its key, what it reads as
+// upstream has it, what the plugin's becomes when it's set].
+const SETTINGS = {
+  'app.keepAwake': ['power', 'awake', (v) => v !== 'off', (on, v) => (!on ? 'off' : v === 'off' ? 'connected' : v)],
+  'app.keepAwakeAlways': ['power', 'awake', (v) => v === 'always', (on, v) => (on ? 'always' : v === 'always' ? 'connected' : v)],
+  'app.lockTogether': ['power', 'lockTogether', (v) => v === true, (on) => on],
+};
+
+module.exports = { PAGES, HUB, SETTINGS };
