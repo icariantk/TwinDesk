@@ -77,7 +77,7 @@ const lines = (sec) => {
 };
 const st = (o) => ({ mode: 'both', here: 'on', there: 'on', ok: true, fix: '', ...o });
 
-function run({ permAct = true, extra = [] } = {}) {
+function run({ permAct = true, extra = [], i18n = null } = {}) {
   const w = windowOf();
   const calls = { perm: [], plugin: [], go: [], pick: [], wake: [], connect: [] };
   const UI = {
@@ -89,6 +89,7 @@ function run({ permAct = true, extra = [] } = {}) {
   const ctx = { window: {}, document: w.document, MutationObserver: class { observe() {} }, queueMicrotask, setTimeout, Promise, console };
   ctx.window = ctx;
   ctx.UI = UI;
+  if (i18n) ctx.I18n = i18n;
   // The Power plugin's Wake: it never heard how to wake one (false), as its handler answers.
   ctx.TdPlugin = Object.assign((id) => ({ call: (op, args) => { calls.wake.push([id, op, args.id]); return Promise.resolve({ ok: true, value: false }); } }), { places: {} });
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'ui-pairbar.js'), 'utf8'), ctx);
@@ -115,6 +116,18 @@ function run({ permAct = true, extra = [] } = {}) {
 }
 
 async function main() {
+  // In another language: TwinDesk's own plugins by their name in it, one someone added as it calls itself.
+  const es = { Clipboard: 'Portapapeles', Ping: 'Eco', '{plugin} works with {devices}': '{plugin} funciona con {devices}' };
+  const l = run({ i18n: { t: (s, v) => String(es[s] || s).replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? v[k] : m)) } });
+  l.state.plugins.list.find((p) => p.id === 'clipboard').bundled = true;
+  l.w.open('clipboard');
+  l.render(l.state);
+  assert.strictEqual(lines(l.w.pages.clipboard)[0], 'ok Portapapeles funciona con Mac');
+  assert.match(lines(l.w.pages.clipboard)[1], /^! Portapapeles is off on PC/);
+  l.w.open('plugin-ping');
+  l.render(l.state);
+  assert.strictEqual(lines(l.w.pages['plugin-ping'])[0], 'ok Ping funciona con PC', 'not bundled: its own name');
+
   // A page for every device: who it works with, and each one it doesn't, with Ask.
   const a = run();
   a.w.open('clipboard');

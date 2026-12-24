@@ -28,16 +28,20 @@
   // Every setting on the pages in this window: each row's name (as shown, in this language), its
   // hint as the words to find it by. Read from the pages only when search opens, nothing kept.
   // Rows that are data (a file, a device: data-literal) or hidden under a switch that's off aren't.
+  // A running plugin's own page (shared/ui-plugins.js) is drawn first too: its settings are rows only then. Not one
+  // with its own HTML, which drawing would load.
   function settings(names) {
+    const plugins = ((UI.state && UI.state.plugins) || {}).list || [];
     const out = [];
     const seen = new Set();
     for (const [id, pageTitle] of Object.entries(names)) {
       const page = UI.pageEl ? UI.pageEl(id) : document.getElementById('page-' + id); // a page not built yet is built now (UI.lazyView)
       if (!page) continue;
       // Drawn first, as its closed settings view's rows are listed: drawing hides those that don't apply.
-      if (UI.renderOf && page.querySelector('.feed-settings')) UI.renderOf(id);
+      const plugin = plugins.find((p) => 'plugin-' + p.id === id && p.running);
+      if (UI.renderOf && (page.querySelector('.feed-settings') || (plugin && !page.querySelector('.pframe')))) UI.renderOf(id);
       for (const row of page.querySelectorAll('.row')) {
-        if (row.dataset.literal !== undefined) continue;
+        if (row.dataset.literal !== undefined && !(plugin && row.dataset.setting !== undefined)) continue;
         let hidden = false;
         // A closed settings view (.feed-settings) doesn't count: picking the row opens it.
         for (let n = row; n && n !== page; n = n.parentElement) if (n.hidden && !n.classList.contains('feed-settings')) { hidden = true; break; }

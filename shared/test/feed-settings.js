@@ -79,6 +79,7 @@ const search = (label) => { // picks the row, if search lists it
   input.value = label;
   input.oninput();
   input.onkeydown({ key: 'Enter', preventDefault() {} });
+  input.onkeydown({ key: 'Escape', preventDefault() {} }); // nothing found: still open
   while (timers.length) timers.shift()();
 };
 
@@ -106,4 +107,25 @@ drawn.length = 0;
 search('Keep for');
 assert.strictEqual(pages.clipboard.hidden, true, 'a row drawing hides isn\u2019t listed, though the page was never drawn');
 assert.deepStrictEqual(drawn, ['clipboard'], 'only the page with a settings view is drawn');
+
+// A plugin's own page: its settings are drawn (data-literal, being the plugin's text) when search opens, while it runs.
+const listed = (label) => { search(label); return !pages['plugin-power'].hidden; };
+const lit = (label, setting) => { const r = row(label); r.dataset.literal = ''; if (setting) r.dataset.setting = ''; return r; };
+pages['plugin-power'] = el('section');
+pages['plugin-own'] = el('section', {}, [el('iframe', { class: 'pframe' })]);
+UI.tabs.push({ id: 'plugin-power' }, { id: 'plugin-own' });
+UI.renderOf = (id) => { drawn.push(id); if (id === 'plugin-power') pages[id].replaceChildren(lit('Bloquear juntos', true), lit('Ryzen9')); };
+const power = { id: 'power', running: false };
+UI.state = { plugins: { list: [power, { id: 'own', running: true }] } };
+go('other');
+drawn.length = 0;
+assert.strictEqual(listed('Bloquear juntos'), false, 'a plugin that is off: its settings aren\u2019t listed');
+assert.ok(!drawn.includes('plugin-power'), 'nor its page drawn');
+power.running = true;
+assert.strictEqual(listed('Bloquear juntos'), true, 'running: listed, though its page was never opened');
+assert.ok(!drawn.includes('plugin-own'), 'a page with its own HTML isn\u2019t loaded by a search');
+go('other');
+assert.strictEqual(listed('Ryzen9'), false, 'a device or a file on its page still isn\u2019t');
+power.running = false;
+assert.strictEqual(listed('Bloquear juntos'), false, 'turned off after it was drawn: not listed');
 console.log('feed-settings: ok');

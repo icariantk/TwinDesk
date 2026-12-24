@@ -20,6 +20,9 @@
   const fill = (text, vars) => String(text).replace(/\{(\w+)\}/g, (m, k) => (vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m));
   const tx = (p, text, vars) => (!text ? text : p.bundled ? t(text, vars || {}) : fill(text, vars));
 
+  // Why a plugin can't run here (shared/plugin-model.js fit), in this language where it has a text for it.
+  const whyNot = (p) => { const m = /^Not made for (.+)$/.exec(p.why || ''); return m ? t('Not made for {system}', { system: m[1] }) : p.why; };
+
   // Shortcuts (shared/plugin-shortcuts.js): an accelerator as people read it here ("Ctrl+Alt+M", "⌃⌥M" on the
   // Mac), '' for none. TdShortcutText(state, key) gives an action's keys as they are now (the Apps page's hint).
   const MAC = /Mac/i.test(navigator.platform || '');
@@ -100,6 +103,7 @@
       if (d.secret) input.placeholder = '';
     }
     const row = UI.row(tx(p, d.label), tx(p, d.hint), [ctl], lit);
+    row.dataset.setting = ''; // found by search (shared/ui-search.js), though its text is the plugin's
     row.update = (pl) => {
       const v = pl.values[d.key];
       ctl.set(v);
@@ -639,7 +643,7 @@
     if (p.unasked) parts.push(t('Runs programs, but doesn’t ask to'));
     return parts.join(' · ');
   };
-  const statusOf = (p) => (!p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : p.running ? (p.devices ? t('On, and on {n} of your devices', { n: p.devices }) : t('On')) : p.enabled && p.page ? t('In the sidebar, off') : t('Off'));
+  const statusOf = (p) => (!p.ok ? whyNot(p) : p.error ? t('Stopped: {why}', { why: p.error }) : p.running ? (p.devices ? t('On, and on {n} of your devices', { n: p.devices }) : t('On')) : p.enabled && p.page ? t('In the sidebar, off') : t('Off'));
 
   // ---- a plugin's own HTML (manifest page.html), in a sandboxed frame (shared/plugin-frame.js) ----
   // No same-origin: an opaque origin with no way into this window, its storage or Node; no popups, no
@@ -741,7 +745,7 @@
         const go = (tab) => { if (tabs.includes(tab)) { cur = tab; showTab(); } };
         return (s) => {
           const p = of(s, pg.id);
-          note.set(!p ? t('This plugin isn’t installed any more.') : !p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : '');
+          note.set(!p ? t('This plugin isn’t installed any more.') : !p.ok ? whyNot(p) : p.error ? t('Stopped: {why}', { why: p.error }) : '');
           if (frame) frame.update(p, s && s.plugins && s.plugins.state ? s.plugins.state[pg.id] : null);
           if (!p) { box.replaceChildren(); chats.clear(); key = ''; remoteWas = ''; return; }
           // A chat changes in place (below), so only the other cards count here, and writing in a chat

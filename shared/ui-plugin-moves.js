@@ -157,7 +157,7 @@
   api.onState((s) => {
     const list = (s && s.plugins && s.plugins.list) || [];
     const now = new Map(list.map((p) => [p.id, !!p.running]));
-    info = new Map(list.map((p) => [p.id, { name: p.name, places: Array.isArray(p.places) ? p.places : [] }]));
+    info = new Map(list.map((p) => [p.id, { name: p.bundled ? tr(p.name) : p.name, places: Array.isArray(p.places) ? p.places : [] }]));
     const changes = was ? [...now].filter(([id, on]) => was.has(id) && was.get(id) !== on).map(([id, on]) => ({ id, on })) : [];
     was = now;
     // Turned on at the last state: shown now. Off again meanwhile: only its off.

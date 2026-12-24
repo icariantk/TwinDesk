@@ -15,6 +15,7 @@
 (function () {
   const t = (text, vars) => (window.I18n ? window.I18n.t(text, vars) : String(text).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m)));
   const GLOBAL = (window.SidebarModel && window.SidebarModel.GLOBAL) || ['connection', 'general', 'about', 'activity', 'clipboard', 'notifications', 'setup', 'debug'];
+  const called = (p) => (p.bundled ? t(p.name) : p.name); // TwinDesk's own plugins in this language, the others as they call themselves
   const isPhone = (os) => os === 'android' || os === 'ios';
   let last = null;
   const asked = new Set(); // "device plugin": asked already (this window), the button says so
@@ -50,10 +51,11 @@
     const name = d.name || t('the other device');
     // The plugin it needs there: itself, or another ('with': Share screen needs Receive screen).
     const otherId = p.pair && p.pair.mode === 'with' ? p.pair.with : p.id;
-    const need = otherId !== p.id ? ((s.plugins.list || []).find((x) => x.id === otherId) || {}).name || otherId : '';
-    if (st.here === 'off') return { text: t('{plugin} is off on this computer', { plugin: p.name }), act: { label: t('Turn on'), run: () => UI.api.plugin({ do: 'set', id: p.id, on: true }) } };
-    if (st.here !== 'on') return { text: t('{plugin} doesn’t run on this computer', { plugin: p.name }) };
-    const what = need || p.name;
+    const other = otherId !== p.id && (s.plugins.list || []).find((x) => x.id === otherId);
+    const need = otherId !== p.id ? (other ? called(other) : otherId) : '';
+    if (st.here === 'off') return { text: t('{plugin} is off on this computer', { plugin: called(p) }), act: { label: t('Turn on'), run: () => UI.api.plugin({ do: 'set', id: p.id, on: true }) } };
+    if (st.here !== 'on') return { text: t('{plugin} doesn’t run on this computer', { plugin: called(p) }) };
+    const what = need || called(p);
     switch (st.there) {
       case 'off': {
         const key = d.id + ' ' + otherId;
@@ -132,7 +134,7 @@
           const devs = pairs.filter((d) => d.online && d.plugins[p.id]);
           if (!devs.length) continue;
           const good = devs.filter((d) => d.plugins[p.id].ok).map((d) => d.name);
-          if (good.length) rows.push(line(good.length === devs.length && devs.length > 1 ? t('{plugin} works with every device', { plugin: p.name }) : t('{plugin} works with {devices}', { plugin: p.name, devices: good.join(', ') }), 'ok'));
+          if (good.length) rows.push(line(good.length === devs.length && devs.length > 1 ? t('{plugin} works with every device', { plugin: called(p) }) : t('{plugin} works with {devices}', { plugin: called(p), devices: good.join(', ') }), 'ok'));
           for (const d of devs) {
             const pr = !d.plugins[p.id].ok && problem(s, d.plugins[p.id], d, p);
             if (pr) rows.push(line(pr.text, 'warn', pr.act));
@@ -140,7 +142,7 @@
         } else if (sel && sel.plugins[p.id]) {
           const st = sel.plugins[p.id];
           const pr = !st.ok && problem(s, st, sel, p);
-          rows.push(pr ? line(pr.text, 'warn', pr.act) : line(t('{plugin} works with {device}', { plugin: p.name, device: sel.name }), 'ok'));
+          rows.push(pr ? line(pr.text, 'warn', pr.act) : line(t('{plugin} works with {device}', { plugin: called(p), device: sel.name }), 'ok'));
         }
       }
       head.replaceChildren(...rows);
@@ -151,7 +153,7 @@
       const id = (b.getAttribute('aria-controls') || '').replace(/^page-/, '');
       const bad = sel ? pluginsOf(s, id).filter((p) => sel.plugins[p.id] && !sel.plugins[p.id].ok && sel.plugins[p.id].there !== 'offline') : [];
       b.classList.toggle('pair-warn', bad.length > 0);
-      if (bad.length) b.dataset.pairWarn = bad.map((p) => p.name).join(', ');
+      if (bad.length) b.dataset.pairWarn = bad.map(called).join(', ');
       else delete b.dataset.pairWarn;
     }
   }
