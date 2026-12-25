@@ -69,7 +69,7 @@ class Shop {
     return {
       asking: !!this.asking, error: this.error, working: this.working,
       list: this.list && this.list.filter((e) => !this.host.plugins.has(e.id)).map((e) => ({
-        id: e.id, name: e.name, description: e.description, author: e.author, license: e.license, homepage: e.homepage, version: e.version, why: e.why || '', needs: e.needs || [],
+        id: e.id, name: e.name, description: e.description, author: e.author, license: e.license, homepage: e.homepage, version: e.version, why: e.why || '', min: e.min || '', downloads: e.downloads || 0, needs: e.needs || [],
       })),
     };
   }

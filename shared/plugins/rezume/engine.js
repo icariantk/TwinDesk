@@ -56,7 +56,7 @@ const ICON_MAX = 120000;
 
 const mediapos = require('../../mediapos.js');
 // Its settings (DEFAULTS, normalize …) are the app's: shared/rezume-settings.js.
-const { DEFAULTS, LISTS, MAX_RECORDS, normalize, records, str, when } = require('../../rezume-settings.js');
+const { DEFAULTS, LISTS, MAX_RECORDS, heard, normalize, records, str, when } = require('../../rezume-settings.js');
 
 const httpUrl = (u) => {
   if (typeof u !== 'string' || u.length > 8192) return '';
@@ -593,7 +593,7 @@ class ReZume extends EventEmitter {
     if (this.dismissed.has(o.id)) return;
     const same = this.incoming && this.incoming.kind === o.kind && this.incoming.title === o.title && (this.incoming.url || this.incoming.app) === (o.url || o.app);
     this.incoming = o;
-    if (!same) this.emit('offer', o);
+    if (!same) { this.emit('offer', o); heard.emit('offer', o); }
     this.emit('change');
     clearTimeout(this.ttl);
     this.ttl = setTimeout(() => this.incoming === o && this._drop(), TTL_MS);
@@ -604,6 +604,7 @@ class ReZume extends EventEmitter {
     this.incoming = null;
     clearTimeout(this.ttl);
     this.emit('gone');
+    heard.emit('offer', null);
     if (!quiet) this.emit('change');
   }
 
@@ -777,6 +778,7 @@ class ReZume extends EventEmitter {
   }
 
   shutdown() {
+    if (this.incoming) heard.emit('offer', null); // turned off: nothing offered any more
     this._hotkey('');
     this._live('shutdown');
     if (this.cacheDir) clearCache(this.cacheDir);

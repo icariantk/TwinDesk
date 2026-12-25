@@ -21,7 +21,15 @@
   const tx = (p, text, vars) => (!text ? text : p.bundled ? t(text, vars || {}) : fill(text, vars));
 
   // Why a plugin can't run here (shared/plugin-model.js fit), in this language where it has a text for it.
-  const whyNot = (p) => { const m = /^Not made for (.+)$/.exec(p.why || ''); return m ? t('Not made for {system}', { system: m[1] }) : p.why; };
+  const whyNot = (p) => {
+    if (p.why === 'Not made for this version of TwinDesk') return t('Not made for this version of TwinDesk');
+    const v = /^Requires TwinDesk (\S+) or later$/.exec(p.why || '');
+    if (v) return t('Requires TwinDesk {version} or later', { version: v[1] });
+    const m = /^Not made for (.+)$/.exec(p.why || '');
+    return m ? t('Not made for {system}', { system: m[1] }) : p.why;
+  };
+  // How often one in the store was downloaded, in the language's own short form (1.2K); none known: nothing.
+  const downloads = (e) => (!Number.isSafeInteger(e.downloads) || e.downloads <= 0 ? '' : e.downloads === 1 ? t('1 download') : t('{n} downloads', { n: new Intl.NumberFormat(I18n.locale, { notation: 'compact', maximumFractionDigits: 1 }).format(e.downloads) }));
 
   // Shortcuts (shared/plugin-shortcuts.js): an accelerator as people read it here ("Ctrl+Alt+M", "⌃⌥M" on the
   // Mac), '' for none. TdShortcutText(state, key) gives an action's keys as they are now (the Apps page's hint).
@@ -835,8 +843,8 @@
             b.setAttribute('aria-label', `${t('Install')} ${e.name}`);
             controls.push(b);
           }
-          const why = e.version ? '' : e.why === 'newer' ? t('Needs a newer TwinDesk') : t('Not available for this computer');
-          return UI.row(e.name, [e.description, [e.version, e.author, e.license].filter(Boolean).join(' · '), why].filter(Boolean).join(' — '), controls, lit);
+          const why = e.version ? '' : e.why === 'newer' ? (e.min ? t('Requires TwinDesk {version} or later', { version: e.min }) : t('Needs a newer TwinDesk')) : e.why === 'old' ? t('Not made for this version of TwinDesk') : t('Not available for this computer');
+          return UI.row(e.name, [e.description, [e.version, e.author, e.license, downloads(e)].filter(Boolean).join(' · '), why].filter(Boolean).join(' — '), controls, lit);
         }) : none(t('Everything in the store is installed.'))));
       };
       const installNote = UI.note('bad', '', lit);

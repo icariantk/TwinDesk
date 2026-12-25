@@ -58,6 +58,7 @@ capabilities*; `shared/test/fixtures/plugins/full` uses every one.
 | `events` | `ctx.events`: `on(name, fn)`, `why(name)`: something happened on this computer or a phone |
 | `phone` | `ctx.phone`: the connected phone's calls, messages, photos, files, notifications, media |
 | `control` | `ctx.control`: TwinDesk's own devices, pages, sharing, pointer and settings |
+| `computer` | `ctx.computer` (TwinDesk 3.4.2): this computer's sound, media, brightness, Bluetooth, windows, virtual desktops and apps |
 | `confirm` | `ctx.confirm({title, …})`: TwinDesk asks the person; the answer is theirs only |
 | `shortcuts` | `ctx.shortcuts`: keys that work everywhere |
 | `window` | `ctx.window`: windows of its own (html in its folder) |

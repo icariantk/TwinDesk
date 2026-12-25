@@ -57,6 +57,18 @@ function writePlugin(dir, manifest, main) {
   assert.strictEqual(M.fit(m, 'mac', '3.3.3').ok, false, 'not made for the Mac');
   assert.strictEqual(M.fit(m, 'linux', '3.2.0').ok, false, 'too old a TwinDesk');
   assert.strictEqual(M.fit(m, 'ios', '3.3.3').ok, false, 'iOS runs none');
+  const why = (twindesk) => M.fit(M.manifest({ id: 'abc', name: 'X', version: '1.0.0', engines: { twindesk } }).m, 'win', '3.4.1').why;
+  assert.deepStrictEqual(['>=3.4.1', '>=3.4.2', '>=4', '>=3 <3.4'].map(why), ['', 'Requires TwinDesk 3.4.2 or later', 'Requires TwinDesk 4.0.0 or later', 'Not made for this version of TwinDesk']);
+  const Store = require('../plugin-store.js');
+  const file = () => ({ os: 'any', arch: 'any', url: 'https://x.test/a', sha256: 'a'.repeat(64), size: 10 });
+  // One that can't run here is never offered, and says what it takes.
+  const only = (...versions) => { const [x] = Store.pick({ plugins: [{ id: 'demo', versions: versions.map((v, i) => ({ version: `1.${i}.0`, files: [file()], ...v })) }] }, 'win', 'x64', '3.4.1'); return [x.version, x.why, x.min]; };
+  assert.deepStrictEqual(only({ twindesk: '>=3.4.2' }, { twindesk: '>=3.10.0' }), ['', 'newer', '3.4.2'], 'the lowest that will do');
+  assert.deepStrictEqual(only({ twindesk: '>=3.3.0 <3.4' }), ['', 'old', '']);
+  assert.deepStrictEqual(only({ must: ['peer', 'telepathy'], needs: ['peer', 'telepathy'] }), ['', 'newer', ''], 'it needs what this TwinDesk doesn’t have');
+  assert.deepStrictEqual(only({ api: M.API + 1 }), ['', 'newer', '']);
+  assert.deepStrictEqual(only({ must: ['peer'], needs: ['peer', 'telepathy'], api: M.API }), ['1.0.0', undefined, undefined], 'only wants it: fine without');
+  assert.deepStrictEqual(only({}, { twindesk: '>=3.4.2' }), ['1.0.0', undefined, undefined], 'its last version that fits');
   for (const id of M.PLATFORMS) assert.ok(M.SYSTEMS[id].runs, id);
   for (const [id, s] of Object.entries(M.SYSTEMS)) if (!s.runs) assert.ok(s.why, `${id} says why`);
 

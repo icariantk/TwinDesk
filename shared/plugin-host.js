@@ -77,7 +77,7 @@ const USE_MS = 30000; // a device that used a remote tool this recently is using
 const NOTE_MS = 5 * 60e3; // a device that starts using a plugin after this long: a notification here
 const BIN = Symbol('bin'); // ctx.bin()'s answers
 // The capabilities services.v2() builds, and their names in ctx.
-const V2 = { actions: 'actions', events: 'events', phone: 'phone', control: 'control', confirm: 'confirm', shortcuts: 'shortcuts', window: 'window', phonewindow: 'phoneWindow', crossing: 'crossing' };
+const V2 = { actions: 'actions', events: 'events', phone: 'phone', control: 'control', confirm: 'confirm', shortcuts: 'shortcuts', window: 'window', phonewindow: 'phoneWindow', crossing: 'crossing', computer: 'computer' };
 const HOST = '$plugins'; // the host's own messages (no plugin's id starts with $): a plugin sent through the mesh
 const SHARE_FILES = 300; // files of a plugin sent through the mesh, at most (and M.MAX_BIN bytes)
 
@@ -2154,7 +2154,7 @@ function upstreamServices(host, o, getWin) {
   };
   Object.assign(host.services, {
     v2: (cap, h) => {
-      services ||= new (require('./plugin-services.js').PluginServices)({ system: o.system, deps, net: () => host.net || host.soon, windows: theWindows, plugins: () => theirs, runs: (id) => host.running(id), own: { get: (id, key) => host.setting(id, key), set: (id, key, v) => host.setSetting(id, key, v) }, log: host.log });
+      services ||= new (require('./plugin-services.js').PluginServices)({ system: o.system, deps, net: () => host.net || host.soon, windows: theWindows, plugins: () => theirs, runs: (id) => host.running(id), ask: (id, op, args) => host.call(id, op, args), own: { get: (id, key) => host.setting(id, key), set: (id, key, v) => host.setSetting(id, key, v) }, log: host.log });
       return services.v2(cap, h);
     },
     stopped: (id) => { if (windows) windows.stop(id); },

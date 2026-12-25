@@ -24,7 +24,7 @@ features moved into plugins, the Agent and Computer use. It has to go on working
    - upstream's `shared/ui-plugins.js` (what plugins add to the window) is `shared/ui-plugin-adds.js` here, as that name is
      our Plugins page: its changes go there;
    - upstream's as they are, with small additions of ours: `shared/plugin-services.js` (`runs`, `hubOn`), `plugin-windows.js`,
-     `plugin-control.js`, `plugin-watch.js`, `plugin-phonewindow.js`, `plugin-rows.js`, `plugin-page-preload.js`, `plugin-confirm.*`,
+     `plugin-control.js`, `plugin-computer.js`, `ui-live-cards.js` (a feature that's a plugin here has its state in `plugins.state`), `plugin-watch.js`, `plugin-phonewindow.js`, `plugin-rows.js`, `plugin-page-preload.js`, `plugin-confirm.*`,
      `plugins-window.css` (the question's look);
    - stays out: `shared/plugins-app.js`, `plugins-window.js` and `.html`, `plugins-preload.js` (a second host and its window),
      and the Plugins entry above General (`UI.pluginsWindow` in `shared/ui-arrange.js`);

@@ -21,7 +21,7 @@ function renderer(language) {
   const TdPlugin = () => ({ places() {}, state() {}, call() {}, on() {} }); // the Calls plugin's page: TdPlugin('calls')
   const window = language ? { I18n: I18n.create(language), TdPlugin } : { TdPlugin };
   const prefix = rendererSource.slice(0, rendererSource.indexOf('UI.tab({'));
-  vm.runInNewContext(prefix + '\nwindow.test = { audioStatus, audioPairHow };\n})();', { window });
+  vm.runInNewContext(prefix + '\nwindow.test = { audioStatus, audioPairHow };\n})();', { window, UI: {} }); // UI: callNow is put on it above the cut
   return window.test;
 }
 const raw = renderer(), en = renderer('en'), zh = renderer('zh-CN');

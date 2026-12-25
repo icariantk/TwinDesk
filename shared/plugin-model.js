@@ -58,6 +58,7 @@
     events: { label: 'Receive events: devices, calls, notifications, messages, battery, the active app and clipboard changes', risk: 'high', enforced: true },
     phone: { label: 'Access your phones: notifications, messages, calls, photos, files, media and apps, where enabled', risk: 'high', enforced: true },
     control: { label: 'View and change TwinDesk’s settings, and send files and the clipboard', risk: 'high', enforced: true },
+    computer: { label: 'View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps', risk: 'high', enforced: true, since: '3.4.2' }, // since: the first TwinDesk that has it, for the store's check
     confirm: { label: 'Ask for your confirmation', risk: 'low', enforced: true },
     shortcuts: { label: 'Register keyboard shortcuts that work in every app', risk: 'medium', enforced: true },
     window: { label: 'Open its own windows', risk: 'medium', enforced: true },
@@ -314,7 +315,7 @@
       }
       if (!needs.includes('page')) needs.push('page');
     }
-    const settings = (Array.isArray(raw.settings) ? raw.settings : []).slice(0, 40).map(setting).filter(Boolean);
+    const settings = (Array.isArray(raw.settings) ? raw.settings : []).slice(0, 80).map(setting).filter(Boolean);
     if (new Set(settings.map((s) => s.key)).size !== settings.length) return bad('settings: two with the same key');
     const tools = (Array.isArray(raw.tools) ? raw.tools : []).slice(0, 40).map(tool);
     if (tools.some((x) => !x)) return bad('tools: each one an op, a description and input as a JSON Schema object');
@@ -360,6 +361,9 @@
     };
   }
 
+  // The first TwinDesk a range takes: '>=3.4.2 <4' → '3.4.2'.
+  const from = (range) => { const m = />=(\d+(?:\.\d+){0,2})/.exec(String(range || '')); return m ? m[1].split('.').concat(['0', '0']).slice(0, 3).join('.') : ''; };
+
   // Can m run on this system (an id of SYSTEMS) of this TwinDesk version, and which capabilities it gets:
   // its needs, plus the wants the system has.
   function fit(m, system, version) {
@@ -367,7 +371,7 @@
     const no = (why, missing = []) => ({ ok: false, why, missing, granted: [] });
     if (!sys || !sys.runs) return no(sys ? sys.why : 'unknown system');
     if (!m.platforms.includes(system)) return no(`Not made for ${sys.label}`);
-    if (m.twindesk && version && !satisfies(version, m.twindesk)) return no(`Needs TwinDesk ${m.twindesk}`);
+    if (m.twindesk && version && !satisfies(version, m.twindesk)) return no(from(m.twindesk) && !satisfies(version, `>=${from(m.twindesk)}`) ? `Requires TwinDesk ${from(m.twindesk)} or later` : 'Not made for this version of TwinDesk');
     const missing = m.needs.filter((c) => !sys.caps.includes(c));
     if (missing.length) return no(`${sys.label} can’t give it: ${missing.join(', ')}`, missing);
     const own = (c) => !CAPS[c].firstParty || m.bundled;
@@ -549,7 +553,7 @@
     return out;
   }
 
-  const api = { API, CAPS, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, MAX_BIN, ID, OP, SEMVER, compare, satisfies, manifest, tool, shortcut, fit, settings, value, page, one, actions, contributes, onlyThemes, about, insidePath, tabId };
+  const api = { API, CAPS, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, MAX_BIN, ID, OP, SEMVER, compare, satisfies, from, manifest, tool, shortcut, fit, settings, value, page, one, actions, contributes, onlyThemes, about, insidePath, tabId };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TdPlugins = api;
 })(typeof window !== 'undefined' ? window : globalThis);

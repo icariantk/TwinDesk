@@ -577,6 +577,8 @@
   "Receiving {file} · {pct}%": "正在接收 {file} · {pct}%",
   "Recent": "最近通话",
   "Reconnect in the background": "在后台重新连接",
+  "Reconnect over Bluetooth": "通过蓝牙重新连接",
+  "After a drop, once the computer is in Bluetooth range. Uses a little more battery": "断开后，电脑进入蓝牙范围时自动重连。会多用一点电量",
   "Reconnecting…": "正在重新连接…",
   "Refresh": "刷新",
   "Releases": "发行版本",
@@ -1713,5 +1715,13 @@
   "{name} didn’t answer": "{name} 没有回应",
   "{name} is unlocked": "{name} 已解锁",
   "{name} locks when this phone moves away": "此手机离开时 {name} 会锁定",
-  "{name} not connected": "{name} 未连接"
+  "{name} not connected": "{name} 未连接",
+  "Gyro": "陀螺仪",
+  "Controller": "手柄",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} 将其识别为 PlayStation DualShock 4",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "手柄的陀螺仪就是此设备自己的。请允许 TwinDesk 读取它的动作。",
+  "Desktops": "桌面",
+  "New desktop": "新建桌面"
 }

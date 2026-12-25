@@ -92,6 +92,9 @@
 
   // Camera sharing turned on or off: this page lights up in the sidebar (shared/ui-plugin-moves.js).
   window.addEventListener('DOMContentLoaded', () => { if (window.TdPlugin) window.TdPlugin('camera').places(['camera']); });
+  // For a device's Home (shared/ui-live-cards.js).
+  UI.webcam = { on: running, name: sourceName, stop() { cur = UI.state; start(false); } };
+
   UI.tab({
     id: 'camera',
     hidden: (s) => { const p = camPlugin(); return !!p && !p.running(s); }, // the Camera plugin off: no page

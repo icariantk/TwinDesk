@@ -577,6 +577,8 @@
   "Receiving {file} · {pct}%": "מקבל את {file} · {pct}%",
   "Recent": "אחרונים",
   "Reconnect in the background": "התחבר מחדש ברקע",
+  "Reconnect over Bluetooth": "התחברות מחדש דרך Bluetooth",
+  "After a drop, once the computer is in Bluetooth range. Uses a little more battery": "אחרי ניתוק, כשהמחשב בטווח Bluetooth. צורך מעט יותר סוללה",
   "Reconnecting…": "מתחבר מחדש…",
   "Refresh": "רענן",
   "Releases": "גרסאות",
@@ -1713,5 +1715,13 @@
   "{name} didn’t answer": "{name} לא ענה",
   "{name} is unlocked": "{name} לא נעול",
   "{name} locks when this phone moves away": "{name} ננעל כשהטלפון הזה מתרחק",
-  "{name} not connected": "{name} לא מחובר"
+  "{name} not connected": "{name} לא מחובר",
+  "Gyro": "ג׳ירוסקופ",
+  "Controller": "בקר",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} מזהה אותו כ-DualShock 4 של PlayStation",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "הג׳ירוסקופ של הבקר הוא זה של המכשיר הזה. אפשר ל-TwinDesk לקרוא את התנועה שלו.",
+  "Desktops": "שולחנות עבודה",
+  "New desktop": "שולחן עבודה חדש"
 }

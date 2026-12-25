@@ -85,7 +85,7 @@ async function testMode(mode) {
   assert.strictEqual(fetch.asked, 0, 'nothing asked before Browse');
   await press('Browse');
   await until('its list', `${page}.textContent.includes('<b>cat</b>')`); // text, never HTML
-  assert.ok(await js(`${page}.textContent.includes('Needs a newer TwinDesk')`));
+  assert.ok(await js(`${page}.textContent.includes('Requires TwinDesk 9.0.0 or later')`));
   await js(`${btn('Details')}.click()`);
   await delay(100);
   assert.deepStrictEqual(opened, ['https://example.test/']);
