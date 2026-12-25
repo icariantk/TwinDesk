@@ -17,7 +17,7 @@ features moved into plugins, the Agent and Computer use. It has to go on working
 1. `git fetch origin && git push fork origin/main:main`: a plain push. If it's refused, something was committed to
    `main`: move it to a branch of its own first, don't force it.
 2. `git switch -c merge-<version> fork/twindesk-plugins && git merge main`, soon after each upstream release, or before it
-   (3.5.0-fork.1 is upstream's 2dfda739, ahead of its 3.5.0). A merge, not a rebase: it keeps what was solved before.
+   to have it sooner. A merge, not a rebase: it keeps what was solved before.
 3. Conflicts:
    - ours is the base: `shared/plugin-host.js`, `plugin-model.js`, `docs/plugins.md`, `shared/test/plugins.js`;
    - upstream's as it is: `shared/plugin-store.js`;
