@@ -32,6 +32,9 @@ if (ARCH === 'arm64' && !process.env.USE_SYSTEM_FPM) {
 // linux/fullkvm and shared/fullkvm (the service); the normal packages have none of it, and the
 // hooks in the app (shared/edition.js) stay off without those folders.
 const FULL_KVM = process.env.TWINDESK_EDITION === 'full-kvm';
+// Without the KDE Wayland window helper (linux/kde, needs GStreamer and PipeWire to build and to run): TWINDESK_NO_KDE=1.
+// The app then loads nothing of it, and moving windows from KDE Wayland isn't there.
+const KDE = FULL_KVM && process.env.TWINDESK_NO_KDE !== '1';
 const SKIP = new Set(['node_modules', 'dist', 'installer', 'test', 'package-lock.json', 'kde', ...(FULL_KVM ? [] : ['fullkvm'])]); // tests (mesh/test) stay out of the package
 
 function copy(from, to, filter = () => true) {
@@ -63,7 +66,7 @@ async function main() {
   } else {
     console.log('Building the helper…');
     execFileSync('sh', [path.join(ROOT, 'linux-helper', 'build.sh')], { stdio: 'inherit' });
-    if (FULL_KVM) execFileSync('sh', [path.join(ROOT, 'linux/kde/build.sh')], { stdio: 'inherit' });
+    if (KDE) execFileSync('sh', [path.join(ROOT, 'linux/kde/build.sh')], { stdio: 'inherit' });
     // iPhone app signing's helper (ios-signer/): optional, the app leaves the page's work out without it.
     try { execFileSync('sh', [path.join(ROOT, 'ios-signer', 'build.sh')], { stdio: 'inherit', env: { ...process.env, TWINDESK_SIGNER_ANY_IPA: '1' } }); } catch { console.log('note: the iOS signing helper didn’t build'); }
     // An iPhone's screen and input through the USB cable (ios-control/, shared/iosusb.js): optional too.
@@ -73,7 +76,8 @@ async function main() {
   console.log('Staging…');
   fs.rmSync(STAGE, { recursive: true, force: true });
   copy(LIN, path.join(STAGE, 'linux'), (name) => !SKIP.has(name));
-  if (FULL_KVM) require('./stage-kwin')(ROOT, STAGE, copy);
+  if (FULL_KVM && !KDE) console.log('note: without the KDE Wayland window helper (TWINDESK_NO_KDE)');
+  if (KDE) require('./stage-kwin')(ROOT, STAGE, copy);
   // Every shared module (a list missed new ones: the app then failed on its first require), and the
   // pages' styles (phonehub.css; the call window's, shared/plugins/calls/callpop.html, comes with the plugins).
   for (const name of fs.readdirSync(path.join(ROOT, 'shared'))) {

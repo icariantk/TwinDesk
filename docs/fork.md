@@ -39,6 +39,9 @@ features moved into plugins, the Agent and Computer use. It has to go on working
 5. `UPSTREAM` in `shared/fork.js` is the version merged (`shared/test/fork.js` fails until it is).
 6. The tests, a build, a few days on one computer; then into `twindesk-plugins`, and the other computers.
 
+A Full KVM build for Linux needs GStreamer's and PipeWire's headers (`linux/kde`, moving windows from KDE Wayland). On a
+computer without GStreamer: `TWINDESK_NO_KDE=1 TWINDESK_EDITION=full-kvm npm run dist`, without that feature.
+
 ## Sending work to upstream
 
 Tried in the fork first, then only that change on a `pr-<what>` branch from `main`, tested there again. Fixes as small
