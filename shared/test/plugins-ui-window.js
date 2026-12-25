@@ -302,7 +302,7 @@ async function run() {
 
   const asking = op('cap', { path: 'confirm', args: [{ title: 'Delete 3 files?', body: 'From the phone.', detail: 'a.txt\nb.txt', timeout: 8000 }] });
   const box = await until('the question', () => BrowserWindow.getAllWindows().find((w) => /plugin-confirm/.test(w.webContents.getURL())));
-  await until('drawn', () => box.webContents.executeJavaScript("/Delete 3 files/.test(document.body.textContent) && document.querySelectorAll('button').length === 3"));
+  await until('drawn', () => box.webContents.executeJavaScript("/Delete 3 files/.test(document.body.textContent) && [...document.querySelectorAll('button')].filter((b) => !b.hidden).length === 3"));
   await delay(700);
   await shot('6-confirm', box);
   box.webContents.focus();

@@ -19,7 +19,7 @@ const ROOT = path.join(__dirname, '..', '..');
   const newest = /^## (\d+\.\d+\.\d+)/m.exec(fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8'))[1];
   assert.strictEqual(Fork.UPSTREAM, newest, 'UPSTREAM in shared/fork.js: the version merged');
 
-  const inOrder = ['3.3.5', '3.4.1-fork.1', '3.4.1-fork.2', '3.4.1-fork.10', '3.4.1', '3.4.2-fork.1'];
+  const inOrder = ['3.3.5', '3.4.1-fork.1', '3.4.1-fork.2', '3.4.1-fork.10', '3.4.1', '3.4.2-fork.1', '3.4.2-fork.2', '3.4.2-fork.3'];
   for (let i = 1; i < inOrder.length; i++) for (const c of [compare, A.compare]) assert.ok(c(inOrder[i], inOrder[i - 1]) > 0, `${inOrder[i]} after ${inOrder[i - 1]}`);
 
   // Only the fork's releases are asked for; none yet is said as such, not as an update or an error.

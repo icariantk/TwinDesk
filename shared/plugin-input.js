@@ -65,13 +65,22 @@ const TYPE_GAP_MS = 12;
 
 // o: {helper() → the helper or null, busy() → '' | why not now, idle() → seconds since the last input
 // (any), el (electron), platform, log}
+//
+// forAdded() → the same for those plugins, which the person said yes to: also while another computer's mouse and keyboard
+// are used here (o.driven()), as that is the same person, and someone() waits for their hands as it does for this one's.
+// Not while this computer drives another: the keys could end up there.
+// guarded(check, cursor) → the same, for one action of a plugin the person has to allow (shared/plugin-input-ask.js):
+// check(point | null) runs before each event and throws to stop it (null: a key), cursor() → where the pointer is until it
+// has moved it, letGo() lets go of what the action left held.
 function helperInput(o) {
-  let ownAt = 0; // when we last sent input
+  const own = o.own || { at: 0 }; // when we last sent input
+  let last = null; // where this one put the pointer
+  const held = new Map(); // a guarded one's keys and buttons that are down → how to let go
   const someone = () => {
     if (!o.idle) return false;
     let idle;
     try { idle = o.idle(); } catch (_) { return false; }
-    return idle === 0 && Date.now() - ownAt > HANDS_MS;
+    return idle === 0 && Date.now() - own.at > HANDS_MS;
   };
   const platform = o.platform || process.platform;
   const el = o.el;
@@ -79,16 +88,24 @@ function helperInput(o) {
   const wayland = platform === 'linux' && !!(process.env.XDG_SESSION_TYPE === 'wayland' || process.env.WAYLAND_DISPLAY);
   const pointer = platform === 'win32' || platform === 'linux'; // moveTo: SendInput, XTest, Wayland's uinput absolute pointer; the Mac has none yet
   const can = () => ({ pointer, keys: true, type: !wayland, why: !o.helper() ? 'the helper isn’t running' : o.busy() || (someone() ? 'someone is using this computer now' : '') });
-  const helper = () => {
+  const helper = (at) => {
     const h = o.helper();
     if (!h) throw new Error('the helper isn’t running');
     const why = o.busy();
     if (why) throw new Error(why);
     if (someone()) throw new Error('Someone is using this computer (its mouse or keyboard moved in the last second): not now');
-    ownAt = Date.now();
+    if (o.check) o.check(at);
+    own.at = Date.now();
     return h;
   };
-  const inject = (ev) => helper().send('inject', { ev });
+  const inject = (ev) => {
+    const mouse = !/^k\.k/.test(ev.t);
+    helper(mouse && o.check ? last || o.cursor() : null).send('inject', { ev });
+    if (!o.check) return;
+    if (ev.t === 'k.md') held.set(`b${ev.b}`, { t: 'k.mu', b: ev.b });
+    else if (ev.t === 'k.kd') held.set(ev.code, { t: 'k.ku', code: ev.code });
+    else held.delete(ev.t === 'k.mu' ? `b${ev.b}` : ev.code);
+  };
   // Desktop points → the helper's pixels.
   const px = (x, y) => {
     if (platform === 'win32' && el && el.screen.dipToScreenPoint) {
@@ -101,7 +118,8 @@ function helperInput(o) {
     if (!can().pointer) throw new Error('moving the pointer isn’t there on this computer yet');
     if (!Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) throw new Error('x and y: desktop points');
     const p = px(Number(x), Number(y));
-    helper().send('moveTo', p);
+    helper({ x: Number(x), y: Number(y) }).send('moveTo', p);
+    last = { x: Number(x), y: Number(y) };
     return p;
   };
   const press = (codes, down) => { for (const code of down ? codes : codes.slice().reverse()) inject({ t: down ? 'k.kd' : 'k.ku', code }); };
@@ -109,6 +127,11 @@ function helperInput(o) {
   return {
     can,
     codesOf,
+    hands: someone,
+    whyNot: () => (!o.helper() ? 'the helper isn’t running' : o.busy()),
+    forAdded: () => helperInput({ ...o, own, busy: () => (o.driven && o.driven() ? '' : o.busy()) }),
+    guarded: (check, cursor) => helperInput({ ...o, own, check, cursor }),
+    letGo() { const h = o.helper(); if (h) for (const ev of [...held.values()].reverse()) h.send('inject', { ev }); held.clear(); },
     guard: () => { helper(); }, // throws when input isn't possible now (sharing in use, someone at it)
     move(x, y) { const p = at(x, y); log(`[plugins] input: move to ${p.x},${p.y}`); },
     button(b, down) { inject({ t: down ? 'k.md' : 'k.mu', b: BUTTONS[b] !== undefined ? BUTTONS[b] : 0 }); },
@@ -164,7 +187,7 @@ function helperInput(o) {
         }
         const chars = Array.from(part); // whole characters (an emoji is two UTF-16 units)
         for (let i = 0; i < chars.length; i += TYPE_PIECE) {
-          helper().send('type', { text: chars.slice(i, i + TYPE_PIECE).join('') });
+          helper(null).send('type', { text: chars.slice(i, i + TYPE_PIECE).join('') });
           await wait(TYPE_GAP_MS);
         }
       }

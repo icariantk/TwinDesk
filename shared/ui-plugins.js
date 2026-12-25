@@ -639,6 +639,21 @@
       ...(rows.length ? rows : [UI.row(t('No other computer connected'), '')])]);
   }
 
+  // What it has to be allowed first (shared/plugin-asks.js): the person's answer, to change or take back.
+  const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const mayKey = (p) => (p.may ? p.may.map((g) => [g.cap, g.how, g.until, g.used ? clock(g.used) : '']) : null);
+  function mayCard(p, title = t('Permissions')) {
+    if (!p.may) return null;
+    return UI.card(title, p.may.map((g) => {
+      const label = t(TP.CAPS[g.cap].label);
+      const sel = UI.select([{ value: 'ask', label: t('Ask each time') }, { value: 'hour', label: t('For an hour') }, { value: 'always', label: t('Always allowed') }, { value: 'no', label: t('Not allowed') }], (how) => call({ do: 'may', id: p.id, cap: g.cap, how }));
+      sel.el.setAttribute('aria-label', label);
+      sel.el.classList.add('local-setting');
+      sel.set(g.how);
+      return UI.row(label, [g.until ? t('Allowed until {time}', { time: clock(g.until) }) : '', g.used ? t('Last used at {time}', { time: clock(g.used) }) : ''].filter(Boolean).join(' · '), [sel], lit);
+    }));
+  }
+
   // What a plugin asked for, in words.
   const capsText = (p) => {
     const names = (list) => list.map((c) => t(TP.CAPS[c] ? TP.CAPS[c].label : c)).join(', ');
@@ -758,7 +773,7 @@
           if (!p) { box.replaceChildren(); chats.clear(); key = ''; remoteWas = ''; return; }
           // A chat changes in place (below), so only the other cards count here, and writing in a chat
           // doesn't hold them back.
-          const k = JSON.stringify([p.running, p.cards.map((c) => (c.chat ? 'chat' : c)), p.settings, remoteKey(p), p.access]);
+          const k = JSON.stringify([p.running, p.cards.map((c) => (c.chat ? 'chat' : c)), p.settings, remoteKey(p), p.access, mayKey(p)]);
           const typing = (editing(box) || PluginRows.busy(box)) && !document.activeElement.closest('.pchat');
           if (k !== key && !typing) keepFocus(box, () => {
             key = k;
@@ -768,9 +783,10 @@
             if (rk !== remoteWas) { remote = remoteCard(p); remoteWas = rk; } // the same: stays where it is while the others change
             for (const i of [...chats.keys()]) if (!(p.cards[i] && p.cards[i].chat)) chats.delete(i);
             const access = accessCard(p);
-            const own = [...(remote ? [remote] : []), ...(access ? [access] : []), ...(rest.length ? [UI.card(t('Settings'), rest)] : [])];
+            const may = mayCard(p);
+            const own = [...(remote ? [remote] : []), ...(may ? [may] : []), ...(access ? [access] : []), ...(rest.length ? [UI.card(t('Settings'), rest)] : [])];
             for (const n of own) n.dataset.pwin = '1';
-            const nodes = [...(remote ? [remote] : []), ...cardsOf(p, p.settings, chats, go), ...(access ? [access] : []), ...(rest.length ? [own[own.length - 1]] : [])];
+            const nodes = [...(remote ? [remote] : []), ...cardsOf(p, p.settings, chats, go), ...(may ? [may] : []), ...(access ? [access] : []), ...(rest.length ? [own[own.length - 1]] : [])];
             const names = [...new Set(p.cards.map((c) => c.tab).filter(Boolean))];
             if (JSON.stringify(names) !== JSON.stringify(tabs)) {
               tabs = names;
@@ -971,7 +987,7 @@
         const stk = JSON.stringify(v.store || null);
         if (v.store && stk !== stKey) keepFocus(storeBox, () => { stKey = stk; drawStore(v.store); });
         const working = (v.store && v.store.working) || '';
-        const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.update, p.update && working, p.enabled, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : [p.settings, remoteKey(p), p.access], p.adds, s.look && s.look.style]));
+        const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.update, p.update && working, p.enabled, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : [p.settings, remoteKey(p), p.access, mayKey(p)], p.adds, s.look && s.look.style]));
         if (k !== key && !editing(list)) keepFocus(list, () => {
           key = k;
           const rows = v.list.map((p) => {
@@ -1016,6 +1032,7 @@
               return r;
             }))] : []),
             ...(p.grants ? [remoteCard(p)] : []),
+            ...(p.may ? [mayCard(p, `${tx(p, p.name)} · ${t('Permissions')}`)] : []),
             ...(p.access && p.access.length ? [accessCard(p)] : []),
           ]);
           list.replaceChildren(UI.card(t('Installed'), rows.length ? rows : [UI.row(t('No plugins yet'), t('Plugins that come with TwinDesk and the ones you add are listed here.'))]), ...own);
