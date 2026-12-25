@@ -202,6 +202,28 @@ async function pluginTest() {
 (async () => {
   await hostTest();
   await pluginTest();
+  { // what a plugin's ctx.control.rezume reads and asks, and its rezume event: the ReZume plugin's, while it's on
+    const { extras } = require('../plugin-control.js');
+    const { SOURCES } = require('../plugin-services.js');
+    const { heard } = require('../rezume-settings.js');
+    const no = (why) => { throw new Error(why); };
+    const asked = [];
+    let on = true;
+    const S = { system: 'linux', d: { state: () => ({ plugins: { state: { rezume: on ? { on: true, incoming: { id: 'o1', title: 'Doc' } } : null } } }) }, on: () => on, ask: (...a) => asked.push(a), offerOf: (o) => ({ id: o.id, title: o.title }), call() { no('not the app’s'); } };
+    const { rezume } = extras(S, no);
+    assert.deepStrictEqual(rezume.offer(), { id: 'o1', title: 'Doc' });
+    rezume.take(); rezume.dismiss();
+    assert.deepStrictEqual(asked, [['rezume', 'do', { a: 'take' }], ['rezume', 'do', { a: 'dismiss' }]]);
+    on = false;
+    assert.strictEqual(rezume.offer(), null, 'off: nothing offered');
+    assert.throws(() => rezume.take(), /ReZume is off/);
+    const got = [];
+    const stop = SOURCES.rezume.start({}, (name, d) => got.push([name, d.offer && d.offer.title]));
+    heard.emit('offer', { id: 'o1', title: 'Doc' }); heard.emit('offer', null);
+    stop(); heard.emit('offer', { id: 'o2' });
+    assert.deepStrictEqual(got, [['rezume', 'Doc'], ['rezume', null]]);
+    assert.strictEqual(heard.listenerCount('offer'), 0, 'let go of');
+  }
   await tick();
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('plugin-rezume: ok');

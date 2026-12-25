@@ -4,6 +4,7 @@
 // Multi-device's pair switches set them, so each platform's settings normalize with these.
 'use strict';
 
+const { EventEmitter } = require('events');
 const { valid: validKeys } = require('./jumpkeys.js');
 
 // Defaults: off; once on, everything but the popups on a computer, which every tab switch on the other
@@ -14,6 +15,9 @@ const DEFAULTS = { on: false, hotkey: '', send: true, receive: true, web: true, 
 // time is on its list switched on (else off until it's let through there)
 const LISTS = { windows: 'windowApps', files: 'fileApps' };
 const MAX_RECORDS = 100;
+
+// Whoever wants to hear of the other side's offers (a plugin's rezume event, shared/plugin-services.js): 'offer' (o or null).
+const heard = new EventEmitter();
 
 const str = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, n) : '');
 const when = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
@@ -42,4 +46,4 @@ function normalize(h) {
   return out;
 }
 
-module.exports = { DEFAULTS, LISTS, MAX_RECORDS, normalize, records, str, when };
+module.exports = { heard, DEFAULTS, LISTS, MAX_RECORDS, normalize, records, str, when };

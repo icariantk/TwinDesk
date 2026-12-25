@@ -135,7 +135,7 @@ async function run() {
   // ---- its page ----
   await load();
   push();
-  assert.ok(await js("[...document.querySelectorAll(':is(#nav, #nav-pins) .nav-item .label')].some((x) => x.textContent === 'Full')"), 'in the sidebar');
+  assert.ok(await js("[...document.querySelectorAll('#nav .nav-item .label')].some((x) => x.textContent === 'Full')"), 'in the sidebar');
   assert.ok(await js("!!UI.tabs.find((d) => d.id === 'p-full-sheet')"));
   await js("UI.go('p-full-main')");
   await until('its cards', () => js("document.querySelectorAll('#page-p-full-main .card .row').length > 100"));

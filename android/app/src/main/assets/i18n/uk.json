@@ -578,6 +578,8 @@
   "Receiving {file} · {pct}%": "Отримання {file} · {pct}%",
   "Recent": "Останні",
   "Reconnect in the background": "Повторне підключення у фоновому режимі",
+  "Reconnect over Bluetooth": "Перепідключатися через Bluetooth",
+  "After a drop, once the computer is in Bluetooth range. Uses a little more battery": "Після розриву, коли комп’ютер у зоні Bluetooth. Витрачає трохи більше заряду",
   "Reconnecting…": "Відновлюємо з’єднання…",
   "Refresh": "Оновити",
   "Releases": "Випуски",
@@ -1713,5 +1715,13 @@
   "{name} didn’t answer": "{name} не відповідає",
   "{name} is unlocked": "{name} розблоковано",
   "{name} locks when this phone moves away": "{name} блокується, коли цей телефон віддаляється",
-  "{name} not connected": "{name}: не підключено"
+  "{name} not connected": "{name}: не підключено",
+  "Gyro": "Гіроскоп",
+  "Controller": "Контролер",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} бачить його як PlayStation DualShock 4",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Гіроскоп контролера — це гіроскоп цього пристрою. Дозвольте TwinDesk зчитувати його рух.",
+  "Desktops": "Робочі столи",
+  "New desktop": "Новий робочий стіл"
 }

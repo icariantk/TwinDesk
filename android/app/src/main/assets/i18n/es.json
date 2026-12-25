@@ -577,6 +577,8 @@
   "Receiving {file} · {pct}%": "Recibiendo {file} · {pct}%",
   "Recent": "Recientes",
   "Reconnect in the background": "Reconectar en segundo plano",
+  "Reconnect over Bluetooth": "Reconectar por Bluetooth",
+  "After a drop, once the computer is in Bluetooth range. Uses a little more battery": "Tras un corte, cuando el ordenador esté al alcance de Bluetooth. Usa un poco más de batería",
   "Reconnecting…": "Reconectando…",
   "Refresh": "Actualizar",
   "Releases": "Versiones",
@@ -1713,5 +1715,13 @@
   "{name} didn’t answer": "{name} no respondió",
   "{name} is unlocked": "{name} está desbloqueado",
   "{name} locks when this phone moves away": "{name} se bloquea cuando este teléfono se aleja",
-  "{name} not connected": "{name} no está conectado"
+  "{name} not connected": "{name} no está conectado",
+  "Gyro": "Giroscopio",
+  "Controller": "Mando",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} lo ve como un DualShock 4 de PlayStation",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "El giroscopio del mando es el de este dispositivo. Permite que TwinDesk lea su movimiento.",
+  "Desktops": "Escritorios",
+  "New desktop": "Nuevo escritorio"
 }

@@ -36,8 +36,15 @@ UI.tab({
     const status = UI.row(tr('Now'), '');
     status.hint.setAttribute('role', 'status'); // In use, Ready…: read out as it changes
     const how = UI.row(tr('On {name}'), tr('Open TwinDesk › Remote there, then Touchpad and keyboard or Gamepad. Its speed, tap to click and the gamepad’s keys are set there'));
-    const card = UI.card(tr('{name} as a remote'), [status, how]);
+    const card = UI.card(tr('Phone as a remote'), [status, how]);
     const note = UI.note('warn', '');
+    // What the phone's Remote page has, as pictures (the setup's icons, shared/ui-welcome.js).
+    const F = window.TwinFeatures;
+    const can = UI.card(tr('What the phone can be'), [UI.el('div', { class: 'rm-kinds' }, [['touchpad', 'Touchpad'], ['keyboard', 'Keyboard'], ['airmouse', 'Air mouse'], ['present', 'Presentation'], ['gamepad', 'Gamepad']].map(([ic, name]) => {
+      const pic = UI.el('span', { class: 'rm-kind-ic', attrs: { 'aria-hidden': 'true' } });
+      pic.innerHTML = F ? F.ICON(ic, 26) : '';
+      return UI.el('div', { class: 'rm-kind' }, [pic, UI.el('span', { text: tr(name) })]);
+    }))]);
     const padSwitch = UI.switch((v) => UI.api.setRemote({ pad: v }), { label: tr('Real gamepad') });
     const padRow = UI.row(tr('Real gamepad'), '', [padSwitch]);
     const padNote = UI.note('info', '');
@@ -46,7 +53,7 @@ UI.tab({
     kindSel.el.setAttribute('aria-label', tr('Controller'));
     const kindRow = UI.row(tr('Controller'), tr('For games that take only a PlayStation controller. Nintendo controllers can’t be made here'), [kindSel]);
     const padCard = UI.card(tr('Gamepad'), [padRow, kindRow, padNote]);
-    body.append(note, card, padCard);
+    body.append(note, can, card, padCard);
     return (s) => {
       const r = s.remote || {};
       const p = r.pad || {};
