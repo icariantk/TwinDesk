@@ -146,6 +146,8 @@ await ctx.input.type('Hello');
 - **Never on TwinDesk itself:** calls throw while one of its windows has the focus or a question is open, and for a point
   where one of its windows is. Otherwise a plugin allowed once could press Always allow. Wayland doesn't say where windows
   are, so there the pointer is refused while any window of TwinDesk's is open.
+- While another computer's mouse and keyboard are used here, it works the same: that's the same person. While this computer
+  drives another one it's refused, without a question.
 - After a yes it waits (at most 10 seconds) until the person's hands are off the mouse and keyboard and TwinDesk's window is
   no longer in front, so there is time to go to the app it's for.
 - Taking the permission back or turning the plugin off stops an action halfway, and lets go of what it held down.

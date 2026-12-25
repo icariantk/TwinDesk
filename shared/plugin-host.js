@@ -2034,7 +2034,7 @@ function electronServices(getWin, o = {}) {
     ...(o.helper ? (() => {
       const I = require('./plugin-input.js');
       const el = require('electron');
-      const parts = { helper: () => { try { return o.helper() || null; } catch (_) { return null; } }, busy: () => { try { return (o.busy && o.busy()) || ''; } catch (_) { return ''; } }, idle: () => el.powerMonitor.getSystemIdleTime(), el, log: console.log };
+      const parts = { helper: () => { try { return o.helper() || null; } catch (_) { return null; } }, busy: () => { try { return (o.busy && o.busy()) || ''; } catch (_) { return ''; } }, driven: () => !!o.driven && o.driven(), idle: () => el.powerMonitor.getSystemIdleTime(), el, log: console.log };
       const input = I.helperInput(parts);
       // Linux reads controls with AT-SPI (linux/atspi-agent.py), not its helper; started at the first use.
       let atspi = null;
@@ -2097,7 +2097,7 @@ function electronIndicator(host, { open } = {}) {
 }
 
 // Everything at once: the host, the window's 'plugin' call, stopping at quit. o: {system, push, hub | link,
-// helper?(), busy?(), legacy?() → the app's settings, t?(text, vars) → in the app's language, name?() → this computer's name, address?() → the
+// helper?(), busy?(), driven?() → another computer's mouse and keyboard are used here now, legacy?() → the app's settings, t?(text, vars) → in the app's language, name?() → this computer's name, address?() → the
 // address TwinDesk gives out first, retry?() → reach paired devices again now, updates?() → may look for updates by itself}.
 function start(o, getWin) {
   const { app, ipcMain } = require('electron');
@@ -2168,7 +2168,7 @@ function upstreamServices(host, o, getWin) {
     allow: (id, name, cap, q) => theWindows().allow(id, name, cap, q),
     askedInput: (h) => {
       const I = require('./plugin-input-ask.js');
-      input ||= new I.PluginInput({ input: host.services.input, own: I.ownWindows(require('electron'), () => windows) });
+      input ||= new I.PluginInput({ input: host.services.input.forAdded(), own: I.ownWindows(require('electron'), () => windows) });
       return input.api(h);
     },
     v2: (cap, h) => {

@@ -26,12 +26,12 @@ const HOUR = 3600e3;
 
   // ---- the host ----
   const sent = [];
-  let up = true, busy = '', idle = 5, answer = null;
+  let up = true, busy = '', driven = false, idle = 5, answer = null;
   const asked = [];
   const helper = { send: (c, a) => { sent.push(a.ev ? [a.ev.t, a.ev.code || a.ev.b] : [c, a.text || a.x]); } };
-  const input = helperInput({ helper: () => (up ? helper : null), busy: () => busy, idle: () => idle, platform: 'win32', log: () => {} });
+  const input = helperInput({ helper: () => (up ? helper : null), busy: () => busy, driven: () => driven, idle: () => idle, platform: 'win32', log: () => {} });
   const own = { open: false, front: false, rects: [], at: { x: 5, y: 5 }, asking: () => own.open, focused: () => own.front, places: () => own.rects, cursor: () => own.at };
-  const service = new PluginInput({ input, own, handsOff: 400 });
+  const service = new PluginInput({ input: input.forAdded(), own, handsOff: 400 });
   const allow = (id, name, cap, q) => { asked.push([id, name, cap, q.why]); own.open = true; return new Promise((r) => { answer = r; q.signal.addEventListener('abort', () => r('deny')); }).finally(() => { own.open = false; }); };
   const make = (dir, id, needs) => {
     const d = path.join(tmp, dir, id);
@@ -203,6 +203,29 @@ const HOUR = 3600e3;
   assert.match(await say('once', 'keys', 'A'), /in front/);
   own.front = false;
   events();
+
+  // Used from another computer's mouse and keyboard: asked, and it works; the ones that come with TwinDesk still wait.
+  busy = 'Sharing is in use';
+  driven = true;
+  await set('input', 'ask');
+  assert.strictEqual((await act('can')).why, '');
+  assert.strictEqual(await say('once', 'keys', 'A'), undefined);
+  assert.strictEqual(events().length, 2);
+  await assert.rejects(input.keys('A'), /Sharing is in use/);
+  assert.strictEqual(input.can().why, busy);
+  // This computer drives another: refused, unasked; and halfway, when it starts to.
+  driven = false;
+  const before = asked.length;
+  assert.strictEqual(await act('keys', 'A'), busy);
+  assert.deepStrictEqual([asked.length, events()], [before, []]);
+  driven = true;
+  await set('input', 'always');
+  const long = act('type', 'x'.repeat(100));
+  await tick(60);
+  driven = false;
+  assert.strictEqual(await long, busy);
+  assert.ok(events().length < 50);
+  busy = '';
 
   // One at a time, and not piled up.
   await set('input', 'always');

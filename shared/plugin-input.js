@@ -66,6 +66,9 @@ const TYPE_GAP_MS = 12;
 // o: {helper() → the helper or null, busy() → '' | why not now, idle() → seconds since the last input
 // (any), el (electron), platform, log}
 //
+// forAdded() → the same for those plugins, which the person said yes to: also while another computer's mouse and keyboard
+// are used here (o.driven()), as that is the same person, and someone() waits for their hands as it does for this one's.
+// Not while this computer drives another: the keys could end up there.
 // guarded(check, cursor) → the same, for one action of a plugin the person has to allow (shared/plugin-input-ask.js):
 // check(point | null) runs before each event and throws to stop it (null: a key), cursor() → where the pointer is until it
 // has moved it, letGo() lets go of what the action left held.
@@ -126,6 +129,7 @@ function helperInput(o) {
     codesOf,
     hands: someone,
     whyNot: () => (!o.helper() ? 'the helper isn’t running' : o.busy()),
+    forAdded: () => helperInput({ ...o, own, busy: () => (o.driven && o.driven() ? '' : o.busy()) }),
     guarded: (check, cursor) => helperInput({ ...o, own, check, cursor }),
     letGo() { const h = o.helper(); if (h) for (const ev of [...held.values()].reverse()) h.send('inject', { ev }); held.clear(); },
     guard: () => { helper(); }, // throws when input isn't possible now (sharing in use, someone at it)
