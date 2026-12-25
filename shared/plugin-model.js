@@ -21,7 +21,8 @@
 
   // risk: how it's shown when a plugin asks for it. enforced: false where the host can't stop a plugin
   // that doesn't ask (a plugin runs in TwinDesk's own process): it's listed so people know. firstParty:
-  // only plugins that come with TwinDesk get it (the screen, later input): never one added by hand.
+  // only plugins that come with TwinDesk get it (the screen): never one added by hand. ask: an added one gets nothing of it
+  // before the person says yes (shared/plugin-asks.js); a bundled one has its own switches.
   const CAPS = {
     peer: { label: 'Talk to this plugin on your other devices', risk: 'low', enforced: true },
     remote: { label: 'Be used from your other computers: only the ones you allow', risk: 'medium', enforced: true },
@@ -34,7 +35,7 @@
     net: { label: 'Use the network', risk: 'medium', enforced: false },
     exec: { label: 'Run programs on this computer', risk: 'high', enforced: false },
     screen: { label: 'See this computer’s screen', risk: 'high', enforced: true, firstParty: true },
-    input: { label: 'Move the pointer, click and type on this computer', risk: 'high', enforced: true, firstParty: true },
+    input: { label: 'Move the pointer, click and type on this computer', risk: 'high', enforced: true, ask: true },
     windows: { label: 'See, move and close this computer’s windows, and open apps', risk: 'high', enforced: true, firstParty: true },
     accessibility: { label: 'Read and use the controls of this computer’s apps (buttons, fields, menus)', risk: 'high', enforced: true, firstParty: true },
     power: { label: 'Keep this computer awake, hear when it locks, and lock it', risk: 'medium', enforced: true, firstParty: true },

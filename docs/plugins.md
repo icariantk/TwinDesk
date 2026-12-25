@@ -98,7 +98,7 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | `localApi` | its `ctx.handle()` ops answer `POST /v1/plugins/<id>/<op>` | ✓ | ✓ | ✓ | — |
 | `net` | declared only: the network through Node | ✓ | ✓ | ✓ | — |
 | `exec` | declared only: running programs through Node | ✓ | ✓ | ✓ | — |
-| `input` | `ctx.input`: `move`, `click`, `drag`, `wheel`, `keys`, `type`, `releaseAll` (desktop points) — **only plugins that come with TwinDesk**; refused while mouse and keyboard sharing drives or is driven here, or someone used this computer's own mouse or keyboard in the last second | — (not yet) | ✓ | ✓ (Wayland: no `type`) | — |
+| `input` | `ctx.input`: `move`, `click`, `drag`, `wheel`, `keys`, `type`, `releaseAll` (desktop points). **A plugin you add asks first** ([Asking first](#asking-first)); one that comes with TwinDesk has its own switches. Refused while mouse and keyboard sharing drives or is driven here, or someone used this computer's own mouse or keyboard in the last second | — (not yet) | ✓ | ✓ (Wayland: no `type`) | — |
 | `windows` | `ctx.windows`: `list`, `front`, `focus`, `place`, `close`, `launch` — **only plugins that come with TwinDesk** | — (not yet) | ✓ | ✓ (X11) | — |
 | `accessibility` | `ctx.ui`: `tree(windowId)`, `at(x, y)`, `act(rid, action, value)`, `status()` / `enable(on)` (Linux) — the controls of apps (UI Automation, the Mac's accessibility, AT-SPI) — **only plugins that come with TwinDesk**; `act` refused as input is | ✓ | ✓ | ✓ (AT-SPI with python3 and PyGObject; no positions on Wayland) | — |
 | `screen` | `ctx.screen.displays()`, `.capture({display, rect, maxSide, format})`; `ctx.image.size()`, `.diff()` — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ (Wayland: an installed tool, every display in one picture) | — |
@@ -117,8 +117,40 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | `helper` | `ctx.helper.request(op, args, ms)`: one of TwinDesk's native helper's ops, only those the manifest's `helper` names — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ | — |
 | `shell` | `ctx.shell`: `run(file, args)` → stdout (no shell); `admin(script)` → `sh -c` as root after the system's password prompt (Linux: pkexec, Mac: osascript), rejects `cancelled` when declined; `ps(file.ps1, params, {admin})` (Windows: a script of its own folder, elevated with one UAC prompt) — **only plugins that come with TwinDesk** (shared/plugin-shell.js) | ✓ | ✓ | ✓ | — |
 
-A capability marked first-party (`screen`, `input`, `windows`, `accessibility`, `power`, `messages`, `shell`, `helper`, `electron`, `hooks`, `app`, `settings`) is never given to a plugin added
+A capability marked first-party (`screen`, `windows`, `accessibility`, `power`, `messages`, `shell`, `helper`, `electron`, `hooks`, `app`, `settings`) is never given to a plugin added
 by hand, whatever it asks: the Plugins page says "Only plugins that come with TwinDesk can use: screen".
+
+### Asking first
+
+`input` gives an added plugin nothing until the person at the computer says yes (`ask` in `CAPS`, `shared/plugin-asks.js`).
+Its first call opens TwinDesk's own question: **Deny**, **Allow once** (that one call), **For an hour**, **Always allow**. The
+answer can be changed or taken back at any time under Permissions, with the plugin on the Plugins page or on its own page.
+
+```js
+await ctx.input.click(400, 300, { why: 'To press Play in your music app' }); // also button: 'right', count: 2
+await ctx.input.keys('Ctrl+S');
+await ctx.input.type('Hello');
+```
+
+| Call | |
+|---|---|
+| `move(x, y, {why})` `click(x, y, {button, count, why})` `drag(x0, y0, x1, y1, {button, why})` | desktop points; not on the Mac yet |
+| `wheel(dx, dy, {why})` | lines, at most 100 |
+| `keys('Ctrl+S', {why})` | pressed together, then let go |
+| `type(text, {why})` | at most 20000 characters; not on Wayland |
+| `can()` | `{pointer, keys, type, why}`: what this computer can do, and why not now |
+| `allowed()` `onAllowed(fn(how))` | `'ask'`, `'hour'`, `'always'` or `'no'`; `fn` hears it change, an hour's end too |
+
+- Each call is a promise. It throws `not allowed` after a no, and for 30 seconds after one there is no new question.
+- `why` is shown as the plugin's reason, in 200 characters at most. The rest of the question is TwinDesk's.
+- **Never on TwinDesk itself:** calls throw while one of its windows has the focus or a question is open, and for a point
+  where one of its windows is. Otherwise a plugin allowed once could press Always allow. Wayland doesn't say where windows
+  are, so there the pointer is refused while any window of TwinDesk's is open.
+- After a yes it waits (at most 10 seconds) until the person's hands are off the mouse and keyboard and TwinDesk's window is
+  no longer in front, so there is time to go to the app it's for.
+- Taking the permission back or turning the plugin off stops an action halfway, and lets go of what it held down.
+- Plugins run inside TwinDesk with Node's full access, so this keeps an honest plugin to what you allowed. It isn't a sandbox
+  against a hostile one.
 
 The systems and their capabilities are `SYSTEMS` in `shared/plugin-model.js`. A plugin that needs
 something a system doesn't give says so on the Plugins page and can't be switched on there. Phones,

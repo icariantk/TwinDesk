@@ -72,6 +72,7 @@ const MIN_EVERY_MS = 250;
 const PIECE = 128 * 1024; // bytes of an answer's binary part in one message
 const HIGH_WATER = 512 * 1024; // queued on a socket: the next piece waits
 const BLE_BIN_MAX = 64 * 1024; // through Bluetooth, binary answers at most this big
+const { PluginAsks } = require('./plugin-asks.js');
 const HOUR_MS = 3600e3;
 const USE_MS = 30000; // a device that used a remote tool this recently is using the plugin here now
 const NOTE_MS = 5 * 60e3; // a device that starts using a plugin after this long: a notification here
@@ -195,6 +196,8 @@ class PluginHost {
     this.onLooks = null; // the themes of the plugins that are on changed
     this.shop = null; // the plugin store (shared/plugin-shop.js), from start()
     this.cfg = this._load();
+    // What an added plugin has to be allowed first (its mouse and keyboard): the person's answers are cfg.may.
+    this.may = new PluginAsks({ all: () => this.cfg.may, save: () => this._save(), ask: () => this.services.allow || null, push: () => this.push(), log: (...a) => this.log(...a) });
     // Shortcuts (shared/plugin-shortcuts.js): the running plugins' manifest shortcuts and the app's own, one list.
     this.shortcuts = new Shortcuts({
       gs: services.globalShortcut || null,
@@ -680,6 +683,7 @@ class PluginHost {
       if (p.m.shortcuts.length) this._syncShortcuts();
       this._ends(p);
       this._accessEnds(p);
+      this.may.start(p);
       this._ui(p.m.id);
       return true;
     } catch (e) {
@@ -719,6 +723,7 @@ class PluginHost {
     p.live = null;
     clearTimeout(live.ends);
     clearTimeout(live.accessEnds);
+    this.may.stop(live);
     for (const t of live.timers) { clearTimeout(t); clearInterval(t); }
     for (const fn of live.stops.reverse()) { try { fn(); } catch (e) { this.log(`[plugins] ${p.m.id} stop: ${errText(e)}`); } }
     for (const [q, a] of this.asks) if (a.plugin === p.m.id) { this.asks.delete(q); clearTimeout(a.timer); a.reject(new Error('plugin stopped')); }
@@ -862,7 +867,10 @@ class PluginHost {
       };
       if (this.services.image) ctx.image = this.services.image;
     }
-    if (can('input') && this.services.input) ctx.input = this.services.input;
+    if (can('input') && this.services.input) {
+      if (p.m.bundled) ctx.input = this.services.input;
+      else if (this.services.askedInput) ctx.input = this.services.askedInput(this.may.api(p));
+    }
     if (can('windows') && this.services.windows) ctx.windows = this.services.windows;
     if (can('accessibility') && this.services.ui) Object.assign(ctx.ui, this.services.ui); // tree, at, act … beside the places it draws
     if (can('clipboard') && this.services.clipboard) ctx.clipboard = { read: () => this.services.clipboard.read(), write: (text) => this.services.clipboard.write(String(text || '').slice(0, 1e6)) };
@@ -1270,7 +1278,7 @@ class PluginHost {
     this._save();
     if (p.live) for (const fn of p.live.onRevoke) this._safe(p, fn);
     this._revoked(p, had);
-    if (p.fit.granted.includes('input') && this.services.input) this._safe(p, () => this.services.input.releaseAll()); // nothing left held down
+    if (p.m.bundled && p.fit.granted.includes('input') && this.services.input) this._safe(p, () => this.services.input.releaseAll()); // nothing left held down
     this.log(`[plugins] ${p.m.id}: stopped, every device's permission taken back`);
     if (this.indicator) this.indicator.update();
     this.push();
@@ -1437,6 +1445,7 @@ class PluginHost {
         return { ok: true };
       }
       case 'allow': return { ok: !!p && this.allow(p.m.id, a.device, a.how) }; // its Other computers: always | hour | no
+      case 'may': return { ok: !!p && this.may.set(p, a.cap, a.how) }; // its Permissions: ask | hour | always | no
       case 'theme': // Use, on a theme
         if (!this.looks().some((x) => x.id === a.theme) || !this.services.useTheme) return { ok: false };
         await this.services.useTheme(a.theme);
@@ -1741,6 +1750,7 @@ class PluginHost {
     delete this.cfg.settings[p.m.id];
     delete this.cfg.grants[p.m.id];
     delete this.cfg.access[p.m.id];
+    delete this.cfg.may[p.m.id];
     delete this.cfg.grantFor[p.m.id];
     delete this.cfg.secrets[p.m.id];
     if (this.cfg.store.plugins[p.m.id]) {
@@ -1772,6 +1782,7 @@ class PluginHost {
         ...(p.files ? { programs: p.files.programs, unasked: FileTypes.runsPrograms(p.files) && !FileTypes.asksExec(p.m) } : {}),
         ...(this._offers(p) ? this._remoteView(p) : {}),
         ...(this._accessView(p) ? { access: this._accessView(p) } : {}),
+        ...(this.may.view(p) ? { may: this.may.view(p) } : {}),
         ...(p.m.contributes ? { adds: { pages: p.m.contributes.pages.map((x) => M.tabId(p.m.id, x.id)), themes: (p.m.contributes.themes || []).map((x) => ({ id: `${p.m.id}/${x.id}`, name: x.name })) } } : {}),
       });
     }
@@ -1866,7 +1877,7 @@ class PluginHost {
   // ---- plugins-host.json ----
 
   _load() {
-    const none = () => ({ on: {}, enabled: {}, settings: {}, grants: {}, grantFor: {}, shortcuts: {}, installs: {}, access: {}, secrets: {}, store: { plugins: {}, serial: 0 } });
+    const none = () => ({ on: {}, enabled: {}, settings: {}, grants: {}, grantFor: {}, shortcuts: {}, installs: {}, access: {}, may: {}, secrets: {}, store: { plugins: {}, serial: 0 } });
     if (!this.dataDir) return none();
     const file = path.join(this.dataDir, FILE);
     let text = null;
@@ -1959,7 +1970,7 @@ class PluginHost {
       const from = (v && v.store) || {};
       const store = { plugins: {}, serial: Number.isSafeInteger(from.serial) && from.serial > 0 ? from.serial : 0 };
       for (const [k, x] of Object.entries(from.plugins || {})) if (M.ID.test(k) && typeof x === 'string') store.plugins[k] = x.slice(0, 40);
-      return { on, enabled, settings, grants, grantFor, shortcuts, installs, access, secrets, store };
+      return { on, enabled, settings, grants, grantFor, shortcuts, installs, access, may: PluginAsks.clean(v && v.may), secrets, store };
     }
   }
 
@@ -2152,7 +2163,14 @@ function upstreamServices(host, o, getWin) {
       return { ok: true, restart: false };
     },
   };
+  let input = null;
   Object.assign(host.services, {
+    allow: (id, name, cap, q) => theWindows().allow(id, name, cap, q),
+    askedInput: (h) => {
+      const I = require('./plugin-input-ask.js');
+      input ||= new I.PluginInput({ input: host.services.input, own: I.ownWindows(require('electron'), () => windows) });
+      return input.api(h);
+    },
     v2: (cap, h) => {
       services ||= new (require('./plugin-services.js').PluginServices)({ system: o.system, deps, net: () => host.net || host.soon, windows: theWindows, plugins: () => theirs, runs: (id) => host.running(id), ask: (id, op, args) => host.call(id, op, args), own: { get: (id, key) => host.setting(id, key), set: (id, key, v) => host.setSetting(id, key, v) }, log: host.log });
       return services.v2(cap, h);
