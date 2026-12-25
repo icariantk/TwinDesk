@@ -12,7 +12,7 @@ const ACTIONS = [
   'connectAddress', 'pairWith', 'selectPeer', 'iosScreen', 'forgetPeer', 'confirmGuestCode', 'cancelGuestPair', 'forgetHost',
   'refreshDiscovery', 'copyText', 'allowPermission', 'skipSetup', 'connectPhone', 'disconnectPhone', 'setPhone',
   'phonePair', 'phonePick', 'phoneScreen', 'phoneCamera', 'takePhoto', 'scanDocument', 'phoneOpenApp', 'phoneCloseView', 'phoneScreenAct', 'phoneRetry', 'phoneInstallFull',
-  'phoneAppMenu', 'deviceDo', 'setOverview', 'setChats', 'notifReply', 'adbQr', 'setUpdates', 'skipUpdate', 'unskipUpdate', 'checkUpdates', 'openUpdate',
+  'phoneAppMenu', 'deviceDo', 'setChats', 'notifReply', 'adbQr', 'setUpdates', 'skipUpdate', 'unskipUpdate', 'checkUpdates', 'openUpdate',
   'showFileShelf',
   'openLink', 'setLayoutCell', 'moveOnMap', 'resetMap', 'setMapSkip', 'setMapWhole', 'removeFromLayout', 'disconnect', 'connectAgain', 'setNet', 'netJoinHotspot',
   'netCancel', 'netWifi', 'hub',
@@ -48,6 +48,7 @@ api.onPlugin = (fn) => ipcRenderer.on('plugin-event', (_e, x) => fn(x)); // a bu
 api.soundRoute = (o) => ipcRenderer.invoke('soundRoute', o); // Audio › the mixer
 api.soundSpeakers = (l) => ipcRenderer.invoke('soundSpeakers', l); // this Mac's speakers, for every device's mixer
 api.soundOwn = (v) => ipcRenderer.invoke('soundOwn', v); // This Mac: System default or Choose devices
+api.pcMedia = (o) => ipcRenderer.invoke('pcMedia', o);
 api.soundVolume = (level) => ipcRenderer.invoke('soundVolume', level); // its sound, Bluetooth and display pickers
 api.debugAsk = (to, op, args) => ipcRenderer.invoke('debugAsk', to, op, args); // Debug: ask a device of the mesh (or 'self')
 api.setDebug = (o) => ipcRenderer.invoke('setDebug', o); // Debug › This computer: who may debug it, Allow any command

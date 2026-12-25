@@ -9,7 +9,7 @@ UI.phoneAudioCard = () => {
   const t = (...args) => typeof I18n === 'undefined' ? args[0] : I18n.t(...args);
   const { api } = UI;
   // Play phone sound here (Audio's switch): Auto, Full (ADB) or Limited (Native, shared/phonemodes.js).
-  const soundVia = UI.segmented([{ value: 'auto', label: t('Auto') }, { value: 'adb', label: t('Full (ADB)') }, { value: 'native', label: t('Limited') }], (v) => api.setPhone({ soundVia: v }));
+  const soundVia = UI.segmented([{ value: 'auto', icon: 'refresh', label: t('Auto') }, { value: 'adb', icon: 'terminal', label: t('Full (ADB)') }, { value: 'native', icon: 'phone', label: t('Limited') }], (v) => api.setPhone({ soundVia: v }));
   const viaRow = UI.row(t('Phone sound goes through'), '', [soundVia.el]);
   const media = UI.phoneMediaRows ? UI.phoneMediaRows() : null; // the Phone media plugin's
   const card = UI.card('{name}', [viaRow, ...(media ? media.rows : [])]);

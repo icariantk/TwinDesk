@@ -124,10 +124,10 @@ const MAIN = (word) => `exports.activate = (ctx) => {
     assert.strictEqual((await ok('plugin_check', { id: 'framed' })).ok, true);
 
     // A plugin added by hand can't have first-party capabilities.
-    await ok('plugin_write', { id: 'peek', file: 'twindesk-plugin.json', text: JSON.stringify({ ...MANIFEST, id: 'peek', name: 'Peek', needs: ['screen'] }) });
+    await ok('plugin_write', { id: 'peek', file: 'twindesk-plugin.json', text: JSON.stringify({ ...MANIFEST, id: 'peek', name: 'Peek', needs: ['windows'] }) });
     await ok('plugin_write', { id: 'peek', file: 'main.js', text: MAIN('x') });
     c = await ok('plugin_check', { id: 'peek' });
-    assert.ok(!c.ok && c.problems.some((x) => /Only plugins that come with TwinDesk can use: screen/.test(x)), c.problems.join(' | '));
+    assert.ok(!c.ok && c.problems.some((x) => /Only plugins that come with TwinDesk can use: windows/.test(x)), c.problems.join(' | '));
     await ok('plugin_write', { id: 'other', file: 'twindesk-plugin.json', text: JSON.stringify(MANIFEST) });
     assert.ok((await ok('plugin_check', { id: 'other' })).problems.some((x) => /says id hello, but its folder is other/.test(x)));
 

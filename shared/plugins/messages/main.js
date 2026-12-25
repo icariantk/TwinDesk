@@ -6,6 +6,7 @@
 // What only the app has, served by each main (ctx.app 'phoneLink'):
 //   link()     the phone's session as Calls and Messages have it
 //   policy()   hub.policy again: the phone told whether to offer its texts (the phoneMessages hook)
+//   overAdb()  {adb, serial()}: the phone over wireless debugging or the cable (a conversation marked or deleted there)
 // The Phone hub asks it: phoneMessages() (hub.policy's messages: the phone sends texts only while this runs).
 // The page (./ui.js, the app's Messages page as it was) asks through 'ask' and hears the phone's answers through
 // ctx.toWindow; 'seen' when it's looked at. Turned off: the page goes and the phone stops sending texts.
@@ -84,7 +85,23 @@ exports.activate = async (ctx, o = {}) => {
     if (phone() && app.policy) app.policy(); // the phone stops sending texts
   });
 
-  ctx.state(() => ({ unread }));
+  // The phone over wireless debugging or the cable, for what only its shell may do; null when it isn't there.
+  const overAdb = () => {
+    const r = app.overAdb && app.overAdb(), c = phone();
+    const serial = r && c && c.os === 'android' && r.adb && r.adb.available ? r.serial() : null;
+    return serial ? { adb: r.adb, serial } : null;
+  };
+  ctx.state(() => ({ unread, manage: !!overAdb() }));
+  // A conversation marked or deleted on the phone itself (./smsmanage.js): {a: 'read'|'unread'|'delete', id}. The page
+  // hears how it went as 'sms.managed'.
+  ctx.handle('text', async (r) => {
+    const a = str(r && r.a, 10), id = str(r && r.id, 20);
+    if (!['read', 'unread', 'delete'].includes(a) || !id || !on() || !phone()) return false;
+    const to = overAdb() || {};
+    const done = await (o.manage || require('./smsmanage.js').manage)(to.adb, to.serial, a, id).catch(() => ({ ok: false, error: 'Not done' }));
+    if (!stopped) ctx.toWindow({ t: 'sms.managed', a, id, ...done });
+    return !!done.ok;
+  });
   // The page: {t: 'sms.*', …}, to the phone (only while Messages is on and a phone is there).
   ctx.handle('ask', (m) => {
     const out = ask(m);

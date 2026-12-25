@@ -95,7 +95,7 @@ UI.tab({
       refresh.disabled = true;
       refresh.textContent = t('Looking…');
       setTimeout(() => { refresh.disabled = false; refresh.textContent = t('Refresh'); }, 1500);
-    }, 'small');
+    }, 'small grow');
 
     // ---- a connected phone's wireless debugging (shared/ui-adb.js) and pairing by QR code (shared/ui-qrpair.js) ----
     const adb = UI.adbCard();
@@ -375,8 +375,8 @@ UI.tab({
           route ? route.select : null,
           ...pa.buttons,
           // Switch to it: whatever the session is now, it ends (paired, and nearby to be reached).
-          !online && x.connect ? UI.button(live ? t('Switch') : t('Connect'), x.connect, 'small') : null,
-          UI.button(t('Forget'), x.forget, 'small'),
+          !online && x.connect ? UI.button(live ? t('Switch') : t('Connect'), x.connect, 'small grow') : null,
+          UI.button(t('Forget'), x.forget, 'small grow'),
         ], { literal: true });
         if (route && route.missed) r.hint.classList.add('bad');
         r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(x) : x.os));

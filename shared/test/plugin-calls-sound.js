@@ -193,7 +193,7 @@ async function merged() {
   Hooks.serve('phoneLink', { link: () => link, policy() {}, callSound: () => ({ make }) });
   const c = context({ hub: { calls: true, callAudio: true } });
   await require('../plugins/calls/main.js').activate(c.ctx);
-  assert.deepStrictEqual(Object.keys(c.page().sound).sort(), ['audio', 'btSettings', 'can', 'device', 'limit', 'pairWatch', 'store']);
+  assert.deepStrictEqual(Object.keys(c.page().sound).sort(), ['audio', 'btSettings', 'can', 'device', 'limit', 'link', 'pairWatch', 'store']);
   assert.strictEqual(c.page().sound.can, true);
   assert.strictEqual(typeof c.handlers.sound, 'function', 'its actions: Calls’ sound');
   assert.strictEqual(c.handlers.sound({ a: 'connect' }), undefined, 'no phone: nothing to connect');

@@ -46,6 +46,7 @@ and every `ctx.onStop` function, clears its timers and forgets its handlers.
 | `network` | `ctx.network`: `interfaces()`, `address()`, `macs()` | ✓ | ✓ | ✓ |
 | `deck` | `ctx.deck`: `kind(k, {run, after})`, `state(key, {want, get})`, `widget(what, {run})`, `caps(fn)`, `refresh()` | ✓ | ✓ | ✓ |
 | `input` | `ctx.input` (this fork, 3.4.2-fork.2): `move`, `click`, `drag`, `wheel`, `keys`, `type`, each a promise with `{why}`; `can()`, `allowed()`, `onAllowed(fn)`. The person is asked at the first call; it throws `not allowed` after a no, and never works on TwinDesk's own windows | keys, wheel, `type` | ✓ | ✓ (Wayland: no `type`) |
+| `screen` | `ctx.screen` (3.5.0): `capture({display, rect, maxSide, maxBytes, format, quality, why})`, `displays()`, `why()`, `allowed()`, `onAllowed(fn)`. The person is asked at the first picture; it throws `not allowed` after a no | ✓ | ✓ (Screen Recording) | ✓ (Wayland: with spectacle, grim or gnome-screenshot) |
 | `tray` | `ctx.tray.items(fn() → [{label, click}])`: items in TwinDesk's tray menu | ✓ | ✓ | ✓ |
 
 ## Upstream's capabilities (TwinDesk 3.4.0, any plugin)
@@ -76,7 +77,7 @@ A plugin with only `contributes.themes` runs no code.
 `ready(name)`: what only the app's main has), `hooks` (`ctx.hooks.provide(name, fn)`), `settings`
 (`ctx.appSettings(section)`: a section of the app's own settings), `pairs` (Multi-device's per-pair
 switches), `electron`, `helper` (`ctx.helper.request(op, args, ms)`), `shell` (`run`, `admin`, `ps`),
-`screen`, `windows`, `accessibility`, `power`, `plugins` (`ctx.plugins`: the person's own plugins
+`windows`, `accessibility`, `power`, `plugins` (`ctx.plugins`: the person's own plugins
 checked, loaded afresh and switched, for the Agent making them). Never given to a plugin added by hand.
 See reference/bundled.md.
 

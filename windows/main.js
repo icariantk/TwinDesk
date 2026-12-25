@@ -1067,6 +1067,9 @@ function setupHub(pl) {
     }),
     // Calls' sound (shared/plugins/calls/sound.js): this computer as the phone's hands-free over Bluetooth (callaudio.js), its
     // Bluetooth settings for pairing, what it can't do and the Microsoft Store's build (none there).
+    // The phone over wireless debugging or the cable: a call's sound over TwinDesk's connection (Calls), a conversation
+    // marked or deleted there (Messages).
+    overAdb: () => ({ adb: phone && phone.bridge.adb, serial: () => { const b = phone && phone.bridge; return (b && b.state === 'ready' && b.serial) || null; } }),
     callSound: () => ({
       make: Store.STORE ? null : (opts) => require('./callaudio.js').create({ helper, ...opts }),
       btSettings: () => shell.openExternal('ms-settings:bluetooth').catch(() => {}),
@@ -1751,7 +1754,7 @@ function createMainWindow(tab) {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), plugins: plugins ? plugins.pageQuery() : '', off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), plugins: plugins ? plugins.pageQuery() : '', off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
   const win = mainWin;
   let shown = false;
   const show = () => {

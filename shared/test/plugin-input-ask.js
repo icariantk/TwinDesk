@@ -22,7 +22,7 @@ const HOUR = 3600e3;
   // ---- the manifest ----
   const raw = { id: 'hand', name: 'Hand', version: '1.0.0', main: 'main.js', needs: ['input'] };
   for (const s of M.PLATFORMS) assert.ok(M.fit(M.manifest(raw).m, s, '3.4.2').ok, `an added plugin may ask for it on ${s}`);
-  assert.strictEqual(M.fit(M.manifest({ ...raw, needs: ['screen'] }).m, 'win', '3.4.2').ok, false, 'the screen is still not for added ones');
+  assert.strictEqual(M.fit(M.manifest({ ...raw, needs: ['windows'] }).m, 'win', '3.4.2').ok, false, 'the windows are still not for added ones');
 
   // ---- the host ----
   const sent = [];
@@ -240,7 +240,7 @@ const HOUR = 3600e3;
   host.stopAll();
 
   // ---- what's kept ----
-  assert.deepStrictEqual(PluginAsks.clean({ a1: { input: { how: 'always' }, screen: { how: 'always' }, nope: { how: 'always' } }, b1: { input: { how: 'yes' } }, c1: { input: { how: 'hour', until: 'x' } }, 'Bad id': { input: { how: 'always' } } }), { a1: { input: { how: 'always', until: 0 } }, c1: { input: { how: 'hour', until: 0 } } });
+  assert.deepStrictEqual(PluginAsks.clean({ a1: { input: { how: 'always' }, windows: { how: 'always' }, nope: { how: 'always' } }, b1: { input: { how: 'yes' } }, c1: { input: { how: 'hour', until: 'x' } }, 'Bad id': { input: { how: 'always' } } }), { a1: { input: { how: 'always', until: 0 } }, c1: { input: { how: 'hour', until: 0 } } });
   assert.deepStrictEqual(PluginAsks.clean(null), {});
 
   // ---- TwinDesk's windows ----

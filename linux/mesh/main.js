@@ -614,8 +614,10 @@ function start() {
   // Apps from this computer and Move windows: a PcApps per device, each on its own link and sender
   // (shared/papps-mesh.js pcAppsSet), so windows go to several devices at once and each lists and opens this
   // computer's apps itself (#313).
-  if (process.env.XDG_SESSION_TYPE === 'wayland' && require('fs').existsSync(path.join(__dirname, '../kde/kde-capture'))) { // built apart (kde/build.sh): not there, nothing is loaded
+  if (require('../../shared/edition.js').fullKvm() && process.env.XDG_SESSION_TYPE === 'wayland' &&
+      require('fs').existsSync(path.join(__dirname, '../kde/kde-capture'))) { // built apart (kde/build.sh): not there, nothing is loaded
     kdeMoves = require('../kde/moves').create({
+      window: () => mainWin,
       kvm, helper, settings: appsSettings, apps: () => pcApps, peers: () => peerApps, onChange: pushState,
     });
   }
@@ -1254,6 +1256,9 @@ function setupHub(pl) {
     }),
     // Calls' sound (shared/plugins/calls/sound.js): this computer as the phone's hands-free over Bluetooth (callaudio.js), its
     // Bluetooth settings for pairing.
+    // The phone over wireless debugging or the cable: a call's sound over TwinDesk's connection (Calls), a conversation
+    // marked or deleted there (Messages).
+    overAdb: () => ({ adb: phone && phone.bridge.adb, serial: () => { const b = phone && phone.bridge; const c = b && b.server && b.server.current; return (b && b.state === 'ready' && c && hubLinkOf().current && c.deviceId === hubLinkOf().current.deviceId && b.serial) || null; } }),
     callSound: () => ({
       make: (opts) => require('../callaudio.js').create({ helper, ...opts }),
       btSettings: openBluetoothSettings,
@@ -1850,7 +1855,8 @@ function buildState() {
       unit: (id) => Hooks.call('terminalUnit', id) || null, // the Terminal plugin's (none while it's off)
     }),
     apps: link.peerOs === P.OS.MAC ? apps.view() : peerApps.view(), // a PC's or Linux computer's apps come through peerapps.js
-    pcApps: { ...pcApps.view(), kdeMoves: !!kdeMoves, kdeError: kdeMoves?.error || '' },
+    pcApps: { ...pcApps.view(), kdeMoves: !!kdeMoves?.component.ready,
+      kwin: kdeMoves?.component.view(), kdeError: kdeMoves?.error || '' },
     macApps: settings.macApps,
     notifs: { ...settings.notifs, ...notifs.view() },
     adbQr: adbQrState, // wireless debugging's pairing QR code (shared/ui-adbqr.js)

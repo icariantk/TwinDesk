@@ -300,6 +300,7 @@
           // Selected, and greyed out (it can't run here), said as well as shown.
           attrs: { tabindex: '0', role: 'button', 'aria-pressed': String(tl.id === selId), 'aria-label': [tl.label || t(C.name(tl.action, platform)), runs(tl.action) ? '' : t('Not on this computer')].filter(Boolean).join(', ') },
         });
+        n.title = tl.label || t(C.name(tl.action, platform));
         n.style.gridArea = `${tl.y + 1} / ${tl.x + 1} / span ${tl.h} / span ${tl.w}`;
         n.style.setProperty('--tile', tl.color);
         n.classList.toggle('widget', tl.action.k === 'widget');
@@ -947,7 +948,7 @@
           b.onclick = () => change(() => { L.look = { ...v }; });
           return b;
         }));
-        const style = UI.segmented(M.STYLES.map((v) => ({ value: v, label: { solid: t('Solid'), glass: t('Glass'), outline: t('Outline') }[v] })), (v) => change(() => { L.look.style = v; }));
+        const style = UI.pictures(M.STYLES.map((v) => ({ value: v, label: { solid: t('Solid'), glass: t('Glass'), outline: t('Outline') }[v] })), (v) => change(() => { L.look.style = v; }), t('Style'));
         style.set(lk.style);
         const slider = (key, min, max, step, fmt) => {
           const sl = UI.slider({ min, max, step, format: fmt }, (v) => change(() => { L.look[key] = v; }));
@@ -988,8 +989,18 @@
         const tpl = { media: t('Media'), dev: t('Development'), gaming: t('Gaming'), stream: t('Streaming') };
         const s = space();
         const tiles = s.kind === 'tiles';
-        const templates = el('div', { class: 'deck-templates' }, M.TEMPLATES.map((id) => {
-          const b = UI.button(tpl[id], () => change(() => {
+        // Each as it will be: its own tiles, drawn small.
+        const sketch = (id) => {
+          const p = M.template(id, 'landscape', { mixer: caps.mixer !== false });
+          const w = Math.max(...p.tiles.map((x) => x.x + x.w));
+          const h = Math.max(...p.tiles.map((x) => x.y + x.h));
+          const u = Math.min(84 / w, 48 / h);
+          const at = [(96 - u * w) / 2, (60 - u * h) / 2];
+          return '<rect width="96" height="60" fill="#0c0c0e"/>' + p.tiles.map((x) => `<rect x="${at[0] + x.x * u + 0.8}" y="${at[1] + x.y * u + 0.8}" width="${x.w * u - 1.6}" height="${x.h * u - 1.6}" rx="2.2" fill="${x.color === '#2c2c2e' ? '#545458' : /^#(?!1c1c1e)[0-9a-f]{6}$/i.test(x.color) ? x.color : '#2f2f33'}"/>`).join('');
+        };
+        const templates = el('div', { class: 'picks' }, M.TEMPLATES.map((id) => {
+          const b = el('button', { class: 'pick', attrs: { type: 'button' } }, [UI.pic('', sketch(id)), el('span', { text: tpl[id] })]);
+          b.onclick = () => change(() => {
             const sp = space().kind === 'tiles' ? space() : L.spaces.find((x) => x.kind === 'tiles');
             if (!sp || sp.pages.length >= 20) return;
             const p = M.template(id, L.orient, { mixer: caps.mixer !== false });
@@ -998,7 +1009,7 @@
             spaceId = sp.id;
             pageId = p.id;
             selId = '';
-          }), 'small');
+          });
           return b;
         }));
         const save = (obj, name) => {
@@ -1038,7 +1049,7 @@
         const sp = UI.switch((v) => change(() => { L.swipe.spaces = v; }), { label: t('Three-finger swipe between spaces') });
         pg.set(L.swipe.pages);
         sp.set(L.swipe.spaces);
-        const or = UI.segmented([{ value: 'landscape', label: t('Landscape') }, { value: 'portrait', label: t('Portrait') }], (v) => change(() => { L.orient = v; }));
+        const or = UI.pictures([{ value: 'landscape', label: t('Landscape') }, { value: 'portrait', label: t('Portrait') }], (v) => change(() => { L.orient = v; }), t('Hold the phone'));
         or.set(L.orient || 'landscape');
         gestures.replaceChildren(drawLook(), drawShare(), UI.card(t('On the phone'), [
           UI.row(t('Hold the phone'), t('The Deck opens full screen this way up'), [or.el]),

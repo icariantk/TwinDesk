@@ -296,8 +296,8 @@ class PluginWindows {
   }
 
   // The words are TwinDesk's (plugin-confirm.js); `why` alone is the plugin's.
-  allow(id, name, cap, { why, signal } = {}) {
-    return this._queue(id, { name, cap, why: str(why, 200), always: true, hour: true }, ASK_MS, signal);
+  allow(id, name, cap, { why, all, signal } = {}) {
+    return this._queue(id, { name, cap, why: str(why, 200), all: all === true, always: true, hour: true }, ASK_MS, signal);
   }
 
   _queue(id, ask, ms, signal) { // signal, an AbortSignal: what it asked about is off, so the question goes too

@@ -2,9 +2,9 @@
 // The capabilities the person allows first (CAPS' ask in shared/plugin-model.js; docs/plugins.md, Asking first), for the
 // plugins added to TwinDesk: nothing of one happens before a yes at this computer. Made by shared/plugin-host.js.
 //   new PluginAsks({all() → {plugin id: {capability: {how, until}}}, save(), ask() → the question or null, push(), log})
-//     ask(id, name, cap, {why, signal}) → 'once' | 'hour' | 'always' | 'deny' (shared/plugin-windows.js allow)
+//     ask(id, name, cap, {why, all, signal}) → 'once' | 'hour' | 'always' | 'deny' (shared/plugin-windows.js allow)
 //   For a running plugin p (its p.live):
-//   api(p)               {guard(cap, {why}), allowed(cap), onAllowed(cap, fn)}, for what gives the capability. guard resolves
+//   api(p)               {guard(cap, {why, all}), allowed(cap), onAllowed(cap, fn)}, for what gives the capability. guard resolves
 //                        to {asked, check(), used()} or throws 'not allowed'; check() throws once it was taken back.
 //   set(p, cap, how)     the person's choice on the Plugins page: 'ask' | 'hour' | 'always' | 'no'
 //   view(p)              [{cap, how, until, used}], or null when it asks for none
@@ -52,7 +52,7 @@ class PluginAsks {
     };
   }
 
-  async _guard(p, live, cap, { why } = {}) {
+  async _guard(p, live, cap, { why, all } = {}) {
     const { id, name } = p.m;
     const g = this._of(live, cap);
     const no = () => { throw new Error('not allowed'); };
@@ -73,7 +73,7 @@ class PluginAsks {
     const ask = this.ask();
     if (!ask || Date.now() < g.quiet) no();
     g.abort = new AbortController();
-    g.asking = Promise.resolve().then(() => ask(id, name, cap, { why: typeof why === 'string' ? why : '', signal: g.abort.signal })).catch((e) => { this.log(`[plugins] ${id}: the question: ${(e && e.message) || e}`); return 'deny'; }).then((how) => {
+    g.asking = Promise.resolve().then(() => ask(id, name, cap, { why: typeof why === 'string' ? why : '', all: all === true, signal: g.abort.signal })).catch((e) => { this.log(`[plugins] ${id}: the question: ${(e && e.message) || e}`); return 'deny'; }).then((how) => {
       g.asking = g.abort = null;
       if (!on() || this.how(id, cap) !== 'ask') return ''; // stopped, or answered on the Plugins page meanwhile
       this.log(`[plugins] ${id}: ${cap} ${{ once: 'allowed once', hour: 'allowed for an hour', always: 'allowed' }[how] || 'not allowed'}`);

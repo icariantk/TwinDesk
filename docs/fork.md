@@ -16,8 +16,8 @@ features moved into plugins, the Agent and Computer use. It has to go on working
 
 1. `git fetch origin && git push fork origin/main:main`: a plain push. If it's refused, something was committed to
    `main`: move it to a branch of its own first, don't force it.
-2. `git switch -c merge-<version> fork/twindesk-plugins && git merge main`, soon after each upstream release. A merge, not
-   a rebase: it keeps what was solved before.
+2. `git switch -c merge-<version> fork/twindesk-plugins && git merge main`, soon after each upstream release, or before it
+   (3.5.0-fork.1 is upstream's 2dfda739, ahead of its 3.5.0). A merge, not a rebase: it keeps what was solved before.
 3. Conflicts:
    - ours is the base: `shared/plugin-host.js`, `plugin-model.js`, `docs/plugins.md`, `shared/test/plugins.js`;
    - upstream's as it is: `shared/plugin-store.js`;
@@ -25,7 +25,12 @@ features moved into plugins, the Agent and Computer use. It has to go on working
      our Plugins page: its changes go there;
    - upstream's as they are, with small additions of ours: `shared/plugin-services.js` (`runs`, `hubOn`), `plugin-windows.js`,
      `plugin-control.js`, `plugin-computer.js`, `ui-live-cards.js` (a feature that's a plugin here has its state in `plugins.state`), `plugin-watch.js`, `plugin-phonewindow.js`, `plugin-rows.js`, `plugin-page-preload.js`, `plugin-confirm.*`,
-     `plugins-window.css` (the question's look);
+     `plugins-window.css` (the question's look), `plugin-screen.js` (an added plugin's `ctx.screen`; our own plugins' is
+     `shared/plugin-shots.js` here; both are asked for through `shared/plugin-asks.js`, not upstream's `grants`);
+   - upstream's files of a feature that's a plugin here, at their place in it: `callsound*` and `preload-callsound.js` in
+     `shared/plugins/calls/`, `smsmanage.js` in `shared/plugins/messages/`; `shared/callwin.js` stays out;
+   - upstream's window tests of such a feature: the plugins' window scripts and `plugins.state` put in, as
+     `shared/test/calls-window.js` does;
    - stays out: `shared/plugins-app.js`, `plugins-window.js` and `.html`, `plugins-preload.js` (a second host and its window),
      and the Plugins entry above General (`UI.pluginsWindow` in `shared/ui-arrange.js`);
    - translations: entry by entry, upstream's wording where it changed or added one.

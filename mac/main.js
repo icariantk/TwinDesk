@@ -598,7 +598,7 @@ function createWindow() {
   win.webContents.on('console-message', (e) => {
     if (e.level === 'warning' || e.level === 'error') console.log(`[window] ${e.level}: ${e.message}`);
   });
-  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), plugins: plugins ? plugins.pageQuery() : '', off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
+  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), plugins: plugins ? plugins.pageQuery() : '', off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
   win.once('ready-to-show', showWindow);
   // In the Dock and ⌘-Tab only while the window is open; menu bar only otherwise.
   const w = win;
@@ -1682,6 +1682,9 @@ function setupHub() {
   peer.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
   // The phone's session as Calls and Messages have it, for the plugins (Phone internet, Photo backup, Phone folders).
   Hooks.serve('phoneLink', {
+    // The phone over wireless debugging or the cable: a call's sound over TwinDesk's connection (Calls), a conversation
+    // marked or deleted there (Messages).
+    overAdb: () => ({ adb: svc && svc.phone.bridge.adb, serial: () => { const b = svc && svc.phone.bridge; return (b && b.state === 'ready' && b.serial) || null; }, askMic: () => (systemPreferences.getMediaAccessStatus('microphone') === 'granted' ? Promise.resolve(true) : systemPreferences.askForMediaAccess('microphone')) }),
     // Mount (shared/plugins/mount): the phone's storage as a drive here, made on this computer's phone.
     mount: () => ({ make: () => (svc && svc.driveMaker ? svc.driveMaker() : null) }),
     // Phone apps (shared/plugins/phone-apps): Install Apps on this computer's phone (the one picked); its windows and

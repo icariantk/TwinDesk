@@ -1323,6 +1323,9 @@ function setupHub(pl) {
     }),
     // Calls' sound (shared/plugins/calls/sound.js): this computer as the phone's hands-free over Bluetooth (callaudio.js), its
     // Bluetooth settings for pairing, what it can't do and the Microsoft Store's build (none there).
+    // The phone over wireless debugging or the cable: a call's sound over TwinDesk's connection (Calls), a conversation
+    // marked or deleted there (Messages).
+    overAdb: () => ({ adb: phone && phone.bridge.adb, serial: () => { const b = phone && phone.bridge; const c = b && b.server && b.server.current; return (b && b.state === 'ready' && c && hubLinkOf().current && c.deviceId === hubLinkOf().current.deviceId && b.serial) || null; } }),
     callSound: () => ({
       make: Store.STORE ? null : (opts) => require('../callaudio.js').create({ helper, ...opts }),
       btSettings: () => shell.openExternal('ms-settings:bluetooth').catch(() => {}),

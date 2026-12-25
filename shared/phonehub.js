@@ -191,7 +191,7 @@ class PhoneHub extends EventEmitter {
 
   // ---- from the window ----
 
-  // {do: 'set', what, on} | {do: 'opt', callAudio?, callPause?} | {do: 'ask', what}
+  // {do: 'set', what, on} | {do: 'opt', callAudio?, callVia?, callPause?} | {do: 'ask', what}
   act(r) {
     if (!r || typeof r !== 'object') return;
     const s = this.settings;
@@ -205,6 +205,7 @@ class PhoneHub extends EventEmitter {
         return this.emit('change');
       case 'opt':
         if (typeof r.callAudio === 'boolean') s.callAudio = r.callAudio; // Calls › Talk and listen here (the Calls plugin's sound)
+        if (['auto', 'bt', 'link'].includes(r.callVia)) s.callVia = r.callVia; // Calls › Call sound through (the same)
         if (typeof r.callPause === 'boolean') s.callPause = r.callPause; // Calls › Pause what plays here (the Calls plugin, shared/plugins/calls/callpause.js)
         this.save();
         if (this.phone) this.policy();
@@ -220,7 +221,7 @@ class PhoneHub extends EventEmitter {
   get view() {
     const s = this.settings;
     return {
-      calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callPause: !!s.callPause,
+      calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callPause: !!s.callPause, callVia: s.callVia || 'auto',
       connected: !!this.phone, name: this.phone ? this.phone.name : '',
       supported: !!this.state, // the phone app answered (an older one doesn't know these)
       perm: this.state,

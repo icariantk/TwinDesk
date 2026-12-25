@@ -294,9 +294,9 @@ UI.tab({
               : d.state === 'identity_changed' ? t('Looks different now. Forget it and pair again.')
                 : d.state === 'connecting' || d.state === 'reconnecting' ? t('Connecting…') : t('Not connected');
           const pill = d.selected ? el('span', { class: 'pill good', text: t('Selected') }) : d.connected ? el('span', { class: 'pill muted', text: t('Connected') }) : null;
-          const use = d.connected && !d.selected ? UI.button(t('Use'), () => api.setActivePeer(d.id), 'small') : null;
+          const use = d.connected && !d.selected ? UI.button(t('Use'), () => api.setActivePeer(d.id), 'small grow') : null;
           const viaPill = d.state === 'via' ? el('span', { class: 'pill muted', text: t('via {names}', { names: (d.via || []).join(', ') }) }) : null;
-          const forget = d.state === 'via' ? null : UI.button(t('Forget'), () => api.forgetPeer(d.id), 'small');
+          const forget = d.state === 'via' ? null : UI.button(t('Forget'), () => api.forgetPeer(d.id), 'small grow');
           // Cursor sharing with this device (off when the hotkey was double-tapped while it was selected, or the device said so).
           const on = d.selected ? !!(s.kvm && s.kvm.linked) : linkedMap[d.id] !== false;
           const cursor = d.connected ? UI.switch((v) => api.setLinkedFor(d.id, v), { label: t('Cursor') }) : null;
@@ -328,8 +328,8 @@ UI.tab({
           online ? el('span', { class: 'pill good', text: t('Online') }) : null,
           ...pa.buttons,
           // Switch to it: whatever the session is now, it ends (paired, and nearby to be reached).
-          !online && x.connect ? UI.button(live ? t('Switch') : t('Connect'), x.connect, 'small') : null,
-          UI.button(t('Forget'), x.forget, 'small'),
+          !online && x.connect ? UI.button(live ? t('Switch') : t('Connect'), x.connect, 'small grow') : null,
+          UI.button(t('Forget'), x.forget, 'small grow'),
         ], { literal: true });
         r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(x) : x.os));
         r.classList.add('with-ico');

@@ -34,7 +34,7 @@
     localApi: { label: 'Answer your scripts through the Local API', risk: 'medium', enforced: true },
     net: { label: 'Use the network', risk: 'medium', enforced: false },
     exec: { label: 'Run programs on this computer', risk: 'high', enforced: false },
-    screen: { label: 'See this computer’s screen', risk: 'high', enforced: true, firstParty: true },
+    screen: { label: 'See this computer’s screen, once you allow it', risk: 'high', enforced: true, since: '3.5.0', ask: true },
     input: { label: 'Move the pointer, click and type on this computer', risk: 'high', enforced: true, ask: true },
     windows: { label: 'See, move and close this computer’s windows, and open apps', risk: 'high', enforced: true, firstParty: true },
     accessibility: { label: 'Read and use the controls of this computer’s apps (buttons, fields, menus)', risk: 'high', enforced: true, firstParty: true },
