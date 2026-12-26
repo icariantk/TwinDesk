@@ -23,7 +23,7 @@ let handlerSet = false;
 function setHandler() {
   if (handlerSet) return;
   handlerSet = true;
-  session.defaultSession.setDisplayMediaRequestHandler(async (req, cb) => {
+  session.defaultSession.setDisplayMediaRequestHandler(require('../../shared/sound-extras.js').handler(async (req, cb) => { // a plugin's player's sound first
     try {
       const wc = req.frame ? webContents.fromFrame(req.frame) : null;
       const st = (wc && byCapture.get(wc.id)) || byCapture.values().next().value;
@@ -38,7 +38,7 @@ function setHandler() {
       console.error(`[stream] no capture source: ${e.message}`);
       cb({});
     }
-  });
+  }));
   // Chromium gave no sound (capture.js): that window's Stream takes the helper's capture instead.
   ipcMain.handle('capture:helperAudio', (e) => {
     const st = byCapture.get(e.sender.id);

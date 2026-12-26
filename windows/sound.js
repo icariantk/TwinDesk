@@ -7,6 +7,7 @@ const { BrowserWindow, ipcMain, session, desktopCapturer } = require('electron')
 const path = require('path');
 const P = require('../shared/protocol.js');
 const { Routes } = require('../shared/sound-route.js');
+const Extras = require('../shared/sound-extras.js');
 const syscap = require('./syscapture');
 
 let capNames = 0;
@@ -35,6 +36,7 @@ class Sound {
       save: opts.save || (() => {}), onChange: () => this.onChange(), receiving: () => this.status.receiving,
     });
     this.saidSync = null; // Keep speakers in sync, as last said to it while sending
+    this.extras = Extras.feed({ win: () => this.win && !this.win.isDestroyed() && this.win.webContents, send: (m) => this._toWin(m) }); // a plugin's player, sent with it
     this.lastApply = '';      // the last apply() decision logged
     link.on('welcome', () => { this._log('with', this._who()); this.macAccepts = false; this.apply(); this._syncAudioSticky(); this.routes.hello(); }); // our speakers, said at once (the mixer lists them before any sound)
     link.on('closed', (v) => { this._log('left', (v && v.name) || this._who()); this.macAccepts = false; this._stopSend(false); this._toWin({ t: 'stop-all' }); this.routes.reset(); this.saidSync = null; this._syncAudioSticky(); });
@@ -88,12 +90,12 @@ class Sound {
     // getDisplayMedia in the sound window → the system sound (loopback), optionally muting it here.
     // One handler for the app: in Multi-device every device's Sound sets it (shared/sound-mesh.js), and
     // the last one answers for all, so it reads the setting they share, not its own sender.
-    session.defaultSession.setDisplayMediaRequestHandler((req, cb) => {
+    session.defaultSession.setDisplayMediaRequestHandler(Extras.handler((req, cb) => {
       desktopCapturer.getSources({ types: ['screen'] }).then((s) => {
         const mute = !!this.cfg.muteLocal;
         cb({ video: s[0], audio: mute ? 'loopbackWithMute' : 'loopback' });
       }).catch(() => cb({}));
-    });
+    }));
   }
 
   get cfg() {
@@ -140,6 +142,7 @@ class Sound {
         if (this.sending !== me) { if (pcm) syscap.release(this.capName); return; }
         me.pcm = pcm;
         this._toWin({ t: 'start-send', session: me.session, ice: this._ice(), pcm });
+        if (pcm) this.extras.start(); // Chromium's capture has it already
       });
     } else if (!want && this.sending) this._stopSend(true);
     // Keep speakers in sync: said to it while we send, again when it changes.
@@ -166,6 +169,7 @@ class Sound {
     this.sending = null;
     if (was.pcm !== undefined) syscap.release(this.capName);
     this._toWin({ t: 'stop-send' });
+    this.extras.stop();
     if (tellMac) this.link.send({ t: T.AUDIO_STOP, dir: 'w2m' });
     this._syncAudioSticky();
   }

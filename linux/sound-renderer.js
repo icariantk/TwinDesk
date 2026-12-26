@@ -83,7 +83,8 @@ async function startSend(session, label, ice) {
     if (!track) throw new Error('no sound track');
     me.stream = stream;
     const pc = (me.pc = new RTCPeerConnection(ice || { iceServers: [] }));
-    pc.addTransceiver(track, { direction: 'sendonly' });
+    me.mix = window.SoundExtras.mix(track, pc.addTransceiver(track, { direction: 'sendonly' }).sender); // a plugin's player with it (shared/sound-extras.js)
+    me.mix.set(me.extras || []);
     pc.onicecandidate = (e) => e.candidate && send === me && api.send({ t: T.AUDIO_ICE, dir: 'w2m', session, candidate: e.candidate.toJSON() });
     pc.onconnectionstatechange = () => { if (send === me) { me.connected = pc.connectionState === 'connected'; report(); } };
     await pc.setLocalDescription(await pc.createOffer());
@@ -110,6 +111,7 @@ async function onAnswer(m) {
 
 function stopSend() {
   if (send) {
+    if (send.mix) send.mix.close();
     if (send.pc) send.pc.close();
     if (send.stream) send.stream.getTracks().forEach((t) => t.stop());
   }
@@ -132,6 +134,7 @@ api.on((m) => {
     case T.AUDIO_STOP: closeRecv(); break;
     case 'start-send': startSend(m.session, m.label, m.ice); break;
     case 'stop-send': stopSend(); break;
+    case 'extras': if (send) { send.extras = m.list; if (send.mix) send.mix.set(m.list); } break;
     case 'stop-all': closeRecv(); stopSend(); break;
     case 'volume': outs.volume(m.volume); break;
     case 'route': outs.route(m); break; // its speakers and sync (shared/sound-route.js)

@@ -213,6 +213,7 @@ class PluginWindows {
     const fns = { message: [], closed: [], blur: [], shown: [], hidden: [], drop: [] };
     const emit = (name, ...a) => { for (const fn of fns[name].slice()) safe(fn, ...a); };
     const can = (c) => live.m.needs.includes(c) || live.m.wants.includes(c);
+    if (o.shareSound === true) require('./sound-extras.js').add(w.webContents); // its sound goes where this computer's goes
     const mine = this._own(id, w.webContents, { extra: true, close: () => w.destroy(), closable: true, on: emit, files: can('files') });
     // Windows leaves the keyboard with a window that was hidden while it had it: handed to the app before it first.
     const hide = () => { if (process.platform === 'win32' && w.isFocused()) w.blur(); if (w.isVisible()) w.hide(); };

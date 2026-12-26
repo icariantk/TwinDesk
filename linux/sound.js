@@ -8,6 +8,7 @@ const { BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const P = require('../shared/protocol.js');
 const { Routes } = require('../shared/sound-route.js');
+const Extras = require('../shared/sound-extras.js');
 const loopback = require('./loopback');
 
 const T = P.T;
@@ -33,6 +34,7 @@ class Sound {
       save: opts.save || (() => {}), onChange: () => this.onChange(), receiving: () => this.status.receiving,
     });
     this.saidSync = null; // Keep speakers in sync, as last said to it while sending
+    this.extras = Extras.feed({ win: () => this.win && !this.win.isDestroyed() && this.win.webContents, send: (m) => this._toWin(m) }); // a plugin's player, sent with it
     this.lastApply = '';      // the last apply() decision logged
     link.on('welcome', () => { this._log('with', this._who()); this.macAccepts = false; this.apply(); this._syncAudioSticky(); this.routes.hello(); }); // our speakers, said at once (the mixer lists them before any sound)
     link.on('closed', (v) => { this._log('left', (v && v.name) || this._who()); this.macAccepts = false; this._stopSend(false); this._toWin({ t: 'stop-all' }); this.routes.reset(); this.saidSync = null; this._syncAudioSticky(); });
@@ -124,6 +126,7 @@ class Sound {
         if (this.sending !== me) return loopback.release();
         me.loop = true;
         this._toWin({ t: 'start-send', session: me.session, label, ice: this._ice() });
+        this.extras.start();
       }, (e) => {
         if (this.sending !== me) return;
         this._log('capture failed:', e.message);
@@ -154,6 +157,7 @@ class Sound {
     if (this.sending.loop) loopback.release();
     this.sending = null;
     this._toWin({ t: 'stop-send' });
+    this.extras.stop();
     if (tellMac) this.link.send({ t: T.AUDIO_STOP, dir: 'w2m' });
     this._syncAudioSticky();
   }

@@ -854,6 +854,10 @@ It opens in the middle of the display the pointer is on, unless `center` is fals
 Without a frame and with `onTop` it is a panel on the Mac: it takes the keys while the app in front stays in front.
 `corner: true` puts it at the bottom right instead of the middle, and with `focus: false` it never takes the keyboard.
 
+**One that plays**: TwinDesk's own sound isn't sent to another computer with this one's, so that what comes from there never goes back.
+`shareSound: true` makes this window's part of what is sent, wherever the person set this computer's sound to go (Audio), muted here with it.
+It may stay hidden. What another computer plays here is still never sent on, so nothing loops.
+
 **One that floats** over other apps: at an edge, round a Mac's notch, a strip that catches the pointer. Any of these makes one; it
 has no frame and may be of any size.
 
