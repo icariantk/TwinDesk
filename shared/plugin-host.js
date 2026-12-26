@@ -22,7 +22,8 @@
 // Answers may carry bytes (ctx.bin(data, buffer, mime): a screenshot), and so may questions
 // (ctx.peer.ask(to, op, data, ms, bytes): the handler gets them as its third argument), sent in pieces as
 // Debug's are (shared/meshdebug.js): at most 16 MB, the next piece only while the socket has room, not
-// through Bluetooth beyond 64 KB. A plugin's tools marked remote, and what it offers with ctx.remote.on() (the
+// through Bluetooth beyond 64 KB. Bigger ones go as files (ctx.peer.sendFile, shared/plugin-peer-files.js), to the
+// devices that say they take them (plugin.hi fl). A plugin's tools marked remote, and what it offers with ctx.remote.on() (the
 // capability remote, the same as in upstream's engine), run here for another device only if the person here
 // allowed that device (the plugin's page: Other devices), for an hour or until switched off; Stop takes every
 // grant back and tells the plugin (ctx.onRevoke, ctx.remote.onRevoke).
@@ -73,6 +74,7 @@ const PIECE = 128 * 1024; // bytes of an answer's binary part in one message
 const HIGH_WATER = 512 * 1024; // queued on a socket: the next piece waits
 const BLE_BIN_MAX = 64 * 1024; // through Bluetooth, binary answers at most this big
 const { PluginAsks } = require('./plugin-asks.js');
+const { PeerFiles } = require('./plugin-peer-files.js');
 const HOUR_MS = 3600e3;
 const USE_MS = 30000; // a device that used a remote tool this recently is using the plugin here now
 const NOTE_MS = 5 * 60e3; // a device that starts using a plugin after this long: a notification here
@@ -188,6 +190,17 @@ class PluginHost {
     this.uses = new Map(); // plugin id -> {from, op, at}: the last remote tool run here
     this.denied = new Map(); // plugin id -> {from, op, at}: the last one refused (not allowed)
     this.incoming = new Map(); // "from|plugin|q" -> a question with bytes, its pieces so far
+    this.takers = new Set(); // devices whose TwinDesk takes files for plugins (plugin.hi fl)
+    this.files = new PeerFiles({
+      send: (dev, m) => !!this.net && this.net.send(dev, m) !== false,
+      can: (dev, id) => this.takers.has(dev) && !!(this.peers.get(dev) || {})[id],
+      may: (id, dev) => this._mayUse(id, dev),
+      takes: (id, op) => { const p = this.plugins.get(id); return p && p.live && p.live.files ? p.live.files.get(op) || null : undefined; },
+      refused: (id, dev) => this._noted(id, dev),
+      ble: (dev) => !!this.net && this.net.ble(dev),
+      dir: () => this.dataDir,
+      fits: (d) => this._fits(d),
+    });
     this.wired = new Set(); // message types ctx.wire listens to on the devices' connection
     this.trails = new Map(); // plugin id -> its last log lines (ctx.plugins: why one being made failed)
     // The running ones, as shared/plugin-windows.js looks for them.
@@ -222,6 +235,8 @@ class PluginHost {
     this.net.onDown((id) => {
       this._devicesChanged(id, false);
       this.peerStates.delete(id);
+      this.takers.delete(id);
+      this.files.gone(id);
       if (!this.peers.delete(id)) return;
       this._peersChanged();
     });
@@ -259,7 +274,7 @@ class PluginHost {
 
   _sayHi(to) {
     if (!this.net) return;
-    const msg = { t: M.T.HI, v: M.API, pl: this._mine(), ps: this._states() };
+    const msg = { t: M.T.HI, v: M.API, pl: this._mine(), ps: this._states(), fl: 1 };
     for (const id of to ? [to] : this.net.ids()) this.net.send(id, msg);
   }
 
@@ -268,6 +283,7 @@ class PluginHost {
     const pl = {};
     for (const [id, v] of Object.entries(m.pl).slice(0, 200)) if (M.ID.test(id) && typeof v === 'string') pl[id] = v.slice(0, 40);
     this.peers.set(from, pl);
+    if (m.fl === 1) this.takers.add(from); else this.takers.delete(from);
     if (m.ps && typeof m.ps === 'object') {
       const ps = {};
       for (const [id, x] of Object.entries(m.ps).slice(0, 200)) {
@@ -346,6 +362,7 @@ class PluginHost {
 
   _msg(m, from) {
     if (!m || typeof m.p !== 'string' || typeof from !== 'string') return;
+    if (typeof m.f === 'string') return void this.files.message(m, from);
     if (m.r !== undefined) return void this._answered(m, from);
     if (m.x && m.q !== undefined) return void this._piece(m, from); // a question with bytes, in pieces
     this._dispatch(m, from, null);
@@ -406,7 +423,7 @@ class PluginHost {
         fn = p.live.peerOps.get(what);
         if (fn) {
           if (!this._mayUse(p.m.id, from)) {
-            if (!p.live.refused.has(from)) { p.live.refused.add(from); this.log(`[plugins] ${m.p}: ${this._nameOf(from)} isn’t allowed to use it here`); }
+            this._noted(m.p, from);
             return void fail('not allowed');
           }
           const { live } = p;
@@ -420,6 +437,14 @@ class PluginHost {
       (d) => (ask ? this._answer(from, m.p, m.q, d, may) : null),
       (e) => fail(errText(e)),
     );
+  }
+
+  // A device that isn't allowed asked: in the log, once.
+  _noted(id, from) {
+    const { live } = this.plugins.get(id) || {};
+    if (!live || live.refused.has(from)) return;
+    live.refused.add(from);
+    this.log(`[plugins] ${id}: ${this._nameOf(from)} isn’t allowed to use it here`);
   }
 
   // To one device, in order, each message only once its socket has room (big answers don't hold up
@@ -721,6 +746,8 @@ class PluginHost {
     const live = p.live;
     if (!live) return;
     p.live = null;
+    live.off = true;
+    this.files.stopped(p.m.id);
     clearTimeout(live.ends);
     clearTimeout(live.accessEnds);
     this.may.stop(live);
@@ -1063,8 +1090,10 @@ class PluginHost {
       return { t: M.T.MSG, p: id, op, d: d === undefined ? null : d };
     };
     return {
-      // Every connected device: whether it has this plugin on (has, version).
-      devices: () => (this.net ? this.net.ids() : []).map((dev) => ({ id: dev, ...this.net.info(dev), has: has(dev), version: (this.peers.get(dev) || {})[id] || '' })),
+      // Every connected device: whether it has this plugin on (has, version), and takes files for it.
+      devices: () => (this.net ? this.net.ids() : []).map((dev) => ({ id: dev, ...this.net.info(dev), has: has(dev), files: has(dev) && this.takers.has(dev), version: (this.peers.get(dev) || {})[id] || '' })),
+      // Files, of any size up to 4 GB (shared/plugin-peer-files.js).
+      ...this.files.api(id, live),
       // to: a device's id, or '*' for every device with this plugin on. → how many it went to.
       send: (to, op, d) => {
         if (!this.net || p.live !== live) return 0;
@@ -1126,7 +1155,7 @@ class PluginHost {
     return true;
   }
 
-  _peerRevoked(p, dev) { if (p.live) for (const fn of p.live.onPeerRevoke) this._safe(p, fn, dev); }
+  _peerRevoked(p, dev) { this.files.revoked(p.m.id, dev); if (p.live) for (const fn of p.live.onPeerRevoke) this._safe(p, fn, dev); }
 
   // The next hour to end: the plugin hears it then, not at that computer's next question.
   _accessEnds(p) {
