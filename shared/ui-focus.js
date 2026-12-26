@@ -5,7 +5,7 @@
 //              those that need it there hidden (UI.AWAY_HIDE); its × lets it go until it connects again;
 //   none       never paired, or let go: Home, Connection, Explore and what works alone (shared/ui-kinds.js).
 // The top of the sidebar holds one device; the others nearby fold into one line under it (one: its name
-// and Connect; more: "2 nearby", a short list). Multi-device lists them all itself (its tiles say near or not:
+// and Connect; more: "2 nearby", a short list). With none to be about, the first one nearby has its tile and the rest fold. Multi-device lists them all itself (its tiles say near or not:
 // data-near), so nothing folds here, and one that isn't near is never taken for one that is.
 // With the device bar (shared/ui-devbar.js), the tiles are its chips: the away device comes first there, and the
 // others nearby stay chips of their own (the bar scrolls), not folded into a line.
@@ -134,15 +134,17 @@
     const all = tiles();
     for (const b of all) b.hidden = false;
     if (!f || f.state === 'connected') for (const x of document.querySelectorAll('#phones .focus-x, #pcs .focus-x')) x.remove();
-    // No device to be about: the tiles as they are (nearby ones), nothing added.
-    if (!f) { top.replaceChildren(); more.replaceChildren(); more.hidden = true; topKey = moreKey = ''; return; }
-    const mine = all.find((b) => (f.state === 'connected' ? b.classList.contains('connected') : nameOf(b) === f.name));
+    // No device to be about: one nearby keeps its tile (the one being connected, else the first), the rest fold as below.
+    if (!f && !all.length) { top.replaceChildren(); more.replaceChildren(); more.hidden = true; topKey = moreKey = ''; return; }
+    const state = f ? f.state : '';
+    const mine = !f ? all.find((b) => b.querySelector('.spin')) || all[0]
+      : all.find((b) => (state === 'connected' ? b.classList.contains('connected') : nameOf(b) === f.name));
     const inBar = !!top.closest('#devbar');
     const others = inBar ? [] : all.filter((b) => b !== mine && !b.classList.contains('connected') && b.dataset.near === undefined);
-    if (f.state === 'away' && mine && !inBar) mine.hidden = true; // the tile above is the same device
+    if (state === 'away' && mine && !inBar) mine.hidden = true; // the tile above is the same device
     for (const b of others) b.hidden = true;
     // Away: a tile of its own, in the shell's style, with the time it was last seen and its ×.
-    if (f.state === 'away') {
+    if (state === 'away') {
       const k = JSON.stringify([f.id, f.name, f.kind, ago(f.at)]);
       if (k !== topKey) {
         topKey = k;
@@ -159,7 +161,7 @@
       }
     } else { top.replaceChildren(); topKey = ''; }
     // Nearby again but not connected: its own tile (the shell's) gets the same ×.
-    if (f.state === 'nearby' && mine && !mine.querySelector('.focus-x')) mine.append(letGoX(s));
+    if (state === 'nearby' && mine && !mine.querySelector('.focus-x')) mine.append(letGoX(s));
     // The others nearby: one line.
     const names = others.map(nameOf);
     const mk = JSON.stringify(names);
@@ -169,7 +171,7 @@
     closeList();
     if (!others.length) { more.replaceChildren(); return; }
     if (others.length === 1) {
-      const go = el('button', { class: 'focus-go', text: t('Connect') });
+      const go = el('button', { class: 'focus-go main', text: t('Connect') });
       go.onclick = () => others[0].click();
       more.replaceChildren(el('span', { class: 'focus-more-t', text: t('{name} nearby', { name: names[0] }) }), go);
       return;

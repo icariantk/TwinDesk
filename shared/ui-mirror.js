@@ -36,7 +36,7 @@
       const { el, api } = UI;
       // Auto, Full (ADB) or Limited (Native: settings.phone.mirror 'auto' | 'adb' | 'native'): the bridge says which it is now.
       const adb = needAdb(tr('Mirroring in Full (ADB) needs it. Set it up once on the Connection page, or choose Limited.'), (s) => ((s.phone || {}).bridge || {}).mirror !== 'native');
-      const mode = UI.segmented([{ value: 'auto', label: tr('Auto') }, { value: 'adb', label: tr('Full (ADB)') }, { value: 'native', label: tr('Limited') }], (v) => api.setPhone({ mirror: v }));
+      const mode = UI.segmented([{ value: 'auto', icon: 'refresh', label: tr('Auto') }, { value: 'adb', icon: 'terminal', label: tr('Full (ADB)') }, { value: 'native', icon: 'phone', label: tr('Limited') }], (v) => api.setPhone({ mirror: v }));
       mode.el.setAttribute('aria-label', tr('Show the screen through'));
       const modeRow = UI.row(tr('Show the screen through'), '', [mode.el]);
       const showBtn = UI.button(tr('Show Phone Screen'), () => api.phoneScreen(true), 'primary');

@@ -32,7 +32,10 @@ if (ARCH === 'arm64' && !process.env.USE_SYSTEM_FPM) {
 // linux/fullkvm and shared/fullkvm (the service); the normal packages have none of it, and the
 // hooks in the app (shared/edition.js) stay off without those folders.
 const FULL_KVM = process.env.TWINDESK_EDITION === 'full-kvm';
-const SKIP = new Set(['node_modules', 'dist', 'installer', 'test', 'package-lock.json', ...(FULL_KVM ? [] : ['fullkvm'])]); // tests (mesh/test) stay out of the package
+// Without the KDE Wayland window helper (linux/kde, needs GStreamer and PipeWire to build and to run): TWINDESK_NO_KDE=1.
+// The app then loads nothing of it, and moving windows from KDE Wayland isn't there.
+const KDE = FULL_KVM && process.env.TWINDESK_NO_KDE !== '1';
+const SKIP = new Set(['node_modules', 'dist', 'installer', 'test', 'package-lock.json', 'kde', ...(FULL_KVM ? [] : ['fullkvm'])]); // tests (mesh/test) stay out of the package
 
 function copy(from, to, filter = () => true) {
   const st = fs.statSync(from);
@@ -63,6 +66,7 @@ async function main() {
   } else {
     console.log('Building the helper…');
     execFileSync('sh', [path.join(ROOT, 'linux-helper', 'build.sh')], { stdio: 'inherit' });
+    if (KDE) execFileSync('sh', [path.join(ROOT, 'linux/kde/build.sh')], { stdio: 'inherit' });
     // iPhone app signing's helper (ios-signer/): optional, the app leaves the page's work out without it.
     try { execFileSync('sh', [path.join(ROOT, 'ios-signer', 'build.sh')], { stdio: 'inherit', env: { ...process.env, TWINDESK_SIGNER_ANY_IPA: '1' } }); } catch { console.log('note: the iOS signing helper didn’t build'); }
     // An iPhone's screen and input through the USB cable (ios-control/, shared/iosusb.js): optional too.
@@ -72,10 +76,12 @@ async function main() {
   console.log('Staging…');
   fs.rmSync(STAGE, { recursive: true, force: true });
   copy(LIN, path.join(STAGE, 'linux'), (name) => !SKIP.has(name));
+  if (FULL_KVM && !KDE) console.log('note: without the KDE Wayland window helper (TWINDESK_NO_KDE)');
+  if (KDE) require('./stage-kwin')(ROOT, STAGE, copy);
   // Every shared module (a list missed new ones: the app then failed on its first require), and the
   // pages' styles (phonehub.css; the call window's, shared/plugins/calls/callpop.html, comes with the plugins).
   for (const name of fs.readdirSync(path.join(ROOT, 'shared'))) {
-    if (name === 'lang' || name === 'web' || name === 'plugins' || name === 'ocr' || name === 'plugin-skills' || (FULL_KVM && name === 'fullkvm') || /\.(js|css|html)$/.test(name)) copy(path.join(ROOT, 'shared', name), path.join(STAGE, 'shared', name));
+    if (name === 'lang' || name === 'gi' || name === 'web' || name === 'plugins' || name === 'ocr' || name === 'plugin-skills' || (FULL_KVM && name === 'fullkvm') || /\.(js|css|html)$/.test(name)) copy(path.join(ROOT, 'shared', name), path.join(STAGE, 'shared', name));
   }
   // TwinDesk Web (shared/web/webwire.js): its server pieces, the page a browser loads (web/), and the
   // phone app's viewer and remote it reuses (android-web/).
@@ -103,6 +109,7 @@ async function main() {
     copy(path.join(ROOT, 'mac', 'vendor', 'scrcpy-server'), path.join(STAGE, 'linux', 'vendor', 'scrcpy-server'));
   }
   // Mirroring › Skip adbd: the relay on the phone beside it (native/adb-relay).
+  copy(path.join(ROOT, 'mac', 'vendor', 'twindesk-callsound.jar'), path.join(STAGE, 'linux', 'vendor', 'twindesk-callsound.jar')); // a call's sound (shared/callsound.js)
   if (!fs.existsSync(path.join(LIN, 'vendor', 'twindesk-relay.jar'))) {
     copy(path.join(ROOT, 'mac', 'vendor', 'twindesk-relay.jar'), path.join(STAGE, 'linux', 'vendor', 'twindesk-relay.jar'));
   }
@@ -162,7 +169,7 @@ async function main() {
         depends: ['libgtk-3-0 | libgtk-3-0t64', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils',
           'libatspi2.0-0 | libatspi2.0-0t64', 'libuuid1', 'libsecret-1-0', 'libxi6', 'libxrandr2', 'libxfixes3',
           'openssl', 'dbus', 'pulseaudio-utils | pipewire-pulse', 'policykit-1 | pkexec', 'libglib2.0-0 | libglib2.0-0t64'],
-        recommends: ['bluez', 'network-manager', 'wl-clipboard', ...(ARCH === 'x64' ? [] : ['adb'])],
+        recommends: ['bluez', 'network-manager', 'wl-clipboard', ...(FULL_KVM ? ['python3-gi', 'gstreamer1.0-pipewire', 'gstreamer1.0-plugins-base'] : []), ...(ARCH === 'x64' ? [] : ['adb'])],
         priority: 'optional',
         // Through fpm: electron-builder's deb options have no `suggests` (it refuses the whole configuration).
         fpm: ['--deb-suggests', 'xdg-desktop-portal-wlr', '--deb-suggests', 'samba', ...systemFiles],

@@ -177,6 +177,7 @@
     const from = el('div', { class: 'np-sub' });
     const prev = ctl('prev', '<path d="M5 4.5v11 M15.5 4.5v11L7 10z"/>', t('Previous'));
     const play = ctl('toggle', PLAY, t('Play'));
+    play.classList.add('np-play');
     const next = ctl('next', '<path d="M15 4.5v11 M4.5 4.5v11L13 10z"/>', t('Next'));
     const stop = ctl('stop', '<rect x="5" y="5" width="10" height="10" rx="1.5"/>', t('Stop'));
     const bar = el('div', { class: 'np-bar', attrs: { 'aria-hidden': 'true' } }, [el('div', { class: 'np-fill' })]); // the time says it
@@ -191,15 +192,20 @@
     let now = null;
     let lastArt = null;
     const clock = (sec) => { const s = Math.max(0, Math.round(sec)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    let timer = 0;
     const tick = () => {
-      if (!now || card.hidden) return;
+      clearTimeout(timer);
+      timer = 0;
+      if (!now || card.hidden || !card.offsetParent || document.hidden) return;
+      if (now.playing && now.duration > 0) timer = setTimeout(tick, 1000);
       const d = now.duration;
       const p = Math.min(d || Infinity, Math.max(0, now.playing ? now.position + (Date.now() - now.at) / 1000 : now.position));
       bar.hidden = time.hidden = !(d > 0);
       bar.firstChild.style.width = d > 0 ? (100 * p / d).toFixed(1) + '%' : '0';
       time.textContent = clock(p) + ' / ' + clock(d);
     };
-    setInterval(tick, 1000);
+    new ResizeObserver(() => { if (!timer) tick(); }).observe(card);
+    document.addEventListener('visibilitychange', tick);
 
     return {
       el: card,

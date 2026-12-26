@@ -3,7 +3,7 @@
 // phone; call.*, contacts, which stay as they are). The call going on, Answer, Decline, End, Hold, Mute and the
 // keypad, calling a name or a number, the history; the small window for a call (./callwin.js) and Calls › Pause what
 // plays here (./callpause.js). shared/phonehub.js and each main ran it; its switches and the phone's permissions stay
-// the hub's (settings.hub: calls, callPause, callAudio; hub.state), so the phone is told as before (hub.policy).
+// the hub's (settings.hub: calls, callPause, callAudio, callVia; hub.state), so the phone is told as before (hub.policy).
 // What only the app has, served by each main (ctx.app 'phoneLink'):
 //   link()     the phone's session as Calls and Messages have it
 //   policy()   hub.policy again: the phone told whether to send its calls (the phoneCalls hook)
@@ -11,11 +11,12 @@
 //              language() (the app's), media() (what plays here: shared/web/pcmedia.js, or null)}
 //   quiet()    calls the phone's Do Not Disturb keeps silent are kept silent here too (Notifications' switch)
 //   contacts() {file, documents, chooseFolder(), reveal(path)}: Back up contacts' settings and folder
+//   overAdb()  {adb, serial(), askMic?()}: the phone over wireless debugging or the cable, for the sound without Bluetooth
 //   hubState() what the phone said it can (contacts: {on, perm}), once the Phone hub is loaded
 // Hooks it provides: phoneCalls() (hub.policy's calls), phoneCallNow() (the call going on, or null: Multi-device keeps
 // the phone it's on). Its event: 'phoneCall' (now, was) as a call starts, changes and ends (Call sound, Multi-device).
-// Its sound (./sound.js, the Call sound plugin before): this computer as the phone's hands-free over Bluetooth, its
-// state in state.sound and its actions through 'sound'; it mutes here first (callMute), and the call window shows it
+// Its sound (./sound.js, the Call sound plugin before): this computer as the phone's hands-free over Bluetooth, or the
+// call's sound over TwinDesk's own connection (./callsound.js); its state in state.sound, its actions through 'sound' and 'chat'; it mutes here first (callMute), and the call window shows it
 // (callSoundView/Do).
 // A call the phone's Do Not Disturb keeps silent, while this computer follows it (settings.notifs.followDnd): no window
 // and nothing paused for it. Answered, it's a call as any other.
@@ -56,6 +57,7 @@ function callOf(m, was) {
     quiet: m.quiet === true, // the phone is in Do Not Disturb and doesn't let this call ring
     can: Array.isArray(m.can) ? m.can.filter((x) => ['hold', 'dtmf', 'silence'].includes(x)) : [], // an older phone app: none
     app: str(m.app, 60), // a call in an app (WhatsApp, Instagram…): its name; '' for the phone line
+    pkg: str(m.pkg, 200), // … and its package
   };
 }
 
@@ -79,7 +81,7 @@ exports.activate = async (ctx, o = {}) => {
   const phone = () => { const c = link.current; return isPhone(c) ? c : null; };
   const send = (m) => link.sendToClient(m);
   const quiet = () => !!(call && call.quiet && call.state === 'ringing' && app.quiet && app.quiet());
-  const view = () => ({ call, ended, muted, audio: Hooks.call('callSoundView') || null, phone: phone() ? phone().name : '' });
+  const view = () => ({ call, ended, muted, audio: Hooks.call('callSoundView') || null, link: S.get().callAudio ? sound.link() : null, phone: phone() ? phone().name : '' });
 
   // Calls › Pause what plays here.
   const pause = new (o.CallPause || CallPause)({ media: () => (svc.media ? svc.media() : null), on: () => S.get().callPause === true && !quiet() });
@@ -134,9 +136,11 @@ exports.activate = async (ctx, o = {}) => {
       const number = str(m.number, 60).replace(/[^\d+*#,;]/g, '');
       const sim = str(m.sim, 200);
       if (!number) return false;
+      sound.fromHere();
       send({ t: T.CALL_DO, a, number, ...(sim ? { sim } : {}) });
       return true;
     }
+    if (a === 'answer') sound.fromHere();
     if (a === 'answer' || a === 'end' || a === 'silence') { send({ t: T.CALL_DO, a }); return true; }
     if (a === 'hold') { send({ t: T.CALL_DO, a, on: !!m.on }); return true; }
     if (a === 'dtmf' && /^[0-9*#]$/.test(String(m.key))) { send({ t: T.CALL_DO, a, key: String(m.key) }); return true; }
@@ -222,6 +226,7 @@ exports.activate = async (ctx, o = {}) => {
     if (r.a === 'load') return void ctx.refresh();
     return b.act(r);
   });
+  ctx.handle('chat', (r) => sound.chat(r)); // an app's voice chat: {a: 'find'} | {a: 'here'|'phone', pkg}
   ctx.handle('sound', (r) => sound.act(r)); // {a: 'here'|'phone'|'connect'|'check'|'settings'|'forget'} | {a: 'device', id}
   // The page: {t: 'call.log' | 'contacts' | 'call.do', …}, to the phone (only while Calls is on and a phone is there).
   ctx.handle('ask', (m) => {

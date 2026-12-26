@@ -142,12 +142,12 @@ const cat = (h) => h.view().list.find((p) => p.id === 'cat');
   for (const [why, o] of Object.entries({
     'a changed list': { spoil: 'index' }, 'a changed download': { spoil: 'zip' }, 'no connection': { spoil: 'down' },
     'more than the store lists': { needs: ['notify', 'clipboard'], listed: ['notify'] }, 'another plugin than listed': { manifest: { id: 'dog' } },
-    'another version': { manifest: { version: '9.0.0' } }, 'what only TwinDesk’s own get': { needs: ['notify', 'screen'], listed: ['notify', 'screen'] },
+    'another version': { manifest: { version: '9.0.0' } }, 'what only TwinDesk’s own get': { needs: ['notify', 'windows'], listed: ['notify', 'windows'] },
     'a newer TwinDesk': { twindesk: '>=9.0.0' },
   })) {
     const b = computer('no-' + why.replace(/\W/g, ''));
     from(b.host, o);
-    const r = await b.host.act({ do: 'storeInstall', id: 'cat', needs: ['notify', 'clipboard', 'screen'] });
+    const r = await b.host.act({ do: 'storeInstall', id: 'cat', needs: ['notify', 'clipboard', 'windows'] });
     assert.ok(!r.ok && r.error, why);
     assert.strictEqual(b.host.plugins.size, 0, why);
     assert.deepStrictEqual(b.host.cfg.store.plugins, {}, why);

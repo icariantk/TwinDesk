@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The computer-use plugin (shared/plugins/computer-use) on a fake screen of two displays, asked from
-// another device through the mesh, and the screen's pure parts (shared/plugin-screen.js). The screen
+// another device through the mesh, and the screen's pure parts (shared/plugin-shots.js). The screen
 // capability is only for plugins that come with TwinDesk. Run with: node shared/test/plugin-computer-use.js
 'use strict';
 
@@ -10,7 +10,7 @@ const os = require('os');
 const path = require('path');
 const M = require('../plugin-model.js');
 const { PluginHost } = require('../plugin-host.js');
-const { gridDiff, toPixels, union } = require('../plugin-screen.js');
+const { gridDiff, toPixels, union } = require('../plugin-shots.js');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'td-cu-'));
 const BUNDLED = path.join(__dirname, '..', 'plugins');
@@ -454,11 +454,11 @@ function fakeMesh() {
     const local = await A.tool('computer-use', 'observe', 'self', {});
     assert.strictEqual(local.code, 500);
 
-    // The same plugin added by hand: the screen isn't for it.
+    // The same plugin added by hand: the windows aren't for it.
     const copy = M.manifest(JSON.parse(fs.readFileSync(path.join(BUNDLED, 'computer-use', 'twindesk-plugin.json'), 'utf8')));
     assert.ok(copy.ok);
     assert.deepStrictEqual(M.fit(copy.m, 'win', '3.3.3').ok, false);
-    assert.match(M.fit(copy.m, 'win', '3.3.3').why, /Only plugins that come with TwinDesk can use: screen/);
+    assert.match(M.fit(copy.m, 'win', '3.3.3').why, /Only plugins that come with TwinDesk can use: windows/);
 
     // Stop: permission gone, everything let go.
     await B.act({ do: 'stopUse', id: 'computer-use' });

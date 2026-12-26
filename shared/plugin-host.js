@@ -78,7 +78,7 @@ const USE_MS = 30000; // a device that used a remote tool this recently is using
 const NOTE_MS = 5 * 60e3; // a device that starts using a plugin after this long: a notification here
 const BIN = Symbol('bin'); // ctx.bin()'s answers
 // The capabilities services.v2() builds, and their names in ctx.
-const V2 = { actions: 'actions', events: 'events', phone: 'phone', control: 'control', confirm: 'confirm', shortcuts: 'shortcuts', window: 'window', phonewindow: 'phoneWindow', crossing: 'crossing', computer: 'computer' };
+const V2 = { actions: 'actions', events: 'events', phone: 'phone', control: 'control', confirm: 'confirm', shortcuts: 'shortcuts', window: 'window', phonewindow: 'phoneWindow', crossing: 'crossing', computer: 'computer', screen: 'screen' };
 const HOST = '$plugins'; // the host's own messages (no plugin's id starts with $): a plugin sent through the mesh
 const SHARE_FILES = 300; // files of a plugin sent through the mesh, at most (and M.MAX_BIN bytes)
 
@@ -855,7 +855,7 @@ class PluginHost {
     }
     if (can('files') && this.services.pick) ctx.pickFiles = (o) => this.services.pick({ folders: !!o && o.folders === true });
     if (can('files') && this.services.received) ctx.receivedFolder = () => this.services.received(); // where received files go
-    if (can('screen') && this.services.screen) {
+    if (can('screen') && p.m.bundled && this.services.screen) { // an added one's: services.v2, once it's allowed
       const sc = this.services.screen;
       ctx.screen = {
         displays: () => sc.displays(), capture: (o) => sc.capture(o || {}),
@@ -985,9 +985,10 @@ class PluginHost {
         id, m: p.m, dir: p.dir, net: () => this.net || this.soon, alive: () => p.live === live, call: (op, args) => this.call(id, op, args),
         safe: (fn, ...args) => (p.live === live ? this._safe(p, fn, ...args) : undefined),
         onStop: (fn) => { if (p.live === live) live.stops.push(fn); else fn(); },
+        ...this.may.api(p), // guard, allowed, onAllowed: what the person allows first
       };
       for (const [cap, name] of Object.entries(V2)) {
-        if (!can(cap)) continue;
+        if (!can(cap) || (cap === 'screen' && p.m.bundled)) continue; // ours has its own, above
         try { const x = this.services.v2(cap, h); if (x) ctx[name] = x; } catch (e) { this.log(`[plugins] ${id}: ${cap}: ${(e && e.stack) || e}`); }
       }
     }
@@ -2012,11 +2013,11 @@ function electronServices(getWin, o = {}) {
       return { read: async () => String((await c.readText()) || ''), write: (text) => c.writeText(text) };
     })(),
     globalShortcut: require('electron').globalShortcut, // Shortcuts (shared/plugin-shortcuts.js)
-    screen: Object.assign(require('./plugin-screen.js').electronScreen(), {
+    screen: Object.assign(require('./plugin-shots.js').electronScreen(), {
       ocr: require('./plugin-ocr.js').ocrService({ helper: () => { try { return (o.helper && o.helper()) || null; } catch (_) { return null; } } }),
       idle: () => { try { return require('electron').powerMonitor.getSystemIdleTime(); } catch (_) { return 0; } },
     }),
-    image: require('./plugin-screen.js').electronImage(),
+    image: require('./plugin-shots.js').electronImage(),
     power: require('./plugin-power.js').powerService({ platform: o.system, helper: () => { try { return (o.helper && o.helper()) || null; } catch (_) { return null; } } }),
     network: require('./plugin-network.js').networkService({ address: o.address }),
     shell: require('./plugin-shell.js').shellService({ platform: o.system }),

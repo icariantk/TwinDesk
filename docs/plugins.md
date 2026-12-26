@@ -101,7 +101,7 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | `input` | `ctx.input`: `move`, `click`, `drag`, `wheel`, `keys`, `type`, `releaseAll` (desktop points). **A plugin you add asks first** ([Asking first](#asking-first)); one that comes with TwinDesk has its own switches. Refused while mouse and keyboard sharing drives or is driven here, or someone used this computer's own mouse or keyboard in the last second | — (not yet) | ✓ | ✓ (Wayland: no `type`) | — |
 | `windows` | `ctx.windows`: `list`, `front`, `focus`, `place`, `close`, `launch` — **only plugins that come with TwinDesk** | — (not yet) | ✓ | ✓ (X11) | — |
 | `accessibility` | `ctx.ui`: `tree(windowId)`, `at(x, y)`, `act(rid, action, value)`, `status()` / `enable(on)` (Linux) — the controls of apps (UI Automation, the Mac's accessibility, AT-SPI) — **only plugins that come with TwinDesk**; `act` refused as input is | ✓ | ✓ | ✓ (AT-SPI with python3 and PyGObject; no positions on Wayland) | — |
-| `screen` | `ctx.screen.displays()`, `.capture({display, rect, maxSide, format})`; `ctx.image.size()`, `.diff()` — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ (Wayland: an installed tool, every display in one picture) | — |
+| `screen` | see [screen](#screen): a picture of this computer's screen, **once the person allows it**. Plugins that come with TwinDesk have their own form: `ctx.screen.displays()`, `.capture({display, rect, maxSide, format})`; `ctx.image.size()`, `.diff()` | ✓ | ✓ (with Screen Recording allowed) | ✓ (Wayland: an installed tool, every display in one picture) | — |
 | `power` | `ctx.power.awake(on)` (the display stays on while any plugin holds it; let go when it stops), `.onLock(fn(how))` (this computer locked: powerMonitor, and logind's LockedHint on Linux), `.lock()` → Promise — **only plugins that come with TwinDesk** (shared/plugin-power.js) | ✓ | ✓ | ✓ | — |
 | `messages` | `ctx.wire`: TwinDesk's own messages of the prefixes in the manifest's `messages`, to and from every connected device, of any version: `on(type, fn(msg, from))`, `send(to \| '*', {t, …})` → count — **only plugins that come with TwinDesk** (features moved out of the app keep their wire format) | ✓ | ✓ | ✓ | — |
 | `devices` | `ctx.devices`: `list()` → `[{id, name, os}]` every connected device, of any TwinDesk (phones too); `known()` → `[{id, name, os, online}]` every device known here (Multi-device: through another one, or not there now); `onChange(fn)` (one came or went), `onUp(fn(id))`, `onDown(fn(id))` (devices already connected when the plugin starts come as `onUp` too); `actions(fn() → {deviceId: [action]})`: buttons on devices' rows in Overview › Paired (below); `retry()`: reach paired devices again now (one just woke up); `peer(id)` → `{id, name, os, online, app, plugins: {id: {v, state}}}` (app: `plugins`, `older`, `phone` or `unknown`: what that device said of its plugins); `pair(id)` → `{mode, here, there, ok, fix}`: whether this plugin works with that device now and what would fix it (below, Devices and pairs) | ✓ | ✓ | ✓ | — |
@@ -117,8 +117,8 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | `helper` | `ctx.helper.request(op, args, ms)`: one of TwinDesk's native helper's ops, only those the manifest's `helper` names — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ | — |
 | `shell` | `ctx.shell`: `run(file, args)` → stdout (no shell); `admin(script)` → `sh -c` as root after the system's password prompt (Linux: pkexec, Mac: osascript), rejects `cancelled` when declined; `ps(file.ps1, params, {admin})` (Windows: a script of its own folder, elevated with one UAC prompt) — **only plugins that come with TwinDesk** (shared/plugin-shell.js) | ✓ | ✓ | ✓ | — |
 
-A capability marked first-party (`screen`, `windows`, `accessibility`, `power`, `messages`, `shell`, `helper`, `electron`, `hooks`, `app`, `settings`) is never given to a plugin added
-by hand, whatever it asks: the Plugins page says "Only plugins that come with TwinDesk can use: screen".
+A capability marked first-party (`windows`, `accessibility`, `power`, `messages`, `shell`, `helper`, `electron`, `hooks`, `app`, `settings`) is never given to a plugin added
+by hand, whatever it asks: the Plugins page says "Only plugins that come with TwinDesk can use: windows".
 
 ### Asking first
 
@@ -590,6 +590,8 @@ are needed, as Theme (System, Light, Dark) stays the person's.
 - `accents`: up to 12 more accent colours, `{ "id": "peach", "name": "Peach", "light": "#b0561f", "dark": "#ffccab" }`. General ›
   Appearance › Accent colour then has your `accent` first and these after it. Without `accents` that setting isn't shown.
 - `radius`: the cards' corners, 0 to 24. 10 without it.
+- `base`: a look TwinDesk had until 3.4.2, in the person's own accent: `"glass"`, frosted panes over a gradient, or `"simple"`, flat. The colours are then
+  only its picture in Style, and `accents`, `colors` and `radius` aren't used. After 3.4.2: say so in `engines.twindesk`.
 - A theme that can't be read is refused: `text` needs a contrast of 4.5 on `background`, `card`, `sidebar` and `control`, `muted`
   4.5 on `card`, `accent` and each of `accents` 3 on `card`. What stands on the accent and on `colors` is black or white, whichever reads better.
 
@@ -642,7 +644,7 @@ drawn over it, and keeps running while another page is shown.
 
 ### The newer capabilities
 
-`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `computer`. The names in `ctx` are the same, but
+`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `computer` `screen`. The names in `ctx` are the same, but
 for `ctx.phoneWindow`. Their code is loaded when the first plugin that asks for one starts. Devices are named by id
 (`ctx.phone.devices()`, `ctx.devices.list()`); where a phone's id may be left out, it is the last one that connected.
 Functions that ask a phone return promises, and throw a sentence you can show.
@@ -873,6 +875,28 @@ nothing of yours runs at a crossing. Off on the Mouse page is off for yours too.
 - x is how far in from the edge and y along it from the pointer, both up to 200; TwinDesk turns it to the edge crossed. `leaveSpot`
   and `arriveSpot` are for a jump with no edge, around the pointer.
 
+#### screen
+
+Since TwinDesk 3.5.0. A picture of this computer's screen, **only after the person at it allows it**. TwinDesk asks, in its own words and window: *Allow
+once*, *For an hour*, *Always allow* or *Deny*. The answer is kept by TwinDesk, shown on the plugin's page (Permissions) with when it
+was last used, and changed or taken back there at any time. A plugin can't answer or change it.
+
+```js
+const p = await ctx.screen.capture({ why: 'To read the error on it', format: 'jpeg', maxSide: 1600 });
+// { data: Buffer, mime, width, height, display, area: { x, y, width, height }, at }
+```
+
+- `screen.capture({display, rect, maxSide, maxBytes, format, quality, why})`: `display` is an id of `displays()` (the main one if not given);
+  `rect` only that part, in the desktop's points; `format` 'png' or 'jpeg' (`quality` 30 to 95). `maxBytes` makes it smaller until it
+  fits: 180000 leaves room for base64 in one `peer` message. `why` is shown under the question as the plugin's reason.
+- While the computer is locked or its displays are off there may be no picture (a Mac gives none): it throws and says so.
+- It throws `not allowed` after a no. It may then ask again after 30 seconds. One question at a time.
+- `area` is what the picture covers in the desktop's points, and `display` its id, or 'all' when it holds every display.
+- `screen.displays()` → `[{id, name, x, y, width, height, scale, primary}]`. `screen.why()` is '' or why there can be no picture here.
+- `screen.allowed()` → 'ask', 'hour', 'always' or 'no'. `screen.onAllowed(fn)`: `fn(how)` when that changes, also when the hour ends.
+  Returns the function that stops it. A plugin that takes pictures again and again stops there.
+- For another computer's screen, `peer.ask` the plugin there: it captures, and the person there is asked.
+
 #### phonewindow
 
 `ctx.phoneWindow`: the windows of a phone's screen, its apps and its camera on this computer.
@@ -908,6 +932,7 @@ when the layer goes. Until `capture()` the window's input is untouched, and with
 | `clipboard` event | at once | up to 2 s | up to 2 s | up to 2 s, where the desktop lets apps read it |
 | `crossing` | yes | yes | with compositing | no, `why()` says so |
 | Placed windows (`at`) | yes | yes | yes | the system places them |
+| `screen` | yes | with Screen Recording allowed | yes | with spectacle, grim or gnome-screenshot; every display in one picture |
 | `actions` | the catalogue says what isn't there | the same | the same | fewer: no windows, no app in front |
 
 Multi-device's layout and pairs aren't in one-to-one. Everything else is the same in both.

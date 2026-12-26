@@ -130,7 +130,7 @@
         });
       }
 
-      const facingSeg = UI.segmented([{ value: 'back', label: window.I18n ? tr('camera.back') : 'Back' }, { value: 'front', label: window.I18n ? tr('camera.front') : 'Front' }], (v) => {
+      const facingSeg = UI.segmented([{ value: 'back', icon: 'back', label: window.I18n ? tr('camera.back') : 'Back' }, { value: 'front', icon: 'front', label: window.I18n ? tr('camera.front') : 'Front' }], (v) => {
         facing = v;
         facingSeg.set(v);
         if (cur && running(cur)) api.phoneCamera(true, { facing: v }); // switches in the same window

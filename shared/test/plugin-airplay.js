@@ -183,9 +183,9 @@ function windowTest() {
   const ctx = {
     UI, I18n: { t: (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? v[k] : m)) },
     TdPlugin: (id) => ({ state: (s) => (s && s.plugins && s.plugins.state && s.plugins.state[id]) || null, running: (s) => !!(s && s.plugins && s.plugins.state && s.plugins.state[id]), places() {}, call: (op, args) => calls.push(JSON.parse(JSON.stringify([op, args === undefined ? null : args]))) }),
-    document: { createElementNS: () => ({ setAttribute() {} }) },
+    document: { addEventListener() {}, createElementNS: () => ({ setAttribute() {} }) },
     localStorage: { getItem: () => null, setItem() {} },
-    setInterval: () => 0,
+    setTimeout: () => 0, clearTimeout() {}, ResizeObserver: class { observe() {} },
     matchMedia: () => ({ matches: false }),
   };
   ctx.window = ctx;

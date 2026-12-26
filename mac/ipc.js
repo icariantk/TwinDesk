@@ -710,15 +710,6 @@ function setupIpc(ctx) {
     deviceDo(c) {
       if (c && typeof c === 'object' && ctx.devctl) ctx.devctl.do(c);
     },
-    // General › Overview: what Overview shows.
-    setOverview(o) {
-      if (!o || typeof o !== 'object') return;
-      const cur = settings.ui.overview || {};
-      for (const k of ['media', 'qs', 'notifs', 'apps', 'clipboard', 'files']) if (typeof o[k] === 'boolean') cur[k] = o[k];
-      settings.ui.overview = cur;
-      store.saveSettings(settings);
-      ctx.pushState();
-    },
     // Messages: WhatsApp, Telegram and Instagram there too.
     setChats(on) {
       settings.ui.chats = on === true;
@@ -746,6 +737,7 @@ function setupIpc(ctx) {
       if (typeof o.theme === 'string') settings.ui.theme = Look.theme(o.theme);
       if (typeof o.accent === 'string') settings.ui.accent = Look.accent(o.accent);
       if (typeof o.themeAccent === 'string') settings.ui.themeAccent = Look.themeAccent(o.themeAccent);
+      if (typeof o.backdrop === 'string') settings.ui.backdrop = Look.backdrop(o.backdrop);
       store.saveSettings(settings);
       if (ctx.onLook) ctx.onLook();
       ctx.pushState();
@@ -798,6 +790,12 @@ function setupIpc(ctx) {
   ipcMain.handle('soundSpeakers', (_e, list) => { if (Array.isArray(list) && list.length <= 32 && ctx.audio && ctx.audio.setSpeakers) ctx.audio.setSpeakers(list); }); // this Mac's speakers, from the settings window
   ipcMain.handle('soundOwn', (_e, v) => { const o = ctx.ownSound; if (!o) return; if (Array.isArray(v) && v.length <= 8) o.set(v); else if (v && typeof v === 'object' && typeof v.mode === 'string') o.mode(v.mode); else if (v && typeof v === 'object' && typeof v.def === 'string') o.setDefault(v.def); }); // This Mac: System default or Choose devices (shared/own-sound.js)
   ipcMain.handle('soundVolume', (_e, level) => require('../shared/sound-local.js').volume('darwin', ctx.helper, level).catch(() => ({ volume: null })));
+  // What plays on this Mac, asked only while the media card shows it (shared/ownmedia.js).
+  let ownMedia = null;
+  ipcMain.handle('pcMedia', (_e, m) => (ownMedia = ownMedia || require('../shared/ownmedia.js').ownMedia({ key: (code) => {
+    const T = require('../shared/protocol.js').T;
+    for (const t of [T.K_KEY_DOWN, T.K_KEY_UP]) ctx.helper.send('inject', { ev: { t, code } });
+  } }))(m && typeof m === 'object' ? m : null));
   ipcMain.handle('phoneAssets', () => ctx.phone.assetsView());
   ipcMain.handle('ownApps', () => ctx.appSend.ownApps()); // Apps › Apps it can open (shared/plugins/phone-apps/ui-share.js)
   ipcMain.handle('qrPair', () => (ctx.qrPair ? ctx.qrPair() : { url: '' })); // Connection: the phone pairing QR code's link

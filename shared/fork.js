@@ -8,7 +8,7 @@
 'use strict';
 
 const REPO = 'icariantk/TwinDesk';
-const UPSTREAM = '3.4.2';
+const UPSTREAM = '3.5.0';
 const isFork = (v) => /^\d+\.\d+\.\d+-fork\.\d+$/.test(String(v || ''));
 const phones = (v) => (isFork(v) ? UPSTREAM : v);
 

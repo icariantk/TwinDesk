@@ -5,10 +5,15 @@
 // part, made by the main, as its native helper is found from where the app is installed. Its hub.bt messages stay as
 // they are, and so do its settings (settings.hub: callAudio, Calls › Talk and listen here, and btDevices, the phone's
 // Bluetooth device). It runs only while Calls and Talk and listen here are on with a phone connected.
-// start(ctx, app, o) → {state() (Calls' state.sound), act(r) (Calls' 'sound' action), stop()}, from ./main.js.
+// Without Bluetooth (or picked): a call's sound over TwinDesk's own connection (./callsound.js), loaded with the first call
+// that needs it. Calls › Call sound through picks (settings.hub.callVia): 'auto' (Bluetooth while it's connected, else the
+// connection), 'bt' or 'link'. An app's voice chat, which the phone doesn't tell as a call, is looked for by a click (chat).
+// start(ctx, app, o) → {state() (Calls' state.sound), act(r) (Calls' 'sound' action), chat(r), link() (the
+// connection's part of state), fromHere() (a call answered or dialed here: its sound comes here), stop()}, from ./main.js.
 // What only the app has, served by each main (ctx.app 'phoneLink', passed as app):
 //   link()          the phone's session as Calls and Messages have it
 //   callSound()     {make(opts) (callaudio.js; none: this computer can't), btSettings()?, limit?, store?}
+//   overAdb()       {adb, serial(), askMic?()}: the phone over wireless debugging or the cable (none: not on this computer)
 //   policy()        hub.policy again: the phone told whether to be heard here (the callSound hook)
 //   unasked()       a Save's exception goes (Forget here, as the phone's Forget)
 // The Phone hub asks it: callSound() (hub.policy bt), callMute(on) (true: muted here). It hears each call
@@ -40,9 +45,43 @@ exports.start = (ctx, app, o = {}) => {
   let stopped = false;
   let bt = { name: '', forget: false }; // what the phone said of its Bluetooth (hub.state bt)
   let call = null; // the call under way, as the hub has it
+  let over = null; // the call's sound over TwinDesk's connection (./callsound.js), made when needed
+  let here = 0; // answered or dialed here at: that call's sound comes here
+  let muted = false;
+  let chats = null; // apps in a voice chat on the phone, as last looked for: {busy, items, error}
 
   const phone = () => { const c = link.current; return isPhone(c) ? c : null; };
   const refresh = () => { ctx.refresh(); Hooks.emit('callSound'); }; // the page, and the call's small window (shared/plugins/calls/callwin.js)
+
+  // ---- over TwinDesk's own connection ----
+  const reach = () => (app.overAdb && app.overAdb()) || null;
+  const makeOver = () => {
+    const r = !stopped && reach();
+    if (over || !r) return over;
+    over = new (o.CallSound || require('./callsound.js').CallSound)(r);
+    over.on('change', () => { if (!stopped) refresh(); });
+    return over;
+  };
+  const canLink = () => {
+    const r = reach(), p = phone();
+    return !!(r && p && p.os === 'android' && r.adb && r.adb.available && r.serial());
+  };
+  // A call's sound would go over the connection now: picked, or Bluetooth can't carry it.
+  const viaLink = () => {
+    const via = S.get().callVia;
+    if (via === 'bt' || !canLink()) return false;
+    if (via === 'link') return true;
+    const v = audio && audio.view;
+    return !(v && v.state === 'ready' && v.canMove !== false);
+  };
+  const isOver = (...st) => !!over && st.includes(over.view.state);
+  const bring = (pkg = '') => {
+    const c = makeOver();
+    if (!c) return;
+    c.mute(muted);
+    c.start(pkg);
+  };
+  const dropOver = () => { chats = null; if (over) { over.stop(); over.pushed = ''; } }; // another phone, or none
 
   // The Bluetooth device the connected phone is (each phone its own: one paired before isn't this one), or set it.
   const device = (id) => {
@@ -76,7 +115,7 @@ exports.start = (ctx, app, o = {}) => {
   // Running only while Calls and its Bluetooth option are on, with a phone connected.
   const apply = () => {
     const s = S.get();
-    const want = !!(!stopped && make && s.calls && s.callAudio && phone());
+    const want = !!(!stopped && make && s.calls && s.callAudio && s.callVia !== 'link' && phone());
     if (!want) {
       unwatchPair();
       if (audio) {
@@ -120,8 +159,8 @@ exports.start = (ctx, app, o = {}) => {
   };
 
   const on = (t, fn) => link.on(`t:${t}`, (m, c) => isPhone(c) && fn(m));
-  link.on('client', (c) => { if (!isPhone(c)) return; bt = { name: '', forget: false }; apply(); });
-  link.on('closed', (c) => { if (!isPhone(c)) return; call = null; bt = { name: '', forget: false }; apply(); });
+  link.on('client', (c) => { if (!isPhone(c)) return; bt = { name: '', forget: false }; dropOver(); apply(); });
+  link.on('closed', (c) => { if (!isPhone(c)) return; call = null; bt = { name: '', forget: false }; dropOver(); apply(); });
   on(T.HUB_STATE, (m) => {
     const b = m.bt && typeof m.bt === 'object' ? m.bt : {};
     // The phone couldn't drop its old pairing and asks its person to forget this computer: this
@@ -132,17 +171,28 @@ exports.start = (ctx, app, o = {}) => {
     if (audio) audio.phone(bt.name);
   });
   on(T.HUB_BT, (m) => m.unpair && forget(true)); // Forget on the phone: this computer forgets it too
-  S.onChange(apply); // Calls, or Talk and listen here, switched (here, or on the phone)
+  S.onChange(() => {
+    const s = S.get();
+    if (over && (!s.calls || !s.callAudio || s.callVia === 'bt')) over.stop();
+    apply();
+  }); // Calls, Call sound through, or Talk and listen here, switched (here, or on the phone)
 
   // A call under way with the hands-free link up: its sound comes here (the phone may keep it on itself
   // when the call started there), unless it was sent to the phone during this call. Ended: the microphone as it was.
   ctx.onStop(Hooks.on('phoneCall', (now, was) => {
     if (stopped) return;
     call = now;
+    if (!now) { here = 0; muted = false; }
     if (!now && was && audio) audio.idle();
+    if (!now && was && over && over.view.app === (was.pkg || '')) over.stop();
     if (now && now.state === 'offhook' && (!was || was.state !== 'offhook')) {
       pulled = false;
+      // Over TwinDesk's connection only one answered or dialed here comes by itself: one answered on the phone has a
+      // person holding it.
+      const mine = here && Date.now() - here < 90000;
       later(() => {
+        if (stopped) return;
+        if (mine && call && call.state === 'offhook' && !pulled && S.get().callAudio && viaLink()) { pulled = true; bring(call.pkg); return; }
         const v = audio && audio.view;
         if (!call || call.state !== 'offhook' || pulled || !v || v.state !== 'ready' || v.here || v.canMove === false) return;
         pulled = true;
@@ -151,12 +201,14 @@ exports.start = (ctx, app, o = {}) => {
     }
   }));
   // hub.policy: whether the phone sends its calls' sound here.
-  ctx.hooks.provide('callSound', () => !stopped && !!make && !!S.get().callAudio);
+  ctx.hooks.provide('callSound', () => !stopped && !!make && !!S.get().callAudio && S.get().callVia !== 'link');
   // Mute during a call: here when the sound is here and can be, else the phone mutes it.
-  ctx.hooks.provide('callMute', (muted) => {
+  ctx.hooks.provide('callMute', (on) => {
+    muted = !!on;
+    if (isOver('on')) { over.mute(muted); return true; }
     const v = audio && audio.view;
     if (!v || v.state !== 'ready' || v.canMute === false) return false;
-    audio.mute(!!muted);
+    audio.mute(muted);
     return true;
   });
   apply(); // the phone is told by Calls, once all of it has started (./main.js)
@@ -167,13 +219,32 @@ exports.start = (ctx, app, o = {}) => {
     if (stopped) return;
     stopped = true;
     g.stop();
+    if (over) { over.removeAllListeners(); over.stop(); over = null; } // its helper on the phone and its window end
     apply();
   };
   ctx.onStop(stop);
+  // The sound over TwinDesk's connection (null: not on this computer). can: the phone is reached for it now; via: a call
+  // would go that way now.
+  const linkView = () => (reach() ? { can: canLink(), via: viaLink(), ...(over ? over.view : { state: 'off', app: '', error: '' }), chats } : null);
+  // A game's or a chat app's voice chat: {a: 'find'} | {a: 'here'|'phone', pkg}.
+  const chat = async (r) => {
+    const a = String((r && r.a) || ''), pkg = str(r && r.pkg, 200);
+    if (stopped || !S.get().calls || !reach() || !phone()) return;
+    if (a === 'phone') { if (over) over.stop(); return; }
+    if (a === 'here') { if (pkg && !(call && (call.pkg || '') !== pkg)) bring(pkg); return; } // a call has the sound
+    if (a !== 'find' || (chats && chats.busy)) return;
+    const mine = chats = { busy: true, items: [], error: '' };
+    refresh();
+    let next;
+    try { next = { busy: false, items: await makeOver().chats(), error: '' }; } catch (e) { next = { busy: false, items: [], error: e.message }; }
+    if (stopped || chats !== mine) return; // off, or another phone meanwhile
+    chats = next;
+    refresh();
+  };
   // Calls › Sound: what it does now, what this computer can.
   const state = () => ({
     audio: audio ? audio.view : null, can: !!make, limit: cs.limit || '', store: !!cs.store,
-    btSettings: !!cs.btSettings, pairWatch: !!pairTimer, device: device(),
+    btSettings: !!cs.btSettings, pairWatch: !!pairTimer, device: device(), link: linkView(),
   });
   // {a: 'here'|'phone'|'connect'|'check'|'settings'|'forget'} | {a: 'device', id}; the call's small window too.
   const act = (r) => {
@@ -183,6 +254,8 @@ exports.start = (ctx, app, o = {}) => {
       if (audio) { audio.stop(); audio = null; }
       return apply();
     }
+    if (a === 'phone' && isOver('starting', 'on')) { pulled = true; return void over.stop(); }
+    if (a === 'here' && call && viaLink()) { pulled = true; return void bring(call.pkg); }
     if (!audio) return;
     if (a === 'here' || a === 'phone') { pulled = true; audio.transfer(a === 'here'); }
     else if (a === 'connect') audio.start(bt.name);
@@ -192,5 +265,5 @@ exports.start = (ctx, app, o = {}) => {
   };
   ctx.hooks.provide('callSoundDo', act);
   ctx.hooks.provide('callSoundView', () => (audio ? audio.view : null));
-  return { state, act, stop };
+  return { state, act, chat, link: linkView, fromHere: () => { here = Date.now(); }, stop };
 };

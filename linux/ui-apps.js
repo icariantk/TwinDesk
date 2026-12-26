@@ -32,7 +32,7 @@ UI.tab({
       if (message.startsWith('Couldn’t list this PC’s apps: ')) return t('Couldn’t list this PC’s apps: {error}', { error: message.slice('Couldn’t list this PC’s apps: '.length) });
       return message;
     };
-    const refresh = UI.button(t('Refresh'), () => api.listApps(), 'small');
+    const refresh = UI.button(t('Refresh'), () => api.listApps(), 'small grow');
     const filter = el('input', { type: 'search', placeholder: t('Search apps'), autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': t('Search apps') } });
     const grid = el('div', { class: 'app-grid', attrs: { 'data-literal': '' } });
     const status = UI.row('', '');
@@ -57,7 +57,9 @@ UI.tab({
     const sendRow = UI.row(t('Send the window in front'), t('Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here', { key: 'Ctrl+Alt+M' }), [], { literal: true });
     const sendKey = /\/mesh\//.test(location.pathname);
     const MOVE_HINT = 'Drag a window past the edge with the key held: it opens on {name} and leaves this screen. Drag it back or close it there to bring it home';
-    const moveRow = UI.row(t('Move windows to {name}'), t(MOVE_HINT), [moveSw]);
+    const setup = UI.button(t('Go to setup'), () => UI.goSection('general', 'This computer'), 'small primary');
+    setup.hidden = true;
+    const moveRow = UI.row(t('Move windows to {name}'), t(MOVE_HINT), [setup, moveSw]);
     const moveCard = UI.card(t('Move windows'), [
       moveRow,
       moveKeyRow,
@@ -77,17 +79,22 @@ UI.tab({
     let askedOf = ''; // the device asked (Multi-device: another one picked at the top is asked too)
     function render(s) {
       rezume.update(s);
+      if (UI.kwinCheck) UI.kwinCheck(s.pcApps.kwin);
       moveSw.set(!!s.pcApps.moveWindows);
       moveKey.set(s.pcApps.moveKey || 'ControlRight');
       const kde = s.pcApps.kdeMoves;
       const noMove = !!s.pcApps.wayland && !kde;
+      const needsSetup = s.pcApps.kwin && (!kde || s.pcApps.kdeError);
+      setup.hidden = !needsSetup;
+      moveSw.el.hidden = !!needsSetup;
       moveSw.disable(noMove);
       moveKeyRow.hidden = !s.pcApps.moveWindows || noMove || kde;
       sendRow.hidden = !sendKey || !s.pcApps.moveWindows || noMove || kde;
       // Its keys as set in Plugins › Keyboard shortcuts (shared/plugin-shortcuts.js), the ones it came with until changed.
       const sendKeys = window.TdShortcutText ? window.TdShortcutText(s, 'app/sendwin') : null;
       if (sendKeys !== null) sendRow.setHint(sendKeys ? t('Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here', { key: sendKeys }) : t('Give it keys in Plugins › Keyboard shortcuts'));
-      moveRow.setHint(noMove ? t('Needs an Xorg session: Wayland doesn’t let apps move other apps’ windows')
+      moveRow.setHint(needsSetup ? t('Set up KDE window sharing on this computer.')
+        : noMove ? t('Needs an Xorg session: Wayland doesn’t let apps move other apps’ windows')
         : s.pcApps.moveWindows && s.link.state === 'connected' && !s.pcApps.macAccepts ? t('Switch on Move windows on {name} too')
           : kde ? s.pcApps.kdeError || t('Hold Ctrl and release the title bar at the shared edge to send this window. Close its copy to bring it back.')
             : t(MOVE_HINT));
@@ -108,7 +115,9 @@ UI.tab({
       pcState.hidden = !pa.allow;
       pcState.label.textContent = pa.streaming ? t('{count} open on {name}', { count: pa.streaming, name: device })
         : !connected ? t('Waiting for {name}', { name: device }) : !pa.macAccepts ? t('Turned off on {name}', { name: device }) : pa.open ? t('Connecting…') : t('None open');
-      pcState.setHint(pa.message ? appMessage(pa.message) : pa.wayland ? t('Needs an Xorg session: Wayland doesn’t let apps show other apps’ windows') : '');
+      pcState.setHint(pa.message ? appMessage(pa.message)
+        : pa.kwin ? t('On KDE Wayland, use Move windows below to share an open window.')
+        : pa.wayland ? t('Needs an Xorg session: Wayland doesn’t let apps show other apps’ windows') : '');
       if (!connected) asked = false;
       note.set(appMessage(a.message || '', a.list));
       note.className = 'note ' + (/ is in the app menu/.test(a.message) ? 'info' : 'warn');

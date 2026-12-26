@@ -1881,6 +1881,9 @@ function setupHub() {
     }),
     // Calls' sound (shared/plugins/calls/sound.js): this computer as the phone's hands-free over Bluetooth (callaudio.js), its
     // Bluetooth settings for pairing.
+    // The phone over wireless debugging or the cable: a call's sound over TwinDesk's connection (Calls), a conversation
+    // marked or deleted there (Messages).
+    overAdb: () => ({ adb: svc && svc.phone.bridge.adb, serial: () => { const b = svc && svc.phone.bridge; const c = b && b.server && b.server.current; return (b && b.state === 'ready' && c && hubLinkOf().current && c.deviceId === hubLinkOf().current.deviceId && b.serial) || null; }, askMic: () => (systemPreferences.getMediaAccessStatus('microphone') === 'granted' ? Promise.resolve(true) : systemPreferences.askForMediaAccess('microphone')) }),
     callSound: () => ({
       make: (opts) => require('../callaudio.js').create({ helper: svc.helper, ...opts }),
     }),

@@ -51,7 +51,7 @@ UI.tab({
       refresh.disabled = true;
       refresh.textContent = tr('Looking…');
       setTimeout(() => { refresh.disabled = false; refresh.textContent = tr('Refresh'); }, 1500);
-    }, 'small');
+    }, 'small grow');
 
     // ---- hero ----
     const WHERE = { driving: 'You’re using {name}', driven: '{name} is using {me}' };
@@ -316,7 +316,7 @@ UI.tab({
               ...pa.buttons,
               // Switch to it (nearby): whatever the session is now, it ends.
               !online && near.has(x.id) ? UI.button(c ? tr('Switch') : tr('Connect'), () => api.pairWith(x.id), 'small') : null,
-              UI.button(tr('Forget'), () => api.forget(x.id), 'small')], { literal: true });
+              UI.button(tr('Forget'), () => api.forget(x.id), 'small grow')], { literal: true });
           r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(x) : x.os));
           r.classList.add('with-ico');
           return r;

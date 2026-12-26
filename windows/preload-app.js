@@ -19,7 +19,6 @@ contextBridge.exposeInMainWorld('macshare', {
   copyText: call('copyText'),
   copyLiteral: call('copyLiteral'), // Activity: a notification or a call, text only
   deviceDo: call('deviceDo'),
-  setOverview: call('setOverview'),
   setChats: call('setChats'), // Messages: chat apps in one inbox // General › Overview: what it shows
   qrPair: call('qrPair'),
   wallpaper: call('wallpaper'), // Home: this computer's desktop picture (shared/wallpaper.js)
@@ -74,6 +73,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setEncoder: call('setEncoder'),
   setAudio: call('setAudio'),
   camera: call('camera'),
+  pcMedia: call('pcMedia'), // shared/ownmedia.js
   setTerminal: call('setTerminal'),
   setRemote: call('setRemote'), // Remote tab (shared/phone-remote.js)
   openTerminal: call('openTerminal'),

@@ -16,8 +16,8 @@ features moved into plugins, the Agent and Computer use. It has to go on working
 
 1. `git fetch origin && git push fork origin/main:main`: a plain push. If it's refused, something was committed to
    `main`: move it to a branch of its own first, don't force it.
-2. `git switch -c merge-<version> fork/twindesk-plugins && git merge main`, soon after each upstream release. A merge, not
-   a rebase: it keeps what was solved before.
+2. `git switch -c merge-<version> fork/twindesk-plugins && git merge main`, soon after each upstream release, or before it
+   to have it sooner. A merge, not a rebase: it keeps what was solved before.
 3. Conflicts:
    - ours is the base: `shared/plugin-host.js`, `plugin-model.js`, `docs/plugins.md`, `shared/test/plugins.js`;
    - upstream's as it is: `shared/plugin-store.js`;
@@ -25,7 +25,12 @@ features moved into plugins, the Agent and Computer use. It has to go on working
      our Plugins page: its changes go there;
    - upstream's as they are, with small additions of ours: `shared/plugin-services.js` (`runs`, `hubOn`), `plugin-windows.js`,
      `plugin-control.js`, `plugin-computer.js`, `ui-live-cards.js` (a feature that's a plugin here has its state in `plugins.state`), `plugin-watch.js`, `plugin-phonewindow.js`, `plugin-rows.js`, `plugin-page-preload.js`, `plugin-confirm.*`,
-     `plugins-window.css` (the question's look);
+     `plugins-window.css` (the question's look), `plugin-screen.js` (an added plugin's `ctx.screen`; our own plugins' is
+     `shared/plugin-shots.js` here; both are asked for through `shared/plugin-asks.js`, not upstream's `grants`);
+   - upstream's files of a feature that's a plugin here, at their place in it: `callsound*` and `preload-callsound.js` in
+     `shared/plugins/calls/`, `smsmanage.js` in `shared/plugins/messages/`; `shared/callwin.js` stays out;
+   - upstream's window tests of such a feature: the plugins' window scripts and `plugins.state` put in, as
+     `shared/test/calls-window.js` does;
    - stays out: `shared/plugins-app.js`, `plugins-window.js` and `.html`, `plugins-preload.js` (a second host and its window),
      and the Plugins entry above General (`UI.pluginsWindow` in `shared/ui-arrange.js`);
    - translations: entry by entry, upstream's wording where it changed or added one.
@@ -33,6 +38,9 @@ features moved into plugins, the Agent and Computer use. It has to go on working
    plugin's `ctx` gains goes into our host.
 5. `UPSTREAM` in `shared/fork.js` is the version merged (`shared/test/fork.js` fails until it is).
 6. The tests, a build, a few days on one computer; then into `twindesk-plugins`, and the other computers.
+
+A Full KVM build for Linux needs GStreamer's and PipeWire's headers (`linux/kde`, moving windows from KDE Wayland). On a
+computer without GStreamer: `TWINDESK_NO_KDE=1 TWINDESK_EDITION=full-kvm npm run dist`, without that feature.
 
 ## Sending work to upstream
 
