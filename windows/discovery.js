@@ -7,10 +7,10 @@
 'use strict';
 
 const dgram = require('dgram');
-const os = require('os');
 const { execFile } = require('child_process');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const nics = require('../shared/nics.js');
 
 const RETRY_BIND_MS = 5000;
 
@@ -48,7 +48,7 @@ function orderRoutes(routes, prefer) {
 // Non-internal IPv4 interfaces: [{name, address, netmask, broadcast}]
 function interfaces() {
   const out = [];
-  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+  for (const [name, list] of Object.entries(nics())) {
     for (const i of list || []) {
       if (i.family !== 'IPv4' || i.internal) continue;
       if (/^169\.254\./.test(i.address)) continue; // link-local: no DHCP answer, nobody to find

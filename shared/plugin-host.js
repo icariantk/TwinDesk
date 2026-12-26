@@ -531,7 +531,9 @@ class PluginHost {
 
   // ---- finding them ----
 
-  scan() {
+  // Files of a plugin already looked at aren't opened again: only a new one's, another version's, and those said
+  // to have changed (fresh: a plugin's id; looked: by _install, before it was put in its place).
+  scan({ fresh = '', looked = null } = {}) {
     const seen = new Set();
     for (const [dir, source] of [[this.bundledDir, 'bundled'], [this.userDir, 'user']]) {
       if (!dir) continue;
@@ -554,7 +556,8 @@ class PluginHost {
         const owner = r.m.messages.map((x) => [x, [...this.plugins.values()].find((o) => o.m.id !== r.m.id && o.m.messages.includes(x))]).find(([, o]) => o);
         if (owner) fit = { ok: false, why: `${owner[0]}.* messages are ${owner[1].m.name}’s`, missing: [], granted: [] };
         // The person's own: the programs it carries, shown with what it asks for (shared/plugin-filetypes.js).
-        const files = source === 'user' ? FileTypes.scan(pdir) : null;
+        const same = had && had.files && had.dir === pdir && had.m.version === r.m.version && fresh !== r.m.id;
+        const files = source !== 'user' ? null : looked && looked.id === r.m.id ? looked.files : same ? had.files : FileTypes.scan(pdir);
         this.plugins.set(r.m.id, { m: r.m, dir: pdir, source, fit, files, error: '', live: had && had.dir === pdir && had.m.version === r.m.version ? had.live : null });
       }
     }
@@ -638,9 +641,9 @@ class PluginHost {
   }
 
   // o: what attach() gets later, if it's known already.
-  start(o) {
+  start(o, looked) {
     if (o && !this.net) this.soon = transportOf(o);
-    this.scan();
+    this.scan({ looked });
     for (const p of this.plugins.values()) if (!p.live && p.fit.ok && this.wanted(p)) this._run(p);
     this._sayHi();
     this._syncShortcuts();
@@ -816,9 +819,9 @@ class PluginHost {
       log: (...a) => { this.log(`[plugin ${id}]`, ...a); this._trail(id, a.map((x) => (typeof x === 'string' ? x : (x && x.stack) || JSON.stringify(x))).join(' ')); },
       // In the app's language: a bundled plugin's words are in shared/lang; another's are filled as written.
       t: (text, vars) => (p.m.bundled && this.services.t ? this.services.t(text, vars) : String(text).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m))),
-      dataDir: () => {
+      dataDir: () => { // a page may ask at every state: made again only now and then
         const d = path.join(this.dataDir, 'plugin-data', id);
-        fs.mkdirSync(d, { recursive: true });
+        if (!live.dirAt || performance.now() - live.dirAt > 5000) { fs.mkdirSync(d, { recursive: true }); live.dirAt = performance.now(); }
         return d;
       },
       settings: () => this._values(p),
@@ -1531,43 +1534,56 @@ class PluginHost {
 
   // A plugin's folder (one with twindesk-plugin.json) copied into the person's plugins, off. From the store
   // (shared/plugin-shop.js): remembered as its own, and on the first time (on). The copy is made beside the one
-  // there and swapped in, so a copy that fails leaves the old one, still running.
-  install(from, { store = false, on = false } = {}) {
+  // there and swapped in, so a copy that fails leaves the old one, still running. The files are written without
+  // holding up the main process (the mouse and keyboard go through it), one plugin after another.
+  // move: from is a copy of our own (unpacked by _received): taken as it is, not copied once more.
+  install(from, o = {}) {
+    const r = (this.installing || Promise.resolve()).then(() => this._install(from, o));
+    this.installing = r.catch(() => {});
+    return r;
+  }
+
+  async _install(from, { store = false, on = false, move = false } = {}) {
     if (!from || !this.userDir) return { ok: false, error: '' };
     let raw;
     try { raw = JSON.parse(fs.readFileSync(path.join(from, MANIFEST), 'utf8')); } catch (_) { return { ok: false, error: `No ${MANIFEST} in that folder` }; }
     const r = M.manifest(raw);
     if (!r.ok) return { ok: false, error: r.why };
     const { id } = r.m;
-    const had = this.plugins.get(id);
+    let had = this.plugins.get(id);
     if (had && had.source === 'bundled') return { ok: false, error: `${id} comes with TwinDesk` };
     const to = path.join(this.userDir, id);
     if (path.resolve(from) === path.resolve(to)) return { ok: false, error: 'Already installed' };
     const fresh = path.join(this.userDir, `.new-${id}`); // names with a dot aren't looked at (scan)
     const old = path.join(this.userDir, `.old-${id}`);
-    const gone = (d) => { try { fs.rmSync(d, { recursive: true, force: true }); } catch (_) { /* next time */ } };
+    const gone = (d) => fs.promises.rm(d, { recursive: true, force: true }).catch(() => { /* next time */ });
     let moved = false;
+    let files = null;
     try {
-      fs.mkdirSync(this.userDir, { recursive: true });
-      gone(fresh);
-      gone(old);
-      fs.cpSync(from, fresh, { recursive: true, filter: (src) => !/[\\/](node_modules[\\/]\.cache|\.git)([\\/]|$)/.test(src) });
+      await fs.promises.mkdir(this.userDir, { recursive: true });
+      await gone(fresh);
+      await gone(old);
+      const taken = move && await fs.promises.rename(from, fresh).then(() => true, () => false);
+      if (!taken) await fs.promises.cp(from, fresh, { recursive: true, filter: (src) => !/[\\/](node_modules[\\/]\.cache|\.git)([\\/]|$)/.test(src) });
+      files = await FileTypes.scanQuiet(fresh); // each opened for the first time here: an antivirus looks at it then
+      if (this.quitting) throw new Error('TwinDesk is closing');
+      had = this.plugins.get(id); // as it is now
       if (had) this._stop(had);
       if (fs.existsSync(to)) { fs.renameSync(to, old); moved = true; }
       fs.renameSync(fresh, to);
     } catch (e) {
       if (moved && !fs.existsSync(to)) try { fs.renameSync(old, to); } catch (x) { this.log(`[plugins] ${id}: ${errText(x)}`); }
-      gone(fresh);
-      this.start(); // the one that was there runs again
+      await gone(fresh);
+      if (!this.quitting) this.start(); // the one that was there runs again
       return { ok: false, error: errText(e), code: e.code || '' };
     }
-    gone(old);
     if (had && !!this.cfg.store.plugins[id] !== !!store) delete this.cfg.grants[id]; // the store's, then one added by hand (or back): asked for again
     if (store) this.cfg.store.plugins[id] = r.m.version; else delete this.cfg.store.plugins[id];
     if (on) { this.cfg.enabled[id] = true; this.cfg.on[id] = true; }
     this._save();
-    this.start(); // what's on stays on: an update of a plugin that was on runs its new version
+    this.start(undefined, { id, files }); // what's on stays on: an update of a plugin that was on runs its new version
     this.push();
+    await gone(old); // it runs already
     return { ok: true, id, version: r.m.version };
   }
 
@@ -1645,7 +1661,7 @@ class PluginHost {
       reload: async (id, on = true) => {
         const c = check(id);
         if (!c.ok) return { ok: false, problems: c.problems };
-        this.scan();
+        this.scan({ fresh: id });
         const p = this.plugins.get(id);
         if (!p || p.source !== 'user') return { ok: false, problems: [`${id} wasn’t found in ${this.userDir}`] };
         this._stop(p);
@@ -1699,23 +1715,17 @@ class PluginHost {
         const rel = String((f && f.file) || '');
         const to = path.join(tmp, ...rel.split('/'));
         if (!rel || rel.split('/').some((x) => !x || x === '.' || x === '..') || path.isAbsolute(rel) || !inside(tmp, to) || !Number.isInteger(f.size) || f.size < 0) throw new Error(`a file’s path: ${rel}`);
-        fs.mkdirSync(path.dirname(to), { recursive: true });
-        fs.writeFileSync(to, bin.subarray(at, at + f.size));
+        await fs.promises.mkdir(path.dirname(to), { recursive: true });
+        await fs.promises.writeFile(to, bin.subarray(at, at + f.size));
         at += f.size;
       }
       const wasOn = !!(had && had.live);
-      const r = this.install(tmp);
+      const r = await this.install(tmp, { on: !!d.on, move: true }); // on: it runs, once
       if (!r.ok) throw new Error(r.error || 'it didn’t install');
       if (r.id !== id) throw new Error(`its manifest says ${r.id}`);
       let p = this.plugins.get(id);
       if (d.on && p) {
-        this.cfg.enabled[id] = true;
-        this.cfg.on[id] = true;
-        this._save();
-        this._stop(p);
-        unload(p.dir);
-        p.error = '';
-        if (p.fit.ok && this._run(p) && p.live && p.live.started) await Promise.race([p.live.started.catch(() => {}), new Promise((res) => setTimeout(res, 5000))]);
+        if (p.live && p.live.started) await Promise.race([p.live.started.catch(() => {}), new Promise((res) => setTimeout(res, 5000))]);
         this._sayHi();
         this.push();
       }
@@ -1735,7 +1745,7 @@ class PluginHost {
       this.log(`[plugins] ${id} ${r.version}: installed from ${this._nameOf(from)}${wasOn ? ' (was on)' : ''}${p && p.live ? ', running' : ''}`);
       return { id, version: r.version, installed: true, running: !!(p && p.live), ok: !!(p && p.fit.ok), why: p ? p.fit.why : '', error: p ? p.error : '' };
     } finally {
-      fs.rmSync(tmp, { recursive: true, force: true });
+      await fs.promises.rm(tmp, { recursive: true, force: true }).catch(() => { /* next time */ });
     }
   }
 
@@ -1794,6 +1804,12 @@ class PluginHost {
     this._sayHi();
     this.push();
     return { ok: true };
+  }
+
+  // What Debug › Permissions needs of each, without their pages: it's asked for with every state.
+  brief() {
+    return [...this.plugins.values()].map((p) => ({ id: p.m.id, name: p.m.name, running: !!p.live, ...(this._offers(p) ? { grants: this._remoteView(p).grants } : {}) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   view() {

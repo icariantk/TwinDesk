@@ -339,8 +339,10 @@ function startDebug(opts) {
       if (DS.commandsNow(d, id, now)) out.push({ what: 'commands', id, name: nameOf(id), until: d.anyCommand[id] });
     }
     const h = opts.plugins && opts.plugins();
+    const all = !h ? [] : h.brief ? h.brief() : h.view().list; // asked for at every state: not the plugins' pages
+    const plugin = (id) => all.find((x) => x.id === id) || null;
     if (h) {
-      for (const p of h.view().list) {
+      for (const p of all) {
         for (const g of p.grants || []) if (g.allowed) out.push({ what: 'plugin.grant', plugin: p.id, pluginName: p.name, id: g.id, name: g.name, until: g.until || 0 });
       }
       for (const g of h.installsView ? h.installsView() : []) {

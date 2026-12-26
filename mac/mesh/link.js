@@ -55,6 +55,7 @@ class Link extends EventEmitter {
     this.authed = false;
     this.destroyed = false;
     this.ilLane = linkLane(); // the input lane (shared/inputlane.js) of this device's sessions; null: none
+    if (this.ilLane) this.ilLane.who = () => (this.pairing ? this.pairing.macName : '');
     // Disconnect here, or the host let us go / another device took over: no reconnecting by itself
     // until connect(). {why: 'local' | released | replaced, message}
     this.stopped = null;

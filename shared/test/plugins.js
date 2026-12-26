@@ -267,9 +267,9 @@ async function remoteTest() {
   // From the store, then one added by hand under the same id: asked for again. An update by hand isn't.
   const from = path.join(tmp, 'guarded-new');
   writePlugin(from, { ...base, version: '1.0.1', needs: ['peer', 'remote'] }, main);
-  assert.ok(RA.install(from).ok && 'rb' in RA.cfg.grants.guarded, 'the same source');
+  assert.ok((await RA.install(from)).ok && 'rb' in RA.cfg.grants.guarded, 'the same source');
   RA.cfg.store.plugins.guarded = '1.0.1';
-  assert.ok(RA.install(from).ok && !RA.cfg.grants.guarded, 'another source');
+  assert.ok((await RA.install(from)).ok && !RA.cfg.grants.guarded, 'another source');
 
   // Upstream's plugins.json: the devices allowed there stay allowed.
   const dir = path.join(tmp, 'RU');

@@ -116,7 +116,7 @@ function unzip(buf) {
   for (const [H, n] of [[A, a], [B, b]]) {
     H.start();
     H.attach({ hub: n.hub });
-    const ins = H.install(TEMPLATE);
+    const ins = await H.install(TEMPLATE);
     assert.ok(ins.ok, ins.error);
     await H.act({ do: 'set', id: 'hello-devices', on: true });
   }

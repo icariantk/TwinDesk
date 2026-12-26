@@ -16,7 +16,7 @@
 'use strict';
 
 const dgram = require('dgram');
-const os = require('os');
+const nics = require('../nics.js');
 
 const GROUP = '224.0.0.251';
 const PORT = 5353;
@@ -28,7 +28,7 @@ const BROWSE_MS = 30000;
 
 function ipv4s() {
   const out = [];
-  for (const [ifname, list] of Object.entries(os.networkInterfaces())) {
+  for (const [ifname, list] of Object.entries(nics())) {
     for (const i of list || []) {
       if (i.family !== 'IPv4' || i.internal) continue;
       if (/^(utun|awdl|llw|bridge|vmnet|vboxnet|docker|veth|tailscale|zt)/i.test(ifname) && !i.address.startsWith('192.168.')) continue;
