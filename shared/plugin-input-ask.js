@@ -64,6 +64,17 @@ class PluginInput {
     return p;
   }
 
+  // After a yes: until the person's hands are off and TwinDesk isn't in front, for a moment, as no window has the focus
+  // between the question's end and the window before it.
+  async _settled(pass) {
+    const end = Date.now() + this.handsOff;
+    for (let calm = 0; calm < 3 && Date.now() < end;) {
+      await wait(100);
+      pass.check();
+      calm = this.input.hands() || this.own.asking() || this.own.focused() ? 0 : calm + 1;
+    }
+  }
+
   async _do(h, why, need, act) {
     const can = this.input.can();
     if (need && !can[need]) throw new Error(need === 'type' ? 'typing text isn’t there on this computer (Wayland): press keys instead' : 'moving the pointer isn’t there on this computer yet');
@@ -71,7 +82,7 @@ class PluginInput {
     if (not) throw new Error(not); // not worth a question
     const pass = await h.guard('input', { why });
     return this._next(async () => {
-      if (pass.asked) for (const end = Date.now() + this.handsOff; (this.input.hands() || this.own.asking() || this.own.focused()) && Date.now() < end;) { await wait(100); pass.check(); }
+      if (pass.asked) await this._settled(pass);
       const g = this.input.guarded((at) => { pass.check(); this._clear(at); }, () => this.own.cursor());
       try { await act(g); } finally { g.letGo(); }
       pass.used();
