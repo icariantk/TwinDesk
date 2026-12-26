@@ -60,7 +60,8 @@ class PluginWindows {
     const own = pathToFileURL(dir + path.sep).href;
     ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !(d.url.startsWith(own) || d.url.startsWith('data:') || d.url.startsWith('blob:') || d.url.startsWith('devtools:') || d.url.startsWith(`${Stream.SCHEME}://${id}/`)) }));
     Stream.serve(this.host, id, ses); // what its plugin streams to it (ctx.stream)
-    ses.setPermissionRequestHandler((_w, _p, cb) => cb(false));
+    // No permissions, but for one: a window with a frame of its own may fill the screen (a film). Esc and F11 leave it, as ever.
+    ses.setPermissionRequestHandler((wc, p, cb) => cb(p === 'fullscreen' && !!wc && (this.all.get(wc.id) || {}).full === true));
     ses.setPermissionCheckHandler(() => false);
     return { session: ses, preload: path.join(__dirname, 'plugin-page-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false };
   }
@@ -214,7 +215,7 @@ class PluginWindows {
     const emit = (name, ...a) => { for (const fn of fns[name].slice()) safe(fn, ...a); };
     const can = (c) => live.m.needs.includes(c) || live.m.wants.includes(c);
     if (o.shareSound === true) require('./sound-extras.js').add(w.webContents); // its sound goes where this computer's goes
-    const mine = this._own(id, w.webContents, { extra: true, close: () => w.destroy(), closable: true, on: emit, files: can('files') });
+    const mine = this._own(id, w.webContents, { extra: true, close: () => w.destroy(), closable: true, on: emit, files: can('files'), full: o.frame !== false && !floats });
     // Windows leaves the keyboard with a window that was hidden while it had it: handed to the app before it first.
     const hide = () => { if (process.platform === 'win32' && w.isFocused()) w.blur(); if (w.isVisible()) w.hide(); };
     let covered = false; // out of the way of a question
