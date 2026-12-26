@@ -270,10 +270,38 @@ functions, clears its timers and forgets its handlers.
 | `ctx.peer.send(to, op, data)` → count | to a device id, or `'*'` (every device that has it) |
 | `ctx.peer.ask(to, op, data, ms?)` → Promise | the other side's `peer.on(op)` return value, or its error; 10 s by default |
 | `ctx.peer.on(op, fn(data, from))`, `ctx.peer.onChange(fn)` | its messages; devices or their plugins changed |
+| `ctx.peer.sendFile(to, op, pathOrBuffer, {data, name, onProgress, signal})` → Promise | a file of up to 4 GB to the plugin on that device: its `onFile` handler's return value, or why it didn't get there. See Files between computers |
+| `ctx.peer.onFile(op, {max, accept, onProgress}, fn(file, from))` | receive them: `file` is `{path, name, size, data}` |
 | `ctx.notify`, `ctx.open`, `ctx.pickFiles`, `ctx.clipboard` | with their capabilities |
 
 `op` names: a letter, then letters, digits, `_`, `.`, `-` (up to 64). A message's `data` is JSON, at most
 256 KB.
+
+### Files between computers
+
+With `peer`, for anything bigger than a message (`shared/plugin-peer-files.js`):
+
+```js
+const stop = new AbortController();
+const d = ctx.peer.devices().find((x) => x.files);  // it has the plugin on, and its TwinDesk takes files
+await ctx.peer.sendFile(d.id, 'photo', '/path/to/photo.jpg', {
+  data: { note: 'abc' },                            // JSON that goes with it
+  onProgress: ({ sent, size }) => {}, signal: stop.signal,   // stop.abort() cancels
+});
+
+ctx.peer.onFile('photo', { max: 50e6, accept: ({ name, size, data }, from) => size > 0 }, async (file, from) => {
+  await fs.promises.rename(file.path, path.join(ctx.dataDir(), 'photo.jpg'));   // keep it: move it
+  return { saved: true };                           // what sendFile gives at the other end
+});
+```
+
+- The file goes from disk to disk in small pieces, and the handler runs only once all of it is there and its
+  SHA-256 matches. It's deleted after the handler, unless the handler moved it.
+- `max` is 100 MB unless said (4 GB at most). `accept` may ask the person first; false or an error refuses.
+- `file.name` is safe to save under, but it's what the other computer said: don't overwrite by it.
+- A plugin's files for one computer go one after another. Other messages get through meanwhile, a little slower.
+- It ends with an error when the person sets either computer to *Not allowed*, the connection goes, the plugin is
+  turned off, or nothing moves for 30 s. It doesn't resume: send it again. Through Bluetooth at most 64 KB.
 
 ### The page
 
