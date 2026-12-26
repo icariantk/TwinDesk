@@ -14,6 +14,7 @@
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { insidePath } = require('./plugin-model.js');
+const Stream = require('./plugin-stream.js');
 
 const MAX_WINDOWS = 6; // per plugin
 const EDGES = ['top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'];
@@ -57,7 +58,8 @@ class PluginWindows {
     const { session } = require('electron');
     const ses = session.fromPartition(`plugin-${id}`); // in memory
     const own = pathToFileURL(dir + path.sep).href;
-    ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !(d.url.startsWith(own) || d.url.startsWith('data:') || d.url.startsWith('blob:') || d.url.startsWith('devtools:')) }));
+    ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !(d.url.startsWith(own) || d.url.startsWith('data:') || d.url.startsWith('blob:') || d.url.startsWith('devtools:') || d.url.startsWith(`${Stream.SCHEME}://${id}/`)) }));
+    Stream.serve(this.host, id, ses); // what its plugin streams to it (ctx.stream)
     ses.setPermissionRequestHandler((_w, _p, cb) => cb(false));
     ses.setPermissionCheckHandler(() => false);
     return { session: ses, preload: path.join(__dirname, 'plugin-page-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false };

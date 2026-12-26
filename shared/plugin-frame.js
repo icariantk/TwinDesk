@@ -142,7 +142,7 @@ function respond(host, url) {
 
 function register() {
   const { protocol } = require('electron');
-  protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true } }]);
+  protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true } }, require('./plugin-stream.js').privileges]); // all at once: a second call would undo the first
 }
 
 function handle(host) {

@@ -258,6 +258,7 @@ functions, clears its timers and forgets its handlers.
 | `ctx.openPage()` | TwinDesk's window on its own page (a page, or `notify`) |
 | `ctx.handle(op, fn(args) → value)` | an action: the page's buttons, `/v1/plugins/<id>/<op>` with `localApi` |
 | `ctx.page(fn() → cards)`, `ctx.refresh()` | its page, read again with every state push; refresh() pushes now |
+| `ctx.stream(fn(what) → {size, type, read(at, length)})` | bytes for its own pages as they ask for them, in windows and contributed pages (`page.html`'s frame can't): see [Streams](#streams) |
 | `ctx.state(fn() → value)` | its part of the window's state, `state.plugins.state[id]`, read with every push: what its window scripts draw |
 | `ctx.toWindow(m)` | a bundled plugin with window scripts: a message (`{t, …}`) to them, heard with `TdPlugin(id).on(t, fn)`; for answers that stream in (the phone's texts), not state |
 | `ctx.t(text, vars)` | in the app's language (a bundled plugin's words are in shared/lang; another's are only filled in) |
@@ -302,6 +303,26 @@ ctx.peer.onFile('photo', { max: 50e6, accept: ({ name, size, data }, from) => si
 - A plugin's files for one computer go one after another. Other messages get through meanwhile, a little slower.
 - It ends with an error when the person sets either computer to *Not allowed*, the connection goes, the plugin is
   turned off, or nothing moves for 30 s. It doesn't resume: send it again. Through Bluetooth at most 64 KB.
+
+### Streams
+
+For a song or a film that isn't in the plugin's folder, or is on another computer (`shared/plugin-stream.js`):
+
+```js
+ctx.stream((what) => {                              // 'song/abc': whatever comes after the plugin's id in the address
+  const s = songs.get(what.slice(5));
+  return s && { size: s.size, type: 'audio/mpeg', read: (at, length) => s.bytes(at, length) };   // a Buffer, or its Promise
+});
+```
+
+A contributed page's html or a `ctx.window` plays it with `<audio src="td-stream://<plugin's id>/song/abc">` (also
+`<video>` and `<img>`). A page with a policy of its own needs `media-src td-stream:` in it.
+
+- It's asked for at most 256 KB at a time, and only as the page takes them. Jumping ahead (Range) works. `read` may give
+  less than asked, never none.
+- `type` is `audio/…`, `video/…` or `image/…`. null, or an error: the page gets an error.
+- Only the plugin's own pages reach it, while it's on. An older TwinDesk has no `ctx.stream`: look before using it.
+- From another computer, `read` can `peer.ask` for the piece: base64 of 180000 bytes fits an answer.
 
 ### The page
 

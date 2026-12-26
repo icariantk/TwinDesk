@@ -204,7 +204,7 @@ class PluginHost {
     this.wired = new Set(); // message types ctx.wire listens to on the devices' connection
     this.trails = new Map(); // plugin id -> its last log lines (ctx.plugins: why one being made failed)
     // The running ones, as shared/plugin-windows.js looks for them.
-    this.live = { get: (id) => { const p = this.plugins.get(id); return p && p.live ? { m: p.m, dir: p.dir } : undefined; } };
+    this.live = { get: (id) => { const p = this.plugins.get(id); return p && p.live ? { m: p.m, dir: p.dir, stream: p.live.stream } : undefined; } };
     this.onUi = null; // (id): something a plugin shows in the window changed (ctx.ui, on, off)
     this.onLooks = null; // the themes of the plugins that are on changed
     this.shop = null; // the plugin store (shared/plugin-shop.js), from start()
@@ -841,6 +841,8 @@ class PluginHost {
       // Its part of the window's state (state.plugins.state[id]), read again with every push: what its
       // window scripts (manifest ui) draw.
       state: (fn) => { if (typeof fn === 'function') live.state = fn; },
+      // Bytes for its own pages, as they ask for them: td-stream://<id>/<what> (shared/plugin-stream.js).
+      stream: (fn) => { if (typeof fn === 'function') live.stream = fn; },
       refresh,
       every: timer(setInterval, clearInterval),
       after: timer(setTimeout, clearTimeout),

@@ -18,6 +18,7 @@ and every `ctx.onStop` function, clears its timers and forgets its handlers.
 | `ctx.openPage()` | TwinDesk's window on its own page |
 | `ctx.handle(op, fn(args, fromDevice?) → value)` | an action: page buttons and switches, the Local API, tools |
 | `ctx.page(fn() → cards)`, `ctx.refresh()` | its page (read again on every state push); refresh pushes now |
+| `ctx.stream(fn(what) → {size, type, read(at, length)})` | bytes for its own windows and contributed pages: `<audio src="td-stream://<id>/<what>">`, also video and img; read gives a Buffer or its Promise |
 | `ctx.state(fn() → value)` | its part of the window's state (`state.plugins.state[id]`), for bundled window scripts |
 | `ctx.t(text, vars)` | in the app's language (bundled: from shared/lang; others: only `{vars}` filled) |
 | `ctx.every(ms, fn)`, `ctx.after(ms, fn)` → cancel | timers stopped with it (`every`: at least 250 ms) |
