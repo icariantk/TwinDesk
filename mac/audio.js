@@ -12,6 +12,7 @@ const { BrowserWindow, ipcMain } = require('electron');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
 const { Routes } = require('../shared/sound-route.js');
+const Extras = require('../shared/sound-extras.js');
 
 const DROP_MS = 30000;
 
@@ -28,6 +29,7 @@ class Audio extends EventEmitter {
       onChange: () => this.emit('change'), receiving: () => !!(this.receiving && this.receiving.status === 'live'),
     });
     this.saidSync = null; // Keep speakers in sync, as last said to it while sending
+    this.extras = Extras.feed({ win: () => this.win && !this.win.isDestroyed() && this.win.webContents, send: (m) => this._toWin('extras', m.list) }); // a plugin's player, sent with it
     this.win = null;
     this.peerAccepts = false; // the PC plays our sound
     this.sendSession = 0;
@@ -143,6 +145,7 @@ class Audio extends EventEmitter {
         return this.emit('change');
       }
       this._toWin('send-start', { session, ice: (this.server.current && this.server.current.ice) || null });
+      this.extras.start();
     } else if (!want && this.sending) {
       this._stopSend(true);
     }
@@ -159,6 +162,7 @@ class Audio extends EventEmitter {
     this.sending = null;
     this.hub.release(this.capName);
     this._toWin('send-stop', {});
+    this.extras.stop();
     if (tell && this.server.current) this.server.sendToClient({ t: P.T.AUDIO_STOP, dir: 'm2w' });
     this._syncAudioSticky();
     this.emit('change');

@@ -19,6 +19,7 @@
 'use strict';
 
 const { execFile, spawn } = require('child_process');
+const Extras = require('../shared/sound-extras.js'); // a plugin's player: muted here with the other apps
 
 const NAME = 'twindesk_sound';
 const LABEL = 'TwinDesk-Sound';
@@ -118,6 +119,7 @@ async function load() {
   // shows like a microphone): it would send silence to every device, with nothing to say why.
   await pactl(['set-source-mute', NAME, '0']).catch(() => {});
   await loadPlay();
+  Extras.mute(mute);
   await pactl(['set-default-sink', CAP]);
   await sortInputs();
   watch();
@@ -181,6 +183,7 @@ async function unload() {
   const m = mods;
   if (!m) return;
   mods = null;
+  Extras.mute(false);
   if (sub) { sub.kill(); sub = null; }
   const speakers = real;
   await pactl(['set-default-sink', speakers]).catch(() => {});
@@ -195,6 +198,7 @@ async function unload() {
 function setMute(on) {
   mute = !!on;
   if (!mods || loading) return;
+  Extras.mute(mute);
   if (mute) unloadPlay();
   else loadPlay();
 }
@@ -213,6 +217,7 @@ function shutdown() {
   users = 0;
   const m = mods;
   mods = null;
+  Extras.mute(false);
   if (sub) { sub.kill(); sub = null; }
   if (!m) return;
   if (real) execFile('pactl', ['set-default-sink', real], () => {});

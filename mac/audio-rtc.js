@@ -24,6 +24,7 @@ function withOpus(sdp) {
 
 function close(s) {
   if (!s) return;
+  if (s.mix) s.mix.close();
   if (s.pc) s.pc.close();
   if (s.actx) s.actx.close();
 }
@@ -42,7 +43,9 @@ async function startSend({ session, ice }) {
     await me.actx.resume();
     const pc = new RTCPeerConnection(ice || { iceServers: [] });
     me.pc = pc;
-    pc.addTransceiver(dest.stream.getAudioTracks()[0], { direction: 'sendonly' });
+    const track = dest.stream.getAudioTracks()[0];
+    me.mix = window.SoundExtras.mix(track, pc.addTransceiver(track, { direction: 'sendonly' }).sender); // a plugin's player with it (shared/sound-extras.js)
+    me.mix.set(me.extras || []);
     pc.onicecandidate = (e) => e.candidate && send === me && api.send({ t: P.T.AUDIO_ICE, dir: 'm2w', session, candidate: e.candidate.toJSON() });
     pc.onconnectionstatechange = () => send === me && api.state({ dir: 'm2w', session, status: pc.connectionState });
     const offer = await pc.createOffer();
@@ -95,6 +98,7 @@ async function onRemote(m) {
 }
 
 api.on('send-start', startSend);
+api.on('extras', (list) => { if (send) { send.extras = list; if (send.mix) send.mix.set(list); } });
 api.on('send-stop', () => { close(send); send = null; });
 api.on('recv', onRecvOffer);
 api.on('recv-stop', () => { close(recv); recv = null; outs.stop(); });

@@ -35,7 +35,7 @@ class Stream extends EventEmitter {
     this.viewer = null; // the peer's screen.policy accept; null = never said (older app: always watching)
     this.view = { status: 'off', display: null, width: 0, height: 0, fps: 0, mbps: 0, encoder: '', codec: '' };
 
-    session.defaultSession.setDisplayMediaRequestHandler(async (_req, cb) => {
+    session.defaultSession.setDisplayMediaRequestHandler(require('../shared/sound-extras.js').handler(async (_req, cb) => { // a plugin's player's sound first
       try {
         if (!this.active) return cb({});
         // The sound, when asked for: Chromium's loopback (audiohub.js loopback()).
@@ -48,7 +48,7 @@ class Stream extends EventEmitter {
         console.error(`[stream] no capture source: ${e.message}`);
         cb({});
       }
-    });
+    }));
 
     // A new peer says within moments whether its viewer is open (screen.policy); an older app never
     // does. So wait up to 1.5 s before sending anything, then treat silence as "watching".
