@@ -1060,7 +1060,8 @@ exports.activate = (ctx) => {
 
   // The Conversations tab: the newest first, the open one marked; Continue opens it in Chat, Delete asks first.
   const LIST = 40;
-  const when = (t) => { try { return new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch (_) { return new Date(t).toISOString(); } };
+  let dates = null; // made once: a page has 40 of them at every state
+  const when = (t) => { try { dates ||= new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }); return dates.format(new Date(t)); } catch (_) { return new Date(t).toISOString(); } };
   const conversations = () => {
     const all = [...index.values()].sort((a, b) => b.updated - a.updated);
     const busy = !!state.running;

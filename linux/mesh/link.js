@@ -41,6 +41,7 @@ class Link {
     this.partner = opts.partner || (() => false); // input shared over this link: it never goes quiet (shared/quiet.js)
     this.destroyed = false;
     this.ilLane = linkLane(); // the input lane (shared/inputlane.js) of this device's sessions; null: none
+    if (this.ilLane) this.ilLane.who = () => (this.pairing ? this.pairing.macName : '');
     this.lastTx = 0;
     this.onAny = null; // peer.js: gets every message after welcome instead of the per-type handlers
     this.store = opts.store;

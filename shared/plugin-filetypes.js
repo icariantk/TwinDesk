@@ -100,7 +100,8 @@ const TESTS = /(^|\/)(tests?\/|test[^/]*\.[cm]?js$|[^/]*\.test\.[cm]?js$)/i; // 
 const STARTS = /\brequire\(\s*['"](?:node:)?child_process['"]\s*\)|\bfrom\s+['"](?:node:)?child_process['"]/;
 
 // A plugin folder: the programs it carries ({file, lang}), its .js files that start programs, and notes.
-function scan(dir, { max = 500 } = {}) {
+// had: what is read already (scanQuiet): file → its bytes.
+function scan(dir, { max = 500, had = null } = {}) {
   const programs = [];
   const starts = [];
   const notes = [];
@@ -115,14 +116,16 @@ function scan(dir, { max = 500 } = {}) {
       if (e.isDirectory()) { if (depth < 8 && !['node_modules', '.git', '.test-data'].includes(e.name)) walk(f, `${rel}/`, depth + 1); continue; }
       if (!e.isFile()) continue;
       n++;
+      const bytes = had && had.get(f);
       const readHead = (len) => {
+        if (bytes) return bytes.subarray(0, len);
         let fd;
         try { fd = fs.openSync(f, 'r'); const b = Buffer.alloc(len); return b.subarray(0, fs.readSync(fd, b, 0, len, 0)); } catch (_) { return Buffer.alloc(0); } finally { if (fd !== undefined) fs.closeSync(fd); }
       };
       const k = kind(e.name, readHead(HEAD));
       if (k.lang) programs.push({ file: rel, lang: k.lang });
       if (/\.(c?js|mjs)$/i.test(e.name) && !TESTS.test(rel)) {
-        try { if (STARTS.test(fs.readFileSync(f, 'utf8'))) starts.push(rel); } catch (_) { /* unreadable: the check parses it */ }
+        try { if (STARTS.test(bytes ? bytes.toString('utf8') : fs.readFileSync(f, 'utf8'))) starts.push(rel); } catch (_) { /* unreadable: the check parses it */ }
       }
       const note = disguise(rel, readHead);
       if (note) notes.push(note);
@@ -132,7 +135,21 @@ function scan(dir, { max = 500 } = {}) {
   return { programs, starts, notes };
 }
 
+// The same without holding up the main process: every file read in the background first.
+async function scanQuiet(dir, { max = 500 } = {}) {
+  const had = new Map();
+  const walk = async (d, depth) => {
+    for (const e of await fs.promises.readdir(d, { withFileTypes: true }).catch(() => [])) {
+      if (had.size >= max) return;
+      const f = path.join(d, e.name);
+      if (e.isDirectory()) { if (depth < 8 && !['node_modules', '.git', '.test-data'].includes(e.name)) await walk(f, depth + 1); } else if (e.isFile()) await fs.promises.readFile(f).then((b) => had.set(f, b), () => {});
+    }
+  };
+  await walk(dir, 0);
+  return scan(dir, { max, had });
+}
+
 const asksExec = (m) => [...((m && m.needs) || []), ...((m && m.wants) || [])].includes('exec');
 const runsPrograms = (r) => !!(r && (r.programs.length || r.starts.length));
 
-module.exports = { SCRIPTS, ASSETS, COMPILED_EXT, HEAD, ext, isText, kind, accept, scan, asksExec, runsPrograms };
+module.exports = { SCRIPTS, ASSETS, COMPILED_EXT, HEAD, ext, isText, kind, accept, scan, scanQuiet, asksExec, runsPrograms };

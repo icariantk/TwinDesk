@@ -225,6 +225,7 @@ class InputLane extends EventEmitter {
     this.port = 0;
     this.keys = null;
     this.peer = null; // {address, port}: where packets go (the last authentic packet's source)
+    this.who = null; // () → the device's name, for the log
     this.up = false;
     this.rttMs = null;
     this.seq = 0;
@@ -349,7 +350,7 @@ class InputLane extends EventEmitter {
       if (typeof ev.rtt === 'number' && ev.rtt >= 0) this.rttMs = ev.rtt;
       if (!!ev.up === this.up) return;
       this.up = !!ev.up;
-      console.log(`[lane] ${this.up ? 'up' : 'down'} (native)${this.up && this.rttMs !== null ? ` (rtt ${this.rttMs.toFixed(1)} ms)` : ''}`);
+      console.log(`[lane] ${this._who()}${this.up ? 'up' : 'down'} (native)${this.up && this.rttMs !== null ? ` (rtt ${this.rttMs.toFixed(1)} ms)` : ''}`);
       this.emit(this.up ? 'up' : 'down');
     } else if (name === 'laneEv' && ev.msg && typeof ev.msg === 'object' && typeof ev.msg.t === 'string' && Number.isInteger(ev.msg.es)) {
       this.emit('event', ev.msg);
@@ -598,12 +599,18 @@ class InputLane extends EventEmitter {
     ping();
   }
 
+  // Whose lane it is, before what the log says of it: each device has its own.
+  _who() {
+    const w = (this.who && this.who()) || (this.peer && this.peer.address) || '';
+    return w ? `${w}: ` : '';
+  }
+
   _setUp(up) {
     if (up === this.up) return;
     this.up = up;
     if (up) this._pingLoop(this.isActive ? PING_ACTIVE_MS : PING_IDLE_MS);
     else this._pingLoop(PING_UP_MS);
-    console.log(`[lane] ${up ? 'up' : 'down'}${up && this.rttMs !== null ? ` (rtt ${this.rttMs.toFixed(1)} ms)` : ''}`);
+    console.log(`[lane] ${this._who()}${up ? 'up' : 'down'}${up && this.rttMs !== null ? ` (rtt ${this.rttMs.toFixed(1)} ms)` : ''}`);
     this.emit(up ? 'up' : 'down');
   }
 
@@ -1018,6 +1025,7 @@ class LanePool {
     this.spare = null;
     this._refill();
     ctx.ilLane = l;
+    l.who = () => ctx.name;
     return f;
   }
 

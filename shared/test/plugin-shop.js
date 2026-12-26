@@ -160,7 +160,7 @@ const cat = (h) => h.view().list.find((p) => p.id === 'cat');
   fs.mkdirSync(own);
   fs.writeFileSync(path.join(own, 'twindesk-plugin.json'), JSON.stringify({ id: 'cat', name: 'My cat', version: '0.1.0' }));
   fs.writeFileSync(path.join(own, 'main.js'), 'exports.activate = () => {};');
-  assert.ok(c.host.install(own).ok);
+  assert.ok((await c.host.install(own)).ok);
   assert.strictEqual(cat(c.host).enabled, false, 'by hand: off until switched on');
   from(c.host, { version: '5.0.0' });
   await c.host.act({ do: 'store' });

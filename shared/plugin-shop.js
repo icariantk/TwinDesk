@@ -119,7 +119,7 @@ class Shop {
       const fresh = !host.plugins.has(r.m.id);
       let done;
       for (let i = 0; ; i++) {
-        done = host.install(tmp, { store: !!entry, on: !!entry && fresh });
+        done = await host.install(tmp, { store: !!entry, on: !!entry && fresh });
         if (done.ok || !BUSY.includes(done.code) || i >= 20) break;
         await new Promise((res) => setTimeout(res, this.wait));
       }

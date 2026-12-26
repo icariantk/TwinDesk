@@ -7,9 +7,9 @@
 'use strict';
 
 const dgram = require('dgram');
-const os = require('os');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const nics = require('../shared/nics.js');
 
 const RETRY_BIND_MS = 5000;
 // Errors that mean macOS's Local Network permission is missing.
@@ -26,7 +26,7 @@ function intToIp(n) {
 // Non-internal IPv4 interfaces: [{address, broadcast}]
 function interfaces() {
   const out = [];
-  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+  for (const [name, list] of Object.entries(nics())) {
     for (const i of list || []) {
       if (i.family !== 'IPv4' || i.internal) continue;
       const bc = (ipToInt(i.address) | ~ipToInt(i.netmask)) >>> 0;
