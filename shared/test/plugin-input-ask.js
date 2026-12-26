@@ -31,7 +31,7 @@ const HOUR = 3600e3;
   const helper = { send: (c, a) => { sent.push(a.ev ? [a.ev.t, a.ev.code || a.ev.b] : [c, a.text || a.x]); } };
   const input = helperInput({ helper: () => (up ? helper : null), busy: () => busy, driven: () => driven, idle: () => idle, platform: 'win32', log: () => {} });
   const own = { open: false, front: false, rects: [], at: { x: 5, y: 5 }, asking: () => own.open, focused: () => own.front, places: () => own.rects, cursor: () => own.at };
-  const service = new PluginInput({ input: input.forAdded(), own, handsOff: 400 });
+  const service = new PluginInput({ input: input.forAdded(), own, handsOff: 900 });
   const allow = (id, name, cap, q) => { asked.push([id, name, cap, q.why]); own.open = true; return new Promise((r) => { answer = r; q.signal.addEventListener('abort', () => r('deny')); }).finally(() => { own.open = false; }); };
   const make = (dir, id, needs) => {
     const d = path.join(tmp, dir, id);
@@ -195,6 +195,15 @@ const HOUR = 3600e3;
   own.front = true;
   open = say('once', 'keys', 'A');
   await tick(150);
+  assert.deepStrictEqual(events(), []);
+  own.front = false;
+  await open;
+  assert.strictEqual(events().length, 2);
+  // For a moment no window has the focus, before TwinDesk's has it again.
+  open = say('once', 'keys', 'A');
+  await tick(150);
+  own.front = true;
+  await tick(300);
   assert.deepStrictEqual(events(), []);
   own.front = false;
   await open;
