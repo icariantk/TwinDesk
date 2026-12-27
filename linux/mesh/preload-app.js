@@ -97,6 +97,9 @@ contextBridge.exposeInMainWorld('macshare', {
   transfer: call('transfer'), // {op, id}: File Sharing › Transfers (shared/transfers.js)
   clearFiles: call('clearFiles'),
   showFileShelf: call('showFileShelf'),
+  flickPreview: call('flickPreview'), // shared/flick.js
+  onHub: (fn) => ipcRenderer.on('hub', (_e, m) => fn(m)), // how a drag out of Photos or Phone Files, or a video, goes (shared/phoneout.js)
+  dragReceived: (at) => ipcRenderer.send('dragReceived', at), // Files › Recent: a received file dragged out of the window
   revealDrop: call('revealDrop'), // Activity: show a received file by its index
   setShareOn: call('setShareOn'),
   chooseReceivedFolder: call('chooseReceivedFolder'),

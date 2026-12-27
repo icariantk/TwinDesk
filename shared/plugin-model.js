@@ -65,6 +65,7 @@
     window: { label: 'Open its own windows', risk: 'medium', enforced: true },
     phonewindow: { label: 'Read and send keyboard, mouse and touch input in your phone’s windows', risk: 'high', enforced: true },
     crossing: { label: 'Change the animation shown when the pointer crosses to another computer', risk: 'low', enforced: true },
+    flick: { label: 'Change the animation shown when files are dragged or flicked to another device, with their names and small pictures', risk: 'low', enforced: true, since: '3.6.0' },
   };
   const DESKTOP = Object.keys(CAPS);
 
@@ -85,7 +86,9 @@
 
   // The messages: one hello per session (which plugins are on, with their versions) and one envelope
   // for every plugin's own messages. An app without plugins ignores both.
-  const T = { HI: 'plugin.hi', MSG: 'plugin' };
+  // What a page on a phone may use there, once its manifest names it (phone.uses).
+  const PHONE_USES = ['notify', 'voice', 'motion', 'clipboard', 'share', 'open'];
+  const T = { HI: 'plugin.hi', MSG: 'plugin', PHONE: 'plugin.ph' };
   const MAX_MSG = 256 * 1024; // a plugin message's JSON, either way
   const MAX_BIN = 16 * 1024 * 1024; // the bytes of an answer made with ctx.bin() (a screenshot), in pieces
 
@@ -349,11 +352,17 @@
       ...(ID.test(pr.with || '') ? { with: pr.with } : {}),
       devices: ['phones', 'computers'].includes(pr.devices) ? pr.devices : 'all',
     };
+    // Its page on a phone (shared/plugin-phone.js): with the files of the folder it is in, and nothing else of the plugin.
+    let phone = null;
+    if (raw.phone && typeof raw.phone === 'object') {
+      if (!insidePath(raw.phone.html, /\.html$/) || !raw.phone.html.includes('/')) return bad('phone.html: an .html file in a folder of the plugin');
+      phone = { title: str(raw.phone.title, 40) || name, desc: str(raw.phone.desc, 200), html: raw.phone.html, uses: PHONE_USES.filter((u) => Array.isArray(raw.phone.uses) && raw.phone.uses.includes(u)) };
+    }
     return {
       ok: true,
       why: '',
       m: {
-        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, contributes: con.c, settings, tools, shortcuts, messages, helper, schemes, ui, places, pair,
+        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, phone, contributes: con.c, settings, tools, shortcuts, messages, helper, schemes, ui, places, pair,
         description: str(raw.description, 300), author: str(raw.author, 100), license: str(raw.license, 40), homepage: /^https:\/\//.test(raw.homepage || '') ? str(raw.homepage, 300) : '',
         twindesk: str(eng.twindesk, 40), api: API,
         default: bundled && raw.default === true,
@@ -554,7 +563,7 @@
     return out;
   }
 
-  const api = { API, CAPS, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, MAX_BIN, ID, OP, SEMVER, compare, satisfies, from, manifest, tool, shortcut, fit, settings, value, page, one, actions, contributes, onlyThemes, about, insidePath, tabId };
+  const api = { API, CAPS, PHONE_USES, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, MAX_BIN, ID, OP, SEMVER, compare, satisfies, from, manifest, tool, shortcut, fit, settings, value, page, one, actions, contributes, onlyThemes, about, insidePath, tabId };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TdPlugins = api;
 })(typeof window !== 'undefined' ? window : globalThis);

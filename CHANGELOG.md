@@ -18,6 +18,43 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Linux: the Full KVM .deb is its own package, `twindesk-fullkvm`** (#663, #751 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
   Installing either edition takes the other's place, and `apt upgrade` no longer turns Full KVM into the normal one.
 - **Linux: an sms: link written with `&body=` keeps its message** (#752 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Plugins on Android and iPhone:** a plugin on your computer can have a page on your phone, under Plugins in TwinDesk there. The plugin
+  runs on the computer, and the page opens over Wi-Fi. The first are Shared canvas, a whiteboard you draw on from both, and Shared notepad.
+- **Plugins can ask you on your phone:** a notification with Allow and Deny, also while the plugin's page is closed. Allowing needs the phone unlocked.
+- **For plugins:** a page on the phone can use its clipboard, share sheet, voice, motion, vibration and screen, each only when the plugin
+  says so ([how](docs/plugins.md#a-page-on-the-phone)). The phone's notifications say whether they have a picture, and give it.
+- **Connect an Android phone, step by step:** Connection has a guide in a popup, like the iPhone’s. It pairs with a QR code, also gets the app on the
+  phone, sets up wireless debugging with your phone maker’s own steps, and shows what works. Set Up on the phone’s Home opens the debugging part.
+- **Tray icon on Windows:** a green dot while a device is connected (#775 by [@vaibhav011286](https://github.com/vaibhav011286)).
+- **Multi-device on Windows:** Control TVs through ADB is in the Mouse settings too (#775 by [@vaibhav011286](https://github.com/vaibhav011286)).
+- **For plugins:** a plugin can stream a song, a film or a picture to its own pages, piece by piece, also from another computer, and a window
+  with a frame can fill the screen ([how](docs/plugins.md#streams), #773 by [@icariantk](https://github.com/icariantk)).
+- **Bluetooth setup guide** under the Bluetooth switches in General (#768, #770 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **One Bluetooth headset on two devices:** sound is no longer sent a second time to a headset that already plays it. Pick the other device's
+  speakers, or mute this computer while sending, to send it all the same (#764, #769 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Search** takes the device after "to" as where it goes: "audio to phone from pc" (#763, #767 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Shared folders** named like a Windows device (CON, AUX…) work on Windows (#761, #765 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **QR share** shows 1.0 MB, not 1024 KB (#762, #766 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Persian (فارسی)** on every app, right to left (#753 by [@amirwolf512k](https://github.com/amirwolf512k)).
+- **Contacts backup:** a birthday that isn't a real date is kept in the contact's note instead of making a line other apps refuse
+  (#754, #756 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Small pictures in an old kind of BMP** are no longer refused as too big (#755, #757 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Drag straight out of the pages** (Windows, Mac and Linux): a photo or video from Photos, a file or folder from Phone Files, a received
+  file from File Sharing › Recent, onto the desktop, a folder or an app. Several selected go together. The file is fetched as the drag
+  starts; let go before it's here and it's kept, so the next drag starts at once. Android and iPhone. Dragging out of Phone Files on an
+  iPhone, and folders on either, need the new phone app.
+- **Flick (file drags):** files dragged over the edge of the screen are seen leaving here and coming in there, with their pictures. With the
+  cursor shared, the drag goes on on the next screen, an Android phone's too, and drops anywhere. Without it, turn on Flick without a shared
+  cursor: pull the file away from the edge, throw it at the edge and let go, and it's in Downloads there. In File Sharing › Settings, where the
+  animation can also be off; nine more are in the Flick plugin. Nothing is drawn until a file is at the border, and nothing runs in between.
+  On Linux it needs X11. [How it works](docs/flick.md).
+- **Flick from your phone:** Files on Android and iPhone starts with your photos. Hold one, or choose several, and flick it off any side of
+  the screen: it comes in on the opposite side of the computer. On iPhone, files held from another app can go over an edge too.
+- **Videos play in Photos,** from Android and iPhone: Play over the picture, with how far it is while it comes. Open plays it in this
+  computer's own player.
+- **File Sharing on Windows and Linux** lists the last files received, each with Show.
+- **iPhone: File Sharing:** Files and Photos show their whole names, TwinDesk Drive is named once, and the tab bar no longer shrinks to a
+  "…" over the list in pages opened from More.
 
 ## 3.5.1
 

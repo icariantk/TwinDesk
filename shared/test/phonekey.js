@@ -4,12 +4,14 @@
 // an ask nobody wanted, another network.
 'use strict';
 
-// The standard edition has no shared/fullkvm: a file of shared/ that asks for it as it loads keeps TwinDesk from starting.
+// The normal packages leave shared/fullkvm out: a file of shared/ that takes something from it as it loads stops TwinDesk
+// from starting there.
 {
-  const fs = require('fs'), dir = require('path').join(__dirname, '..');
+  const fs = require('fs'), path = require('path');
+  const dir = path.join(__dirname, '..');
   for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.js'))) {
-    const at = fs.readFileSync(require('path').join(dir, f), 'utf8').split('\n').find((l) => /^(const|let|var) .*require\('\.\/fullkvm\//.test(l));
-    require('assert').ok(!at, `shared/${f} loads ${at}`);
+    const line = fs.readFileSync(path.join(dir, f), 'utf8').split('\n').find((l) => /^(const|let|var)\b.*require\('\.\/fullkvm\//.test(l));
+    require('assert').ok(!line, `shared/${f}: ${line}`);
   }
 }
 const assert = require('assert');

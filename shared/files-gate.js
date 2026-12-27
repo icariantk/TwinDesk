@@ -18,6 +18,7 @@
 const OFF = {
   dropToMac: false, acceptFromMac: false, edgeDrag: false, shortcuts: false, shelf: false, mountMac: false, // Windows, Linux
   acceptDrops: false, dragEdge: false, // the Mac
+  flickThrow: false, // files let go at an edge without a shared mouse (shared/flick.js)
 };
 
 let on = true;

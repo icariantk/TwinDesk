@@ -691,9 +691,68 @@ inline, if you set a Content-Security-Policy (do). In the page:
 `language` and `accent` (#rrggbb) are in the address; light or dark is `prefers-color-scheme`. A contributed page is out of the way while something of TwinDesk's is
 drawn over it, and keeps running while another page is shown.
 
+### A page on the phone
+
+Since 3.5.2. The plugin still runs on the computer; its page shows in TwinDesk on an Android phone or an iPhone or iPad (Plugins there), over Wi-Fi.
+
+```json
+"phone": { "title": "Boards", "desc": "Draw here", "html": "ui/index.html", "uses": ["notify", "clipboard"] }
+```
+
+The phone gets the files of the html's folder and of the folders in it, never `main.js` or anything beside it: 200 files and 8 MB at
+most. Its icon and colour are those of the plugin's first `contributes.pages`. The page has `TwinDesk.call(op, args)` and
+`TwinDesk.onState(fn)`, as on the computer, plus `TwinDesk.phone` (below; not there on a computer) and `TwinDesk.look` (`{dark, accent}`). It has no network and
+no other page to go to. A script needs a file of its own: none in the html.
+
+`ctx.phonePage` is there when the manifest has `phone` and TwinDesk can do it, so look first:
+
+```js
+if (ctx.phonePage) {
+  ctx.phonePage.handle('add', async (args, device) => list.add(args.text)); // what a phone may ask for
+  ctx.phonePage.state((device) => ({ items: list.all() }));                 // what its page shows
+  list.onChange(() => ctx.phonePage.refresh());                             // sent only while the page is open there
+}
+```
+
+What `ctx.handle` registers can't be reached from a phone. Treat what comes in as you would anything from another device. A message
+is 256 KB at most, each way. The person can keep a phone out in the plugin's rows, as with a computer.
+
+**The phone itself.** `TwinDesk.phone` in the page. What has a name in the last column works only when the manifest's `phone.uses`
+lists it; `TwinDesk.phone.can(name)` says whether it is there. All of it works only while the page is on the screen.
+
+| | | uses |
+|---|---|---|
+| `os` `name` | `'android'` or `'ios'`; the model | |
+| `onBack(fn)` | Back was pressed: return true if you went back inside the page, else it closes | |
+| `close()` | closes the page | |
+| `haptic(kind)` | `'tap'` `'heavy'` `'good'` `'bad'` | |
+| `awake(on)` | the screen stays on | |
+| `turn(how)` | `'portrait'` `'landscape'` `'any'` | |
+| `store.get(key)` `store.set(key, value)` | kept on this phone for this plugin, 256 KB in all; null removes | |
+| `copy(text)` `paste()` | the phone's clipboard; iOS asks the person before it gives it | `clipboard` |
+| `share({title, text})` | the phone's share sheet | `share` |
+| `open(url)` | an https address, in the browser | `open` |
+| `voice()` | one sentence, spoken; `''` if nothing was. Android only: the iPhone's keyboard has dictation | `voice` |
+| `motion(fn)` | `fn({rot, up, dt})` up to 80 times a second: the turn in radians since the last one, and which way is up, by the phone's x, y and z. null: no gyroscope. Returns a function that ends it | `motion` |
+
+A picture or a photo: `<input type="file" accept="image/*">`.
+
+**When the page is closed**, with `"notify"` in `phone.uses`, also over Bluetooth:
+
+```js
+const ok = await ctx.phonePage.ask({ title: 'Send the mail?', text: 'To Ada: See you at 5', allow: 'Send', deny: 'Don’t', timeout: 300000 });
+if (ok === true) send();              // false: they said no. null: nobody answered in time (5 minutes unless you say; 1 hour at most)
+ctx.phonePage.notify({ title: 'Done', text: 'The mail is sent' }); // → how many phones were told; 20 a minute at most
+```
+
+`ask` shows a notification with two buttons on every phone the person lets the plugin use, or only on `device`; the first answer counts
+and the others go. Allowing needs the phone unlocked. At most 8 questions wait at once. `ctx.phonePage.devices()` lists the phones there now.
+Take only `true` as a yes. iOS stops an app that is out of sight after a while, so an iPhone may hear a question only once TwinDesk is
+open again.
+
 ### The newer capabilities
 
-`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `computer` `screen` `input`. The names in `ctx` are the same, but
+`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `flick` `computer` `screen` `input`. The names in `ctx` are the same, but
 for `ctx.phoneWindow`. Their code is loaded when the first plugin that asks for one starts. Devices are named by id
 (`ctx.phone.devices()`, `ctx.devices.list()`); where a phone's id may be left out, it is the last one that connected.
 Functions that ask a phone return promises, and throw a sentence you can show.
@@ -767,7 +826,7 @@ TwinDesk is refused, with *Messages is off in TwinDesk*. The last argument is th
 | `phone.` | |
 |---|---|
 | `devices()` | `[{id, name, os, battery, charging}]`, connected ones |
-| `notifications.list(id)` `.reply(nid, text, id)` `.act(nid, i, id)` `.dismiss(nid, id)` | list: `[{id, app, appName, title, text, at, reply, actions: [{i, label}]}]` |
+| `notifications.list(id)` `.reply(nid, text, id)` `.act(nid, i, id)` `.dismiss(nid, id)` `.picture(nid, id)` | list: `[{id, app, appName, title, text, at, reply, picture, actions: [{i, label}]}]`. Since 3.5.2 `picture` says it came with one, and `.picture()` gives it: a data URL or ''. Phones send them while TwinDesk's own pop-ups are on |
 | `messages.threads(id, n)` `.thread(threadId, {before, n}, id)` `.send(to, text, id)` | thread: `{items, more}` |
 | `calls.log(id, n)` `.contacts(query, id)` `.dial(number, id)` `.answer(id)` `.hangup(id)` | |
 | `photos.list({kind, before, n}, id)` `.thumb(photoId, id)` `.save(ids, id)` `.delete(ids, id)` | kind: all, photos, videos, screenshots. list: `{items, more, next}`; `next` is the `before` of the next page. thumb: base64 JPEG. save: they arrive as received files (`file.received`). delete: `{gone, failed, confirm}`; the phone asks the person |
@@ -853,6 +912,7 @@ clicks elsewhere: `show()` brings it back at once, so keep one that opens often.
 It opens in the middle of the display the pointer is on, unless `center` is false; with `center: true` also at each `show()`.
 Without a frame and with `onTop` it is a panel on the Mac: it takes the keys while the app in front stays in front.
 `corner: true` puts it at the bottom right instead of the middle, and with `focus: false` it never takes the keyboard.
+Since 3.5.2 a page in a window with a frame may fill the screen (`requestFullscreen()`, on a click); Esc and F11 leave it.
 
 A window with a frame may fill the screen (`requestFullscreen()`, after a click or a key); a page inside TwinDesk's window may not.
 
@@ -929,6 +989,21 @@ nothing of yours runs at a crossing. Off on the Mouse page is off for yours too.
   spot of light (x, y, r). Colour is 0xRRGGBB, or -1 for the system's accent. Width 0 is filled.
 - x is how far in from the edge and y along it from the pointer, both up to 200; TwinDesk turns it to the edge crossed. `leaveSpot`
   and `arriveSpot` are for a jump with no edge, around the pointer.
+
+#### flick
+
+Since 3.6.0. The [animation of files](flick.md) dragged or flicked to another device, in place of TwinDesk's own.
+
+- `flick.set({html, data, light})`, or null for TwinDesk's own; it throws what's wrong. `html` is a page of your plugin, `data` anything JSON for it.
+  With `light`, a colour as `#ff3b2f`, TwinDesk makes the edge glow and bend under your page in it. Your page never gets the screen.
+  The last plugin to set one has it, until it stops. With Animation on None yours isn't shown either.
+- `flick.preview({leaving})` plays it at the side nearest to the pointer. `flick.why()` is '' or why nothing can show.
+- The page lies over the whole screen, see-through, and no click reaches it. It's made for a flick and closed after it: call
+  `TwinDesk.close()` as soon as yours has ended. Load no network content, and stop drawing when nothing moves.
+- `TwinDesk.onMessage(fn)` gets `{do: 'hold'|'go', side, at, x, y, dx, dy, land, width, height, count, files, drag, leaving, data}`: files
+  held at the point x, y of the border (dx, dy points into the screen), then let go. `land` is where they end, `leaving` says they go away
+  from here, and `files` are the first three, as `{name, dir, thumb}`. Then `at` (they moved along the edge), `pics` (their pictures, a
+  moment later), `off` (taken back), and with `drag`, `follow {x, y}` with the pointer until `drop`.
 
 #### screen
 

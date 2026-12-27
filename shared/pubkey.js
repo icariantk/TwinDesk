@@ -1,11 +1,13 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The public keys of a fingerprint's owner, checked and written one way: Full KVM's unlock (shared/fullkvm/unlock.js) and
-// a phone's unlock from here (shared/phonekey.js). Out of shared/fullkvm, which the standard edition doesn't have.
+// A public key that opens a lock, checked and written one way: Full KVM's biometric unlock (shared/fullkvm/unlock.js) and
+// a phone's unlock from here (shared/phonekey.js). Not in shared/fullkvm: the normal packages don't have that folder.
 'use strict';
 
 const crypto = require('crypto');
 
+// A raw P-256 point (65 bytes, 04|X|Y: what iOS's SecKeyCopyExternalRepresentation gives) as SPKI DER.
 const SPKI_P256 = Buffer.from('3059301306072a8648ce3d020106082a8648ce3d030107034200', 'hex');
+
 // The public key from the phone (base64 SPKI DER, or a raw 65-byte point), or null when it isn't P-256
 // or RSA of 2048 to 4096 bits (Windows Hello).
 function publicKey(b64) {

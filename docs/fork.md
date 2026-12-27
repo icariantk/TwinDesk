@@ -35,6 +35,12 @@ features moved into plugins, the Agent and Computer use. It has to go on working
      only its call window is the Calls plugin's (hook `iphoneCall`, event `callsPlugin`), and its Calls and Messages pages
      are in those plugins' `ui.js`, gone while they're off. The ring, `shared/callring.js`, stays in `shared/`;
    - `shared/plugin-input.js`, `plugin-peer-files.js` and their tests are ours (upstream has them from us);
+   - plugins' pages on phones (`shared/plugin-phone.js`) and streams (`plugin-stream.js`) are upstream's; our host calls them
+     (`_phones()`, `plugin-frame.js` registers both schemes at once);
+   - `shared/phoneout.js` (dragging out of Photos and Phone Files, playing a phone's video) is upstream's, run by our smaller
+     `phonehub.js`, only while the plugin of that page runs; the pages' side is in those plugins' `ui.js`;
+   - Flick (`shared/flick*.js`) is upstream's; its throw follows the Files plugin (`flickThrow` in `shared/files-gate.js`);
+   - Arabic and Persian came whole from upstream: our own texts are in English there;
    - texts upstream has in no language yet are listed in `shared/test/i18n-untranslated.json`;
    - stays out: `shared/plugins-app.js`, `plugins-window.js` and `.html`, `plugins-preload.js` (a second host and its window),
      and the Plugins entry above General (`UI.pluginsWindow` in `shared/ui-arrange.js`);

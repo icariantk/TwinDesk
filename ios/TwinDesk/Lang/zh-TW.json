@@ -1351,5 +1351,22 @@
   "“{song}” couldn’t be downloaded.": "無法下載「{song}」。",
   "Not connected: only what is on this phone.": "未連線：僅顯示這支手機上的內容。",
   "Download {songs}?": "下載 {songs}？",
-  "About {size}.": "約 {size}。"
+  "About {size}.": "約 {size}。",
+  "Photos to {name}": "傳送照片到 {name}",
+  "Allow photos to choose them on this page": "允許存取照片，即可在此頁面選擇",
+  "Hold a photo and flick it off any side of the screen. Tap to choose several": "按住一張照片，把它甩出螢幕任一側。點一下可選擇多張",
+  "Open gallery": "開啟相簿",
+  "Or flick it off any side of the screen": "或把它甩出螢幕任一側",
+  "Photo": "照片",
+  "Plugins": "外掛程式",
+  "From the plugins on {name}. They run there.": "來自 {name} 上的外掛程式，在那裡執行。",
+  "It couldn’t be opened. Try again.": "無法開啟，請重試。",
+  "It opens while this phone and {name} are on Wi-Fi.": "這支手機和 {name} 都連上 Wi-Fi 時才能開啟。",
+  "They open while this phone and {name} are on Wi-Fi.": "這支手機和 {name} 都連上 Wi-Fi 時才能開啟。",
+  "Opening {name}…": "正在開啟 {name}…",
+  "The computer didn’t answer.": "電腦沒有回應。",
+  "This plugin is off on {name}.": "此外掛程式在 {name} 上已關閉。",
+  "This works while both devices are on Wi-Fi.": "兩台裝置都連上 Wi-Fi 時才能使用。",
+  "{name} doesn’t allow this phone to use it.": "{name} 不允許這支手機使用它。",
+  "Try again": "重試"
 }

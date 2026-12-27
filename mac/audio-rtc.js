@@ -97,7 +97,7 @@ async function onRemote(m) {
   }
 }
 
-api.on('send-start', startSend);
+api.on('send-start', (m) => { startSend(m); outs.watch(); });
 api.on('extras', (list) => { if (send) { send.extras = list; if (send.mix) send.mix.set(list); } });
 api.on('send-stop', () => { close(send); send = null; });
 api.on('recv', onRecvOffer);

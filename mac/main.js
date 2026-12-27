@@ -146,6 +146,7 @@ let plugins = null; // Plugins (shared/plugin-host.js, docs/plugins.md)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
 let unlockerPlugin = false; // the Unlock other computers plugin runs (shared/plugins/unlocker): off, as if its switch were off
 let phoneHub = null; // Calls, Messages and Photos (loadHub); svc.hub is the Mac's sound capture (audiohub.js)
+let flick = null; // the animation of files over an edge (shared/flick.js)
 let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves)
 
 const state = {
@@ -913,11 +914,15 @@ app.whenReady().then(() => {
   svc.getDrive = () => svc.drive || null;
   if (FilesGate.on && (settings.drive.on || (settings.drive.folders || []).length)) svc.loadDrive(); // Drive, or shared folders (the Files plugin's)
   require('../shared/drive-wake.js').driveWake((t, fn) => peer.on(`t:${t}`, (m) => fn(m)), () => svc.drive, () => (FilesGate.on ? svc.loadDrive() : null)); // a computer's shared folder offered here (while Files runs)
+  // Flick (shared/flick.js, docs/flick.md): the animation where files leave or come in over an edge. It only listens until then.
+  flick = new (require('../shared/flick.js').Flick)({ dragging: () => svc.drop.dragIn.dragging, settings: () => settings, link: { on: (ev, fn) => peer.on('t:' + ev, fn), send: (m) => peer.sendToClient(m), get current() { return peer.current; } }, language: () => i18n.locale });
+  svc.kvm.onFlick = (e) => flick.cross(e);
+  svc.kvm.onStrip = (m) => flick.strip(m, (side, at) => svc.kvm.flickTo(side, at), (paths) => svc.fileSend.send(paths));
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
   // The session, for the plugins (Terminal: a shell there from here, and here from there).
   Hooks.serve('terminal', { server: peer });
   plugins = require('../shared/plugin-host.js').start({
-    deps: () => ({ settings, t, goTab, state: () => state, discovery, actions, notifs: svc.notifs, devctl: svc.devctl, kvm: svc.kvm, helper: svc.helper, phone: svc.phone, views: svc.phoneViews, drop: svc.drop, files: svc.fileSend, api: svc.localApi && svc.localApi.actions, hub: loadHub, shelf: showFileShelf }), // for the plugins written for the store (shared/plugin-services.js)
+    deps: () => ({ flick, settings, t, goTab, state: () => state, discovery, actions, notifs: svc.notifs, devctl: svc.devctl, kvm: svc.kvm, helper: svc.helper, phone: svc.phone, views: svc.phoneViews, drop: svc.drop, files: svc.fileSend, api: svc.localApi && svc.localApi.actions, hub: loadHub, shelf: showFileShelf }), // for the plugins written for the store (shared/plugin-services.js)
     updates: () => settings.updates.auto !== false, system: 'mac', push: pushState, helper: () => svc && svc.helper, driven: () => !!(svc && svc.kvm) && svc.kvm.mode === 'driven' && !svc.kvm.sub, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } }, legacy: () => settings, settingsChange: (section, partial) => { if (partial) settings[section] = { ...settings[section], ...partial }; store.saveSettings(settings); pushState(); return true; }, language: () => i18n.locale, t, id: () => id.macId, name: () => id.macName, retry: () => link.poke() }, () => win); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
   // For the plugins: a Mac has no virtual controller driver (Controller sharing only sends from here).
   Hooks.serve('gamepad', {});
@@ -1374,7 +1379,7 @@ app.whenReady().then(() => {
     link,
     ...svc,
     hub: loadHub,
-    showFileShelf,
+    showFileShelf, flick: () => flick,
     login,
     refreshPermissions,
     updates,
@@ -1753,6 +1758,8 @@ function loadHub() {
   phoneHub = hub;
   require('../shared/asked-send.js').wireAsked(hub, svc.drop); // Photos/Files › Save comes back as one Send (#239)
   hub.on('change', pushState);
+  hub.on('data', (m) => win && !win.isDestroyed() && win.webContents.send('hub', m)); // how a drag out or a video goes
+  hub.on('drag', (d) => win && !win.isDestroyed() && win.webContents.startDrag(d)); // out of Photos or Phone Files (shared/phoneout.js)
   if (peer.current && P.isPhoneOs(peer.current.os)) hub.started();
   return hub;
 }

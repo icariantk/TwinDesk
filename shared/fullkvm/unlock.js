@@ -15,6 +15,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { publicKey, normalKey } = require('../pubkey.js');
 
 const PREFIX = 'twindesk-unlock-v1';
 const CHALLENGE_MS = 60 * 1000;
@@ -22,7 +23,6 @@ const MAX_KEYS = 10; // phones per person
 const KEY_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const NONCE = /^[A-Za-z0-9_-]{32,64}$/;
 const USER = /^[A-Za-z0-9._@\\-]{1,64}$/; // Linux and Windows account names (DOMAIN\name)
-// A raw P-256 point (65 bytes, 04|X|Y: what iOS's SecKeyCopyExternalRepresentation gives) as SPKI DER.
 // What unlocks: a phone (fingerprint, Face ID, Touch ID on iPhone and iPad) or a computer (Touch ID on a
 // Mac, Windows Hello). Each computer allows phones, computers or both (Full KVM › Biometric unlock).
 const PHONE_KINDS = ['fingerprint', 'face', 'touch'];
@@ -33,8 +33,6 @@ const kindClass = (kind) => (COMPUTER_KINDS.includes(kind) ? 'computer' : 'phone
 function message(user, nonce) {
   return Buffer.from(PREFIX + '\n' + user + '\n' + nonce, 'utf8');
 }
-
-const { publicKey, normalKey } = require('../pubkey.js'); // also for the editions without this folder (shared/phonekey.js)
 
 function verify(pubB64, user, nonce, sigB64) {
   const k = publicKey(pubB64);
