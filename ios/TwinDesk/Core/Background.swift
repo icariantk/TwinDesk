@@ -91,7 +91,10 @@ final class Background: NSObject, CLLocationManagerDelegate {
         }
         apply()
         Core.shared.backgrounded() // General › Background › Off screen: Bluetooth (the default)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { self.endTask() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+            if UIApplication.shared.applicationState == .background { Core.shared.backgrounded() } // what kept it on the network for a moment is over (the library's downloads)
+            self.endTask()
+        }
     }
 
     private func endTask() {

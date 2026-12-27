@@ -1336,5 +1336,20 @@
   "Another app is using the sound.": "වෙනත් යෙදුමක් ශබ්දය භාවිතා කරයි.",
   "Songs fetched ahead": "කලින් ලබාගන්නා ගීත",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "ජංගම දත්ත මත, මෙම දුරකථනය දැනටමත් ඇති දේ පමණක් වාදනය කරයි. පරිගණක පාලනය තවමත් ක්‍රියා කරයි.",
-  "“{song}” couldn’t be played.": "“{song}” වාදනය කළ නොහැකි විය."
+  "“{song}” couldn’t be played.": "“{song}” වාදනය කළ නොහැකි විය.",
+  "Downloads": "බාගැනීම්",
+  "Downloaded": "බාගත කළා",
+  "Downloading": "බාගත වෙමින්",
+  "Remove the download": "බාගැනීම ඉවත් කරන්න",
+  "Remove all downloads": "සියලු බාගැනීම් ඉවත් කරන්න",
+  "The songs stay on your computers.": "ගීත ඔබේ පරිගණකවල පවතී.",
+  "On the way: {songs}": "එමින් පවතී: {songs}",
+  "The limit for downloads is reached.": "බාගැනීම් සීමාවට ළඟා විය.",
+  "Limit for downloads": "බාගැනීම් සීමාව",
+  "{size} used": "{size} භාවිත කර ඇත",
+  "Those are here already.": "ඒවා දැනටමත් මෙහි ඇත.",
+  "“{song}” couldn’t be downloaded.": "“{song}” බාගත කළ නොහැකි විය.",
+  "Not connected: only what is on this phone.": "සම්බන්ධ වී නැත: මෙම දුරකථනයේ ඇති දේ පමණි.",
+  "Download {songs}?": "{songs} බාගන්නද?",
+  "About {size}.": "{size} පමණ."
 }

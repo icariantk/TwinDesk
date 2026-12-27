@@ -1336,5 +1336,20 @@
   "Another app is using the sound.": "Звук использует другое приложение.",
   "Songs fetched ahead": "Песни, загружаемые заранее",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Через мобильный интернет телефон играет только то, что на нём уже есть. Управлять компьютерами по-прежнему можно.",
-  "“{song}” couldn’t be played.": "Не удалось воспроизвести «{song}»."
+  "“{song}” couldn’t be played.": "Не удалось воспроизвести «{song}».",
+  "Downloads": "Загрузки",
+  "Downloaded": "Загружено",
+  "Downloading": "Загрузка",
+  "Remove the download": "Удалить загрузку",
+  "Remove all downloads": "Удалить все загрузки",
+  "The songs stay on your computers.": "Песни останутся на ваших компьютерах.",
+  "On the way: {songs}": "Загружается: {songs}",
+  "The limit for downloads is reached.": "Достигнут лимит загрузок.",
+  "Limit for downloads": "Лимит загрузок",
+  "{size} used": "Занято: {size}",
+  "Those are here already.": "Они уже здесь.",
+  "“{song}” couldn’t be downloaded.": "Не удалось загрузить «{song}».",
+  "Not connected: only what is on this phone.": "Нет подключения: только то, что есть на этом телефоне.",
+  "Download {songs}?": "Загрузить? {songs}",
+  "About {size}.": "Около {size}."
 }

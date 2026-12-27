@@ -7,6 +7,7 @@
 // iOS suspends an app that is off screen unless it plays: while it does, the session stays on the network
 // (Core.networkBusy) and the sound's session is ours (Background.swift).
 // Only on Wi-Fi (on at first): on mobile data nothing is fetched; what is here already plays. No videos yet.
+// The songs to keep (LibraryDownloads.swift) come through the same line, after all that plays.
 // Everything here is on the main thread, but for writing the files.
 import Foundation
 import AVFoundation
@@ -67,13 +68,15 @@ final class LibraryPlayer: NSObject {
         let c = NotificationCenter.default
         c.addObserver(self, selector: #selector(interrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
         c.addObserver(self, selector: #selector(rerouted(_:)), name: AVAudioSession.routeChangeNotification, object: nil)
+        c.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.left = Date() }
+        c.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.left = nil; self?.fetch() }
         c.addObserver(self, selector: #selector(mediaReset), name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
     }
 
     // ---- what others see ----
 
     var canPlay: Bool { lib.ready && Library.atLeast(lib.version, Self.first) }
-    var there: Bool { canPlay || !q.id.isEmpty }
+    var there: Bool { canPlay || !q.id.isEmpty || lib.down.shelf.count > 0 }
     @Synced private(set) var on = false // it plays: read by Core on any thread
     // The Lock Screen is ours: playing, or paused and nothing plays on the computer meanwhile.
     private var held = false
@@ -178,6 +181,7 @@ final class LibraryPlayer: NSObject {
 
     // Titles, for the ids that have none yet.
     private func want(_ l: [String], _ then: @escaping () -> Void) {
+        for id in l where rows[id] == nil { if let r = lib.down.shelf.row(id) { rows[id] = r } }
         let none = Array(Set(l.filter { !$0.isEmpty && rows[$0] == nil }))
         if none.isEmpty || !lib.ready { return then() }
         if rows.count > 1500 { let keep = Set(l + [q.id]); rows = rows.filter { keep.contains($0.key) } }
@@ -210,7 +214,7 @@ final class LibraryPlayer: NSObject {
         ahead(); begin()
         told()
     }
-    private func open(_ id: String, conv: Bool = false) -> LibraryBytes { LibraryBytes(id, conv: conv, in: dir, files) }
+    private func open(_ id: String, conv: Bool = false) -> LibraryBytes { LibraryBytes(id, conv: conv, in: dir, files, kept: !conv && lib.down.has(id) ? lib.down.file(id) : nil) }
 
     // iOS' player, once there is something to read.
     private func begin() {
@@ -323,6 +327,37 @@ final class LibraryPlayer: NSObject {
     private var tries = 0
     private var size = 48_000
     private var later: DispatchWorkItem?
+    func wake() { fetch() }
+
+    // The download on its way.
+    private var load: LibraryBytes?
+    private var copying = false
+    @Synced private var left: Date? // when TwinDesk left the screen
+    // Songs are coming down: off screen the session stays on the network for the moment iOS still gives (Core.networkBusy).
+    @Synced private(set) var loading = false
+    var busy: Bool { on || (loading && (left.map { Date().timeIntervalSince($0) < 15 } ?? true)) }
+    private func download() -> LibraryBytes? {
+        let d = lib.down
+        if let l = load { if d.coming(l.id) { return l }; l.close(); load = nil }
+        if copying { return nil }
+        guard let id = d.next() else { loading = false; if d.waiting > 0, !d.full { fetch(in: 30) }; return nil }
+        let had = dir.appendingPathComponent(id)
+        if let n = (try? FileManager.default.attributesOfItem(atPath: had.path))?[.size] as? Int, n > 0 { // heard before: it's here already
+            guard d.fits(n) else { return nil }
+            copying = true
+            let to = d.file(id)
+            files.async {
+                let fm = FileManager.default
+                try? fm.removeItem(at: to)
+                let ok = (try? fm.copyItem(at: had, to: to)) != nil
+                DispatchQueue.main.async { self.copying = false; if ok { d.done(id) } else { try? fm.removeItem(at: had); d.missed(id, "copy") }; self.fetch() }
+            }
+            return nil
+        }
+        let l = LibraryBytes(id, conv: false, in: d.dir, files)
+        load = l
+        return l
+    }
     private func fetch(in s: Double) {
         later?.cancel()
         let w = DispatchWorkItem { [weak self] in self?.fetch() }
@@ -335,10 +370,14 @@ final class LibraryPlayer: NSObject {
         coming = next.reduce(into: []) { l, id in if !l.contains(where: { $0.id == id }) { l.append(coming.first { $0.id == id } ?? open(id)) } }
         fetch()
     }
+    var closedWhy: String { !canPlay || core.link.viaBle ? tr("Waiting for the connection") : wifiOnly && !onWifi && !core.link.wired ? tr("Waiting for Wi-Fi") : "" }
     // Why nothing may be fetched now.
     private func closed() -> String {
         if !canPlay { return tr("Waiting for the connection") }
-        if core.link.viaBle { core.needNetwork(); return tr("Waiting for the connection") } // too slow for a song
+        if core.link.viaBle { // too slow for a song
+            if playing || left == nil { core.needNetwork() }
+            return tr("Waiting for the connection")
+        }
         return wifiOnly && !onWifi && !core.link.wired ? tr("Waiting for Wi-Fi") : ""
     }
     private func fetch() {
@@ -346,11 +385,13 @@ final class LibraryPlayer: NSObject {
         if asking { return }
         // Paused: enough to go on at once, no more.
         let now = bytes.flatMap { b in b.missing == nil || (!playing && b.length > 0 && !b.starving && b.missing! > 400_000) ? nil : b }
-        guard let b = now ?? (playing ? coming.first { $0.missing != nil } : nil), let from = b.missing else { return }
+        guard let b = now ?? (playing ? coming.first { $0.missing != nil } : nil) ?? download() else { return }
+        guard let from = b.missing else { if b === load { b.close(); load = nil; lib.down.done(b.id); fetch(in: 0) }; return }
         let why = closed()
+        loading = b === load && why.isEmpty
         if !why.isEmpty {
             if b === bytes, playing, !ready || b.starving, note != why { note = why; told() }
-            if playing { fetch(in: 3) }
+            if playing { fetch(in: 3) } else if left == nil, canPlay { fetch(in: 10) } // else connected() goes on
             return
         }
         if note == tr("Waiting for Wi-Fi") || note == tr("Waiting for the connection") { note = ""; told() }
@@ -365,9 +406,11 @@ final class LibraryPlayer: NSObject {
                 if self.canPlay || d != nil { self.missed(b, e ?? "") }
                 return self.fetch(in: 1.5)
             }
+            if b === self.load, b.length == 0, !self.lib.down.fits(o.int("size")) { b.close(); self.load = nil; return self.fetch() }
             if took > 0.25 { self.size = max(Self.least, self.size / 2) } else if took < 0.09 { self.size = min(Self.most, self.size * 3 / 2) }
             b.put(from, x, o.int("size"), o.str("type", max: 80)) { ok in
                 if !ok { self.missed(b, "file") } else if b === self.bytes { self.tries = 0; self.begin() }
+                else if b === self.load, b.whole { b.close(); self.load = nil; self.lib.down.done(b.id) }
                 if b.whole { self.tidy() }
                 // A pause after each: the line is the pointer's and the calls' too.
                 self.fetch(in: b === self.bytes && (!self.ready || b.starving) ? 0 : min(took, 0.3))
@@ -376,6 +419,7 @@ final class LibraryPlayer: NSObject {
     }
     private func missed(_ b: LibraryBytes, _ why: String) {
         NSLog("TwinDesk: library: %@: %@", b.id, why)
+        if b === load { b.close(); load = nil; return lib.down.missed(b.id, why) }
         guard b === bytes else { coming.removeAll { $0 === b }; b.close(); return } // asked for again when it's its turn
         tries += 1
         if tries >= 3 { tries = 0; cannot(b.conv ? "" : why) }
@@ -471,9 +515,10 @@ final class LibraryBytes: NSObject, AVAssetResourceLoaderDelegate {
     private var last = 0 // where it was read last
     private var shut = false
 
-    init(_ id: String, conv: Bool, in dir: URL, _ files: DispatchQueue) {
+    // kept: it's among the downloads
+    init(_ id: String, conv: Bool, in dir: URL, _ files: DispatchQueue, kept: URL? = nil) {
         self.id = id; self.conv = conv; self.files = files
-        done = dir.appendingPathComponent(conv ? id + ".conv" : id)
+        done = kept ?? dir.appendingPathComponent(conv ? id + ".conv" : id)
         part = dir.appendingPathComponent(done.lastPathComponent + ".part")
         url = URL(string: "td-library://song/\(done.lastPathComponent)")!
         super.init()

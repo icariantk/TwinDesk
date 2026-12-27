@@ -21,7 +21,7 @@ final class Library: Feature {
         init(_ o: JSON) {
             id = o.str("i", max: 40); title = o.str("t", max: 300); album = o.str("b", max: 200)
             pic = o.int("c") == 1; film = o.int("v") == 1; bad = o.int("z") == 1
-            on = o["on"] == nil || o.bool("on")
+            on = o["on"] == nil || o.bool("on") || Core.shared.library.down.has(id)
             length = o.num("l"); track = o.int("n")
             let show = o.str("sh", max: 200)
             who = film && !show.isEmpty ? show + (o.int("en") > 0 ? " · S\(o.int("sn")) E\(o.int("en"))" : "") : o.str("a", max: 200)
@@ -50,6 +50,7 @@ final class Library: Feature {
     var old: Bool { !version.isEmpty && !Self.atLeast(version, Self.first) }
     private var others: [Player] = [] // the computers
     private(set) lazy var phone = LibraryPlayer(core, self)
+    private(set) lazy var down = LibraryDownloads(core, self) // songs kept here, to play without a connection
     var players: [Player] { phone.there ? others + [phone.view] : others }
     private(set) var lists: [Playlist] = []
     private(set) var devices: [String: String] = [:]
@@ -95,12 +96,17 @@ final class Library: Feature {
         var d = args
         d["op"] = op
         if d.str("dev", max: 200) == LibraryPlayer.dev { return phone.answer(op, d, done) }
+        if op == "lib" || op == "ids", !ready || Self.kept(op == "ids" ? d.obj("q") : (d["args"] as? [Any])?.first as? JSON) {
+            let (r, e) = down.answer(op, d)
+            return DispatchQueue.main.async { done(r, e) }
+        }
         seq += 1
         let q = seq
         guard core.connected, core.send(msg("plugin", ["p": Self.plugin, "op": "page", "d": d, "q": q])) else { return done(nil, tr("Not connected")) }
         asks[q] = done
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.asks.removeValue(forKey: q)?(nil, tr("No answer")) }
     }
+    private static func kept(_ q: JSON?) -> Bool { q?.obj("by")?["dl"] != nil }
     func lib(_ call: String, _ args: [Any], _ done: @escaping (Any?, String?) -> Void) { ask("lib", ["call": call, "args": args], done) }
 
     // To the computer controlled; its own word follows.
@@ -117,6 +123,15 @@ final class Library: Feature {
         var a: JSON = ["dev": p.dev, "q": query, "mix": mix]
         if let f = from { a["from"] = f }
         if let n = at { a["pos"] = n }
+        if Self.kept(query), p.dev != LibraryPlayer.dev { // this iPhone's downloads, on a computer
+            a["dev"] = nil
+            return ask("ids", a) { [weak self] d, e in
+                guard let self = self, let o = d as? JSON else { self?.said(e ?? "?"); return }
+                var w: JSON = ["dev": p.dev, "do": "play", "ids": o["ids"] ?? [], "at": o.int("at"), "mix": mix]
+                if let r = o["order"] as? [Int] { w["order"] = r }
+                self.ask("ctl", w) { [weak self] _, no in if let n = no { self?.said(n) } }
+            }
+        }
         ask("play", a) { [weak self] _, e in if let e = e { self?.said(e) } }
     }
     func add(_ id: String, next: Bool) {
@@ -224,6 +239,7 @@ final class Library: Feature {
             lists = (s["lists"] as? [JSON] ?? []).map { Playlist(id: $0.str("id", max: 80), name: $0.str("name", max: 100), n: $0.int("n")) }
             devices = [:]
             for x in s["devs"] as? [JSON] ?? [] { devices[x.str("id", max: 200)] = x.str("name", max: 100) }
+            down.follow()
         }
         // What we control went on on another computer: along with it.
         let mv = d.obj("moved"), n = mv?.int("n") ?? 0
@@ -242,7 +258,7 @@ final class Library: Feature {
     func picture(_ id: String, big: Bool = false) -> UIImage? { kept.object(forKey: key(id, big) as NSString) ?? (big ? kept.object(forKey: id as NSString) : nil) }
     // Wanted now: the last asked for comes first, as a list is scrolled.
     func want(_ id: String, big: Bool = false) {
-        guard !id.isEmpty, ready, !none.contains(key(id, big)), kept.object(forKey: key(id, big) as NSString) == nil, !line.contains(where: { $0.id == id && $0.big == big }) else { return }
+        guard !id.isEmpty, ready || down.has(id), !none.contains(key(id, big)), kept.object(forKey: key(id, big) as NSString) == nil, !line.contains(where: { $0.id == id && $0.big == big }) else { return }
         line.insert((id, big), at: 0)
         if line.count > 40 { line.removeLast(line.count - 40) }
         fetch()
@@ -251,22 +267,39 @@ final class Library: Feature {
         while busy < 3, !line.isEmpty {
             let (id, big) = line.removeFirst()
             busy += 1
-            ask("pic", ["id": id, "big": big]) { [weak self] d, e in
-                guard let self = self else { return }
-                self.busy = max(0, self.busy - 1)
-                let b = (d as? JSON)?["b"] as? String ?? ""
-                if b.isEmpty { if e == nil { self.none.insert(self.key(id, big)) } }
-                else {
-                    DispatchQueue.global(qos: .userInitiated).async {
-                        let img = Data(base64Encoded: b).flatMap(UIImage.init(data:)).map { $0.preparingForDisplay() ?? $0 }
-                        DispatchQueue.main.async {
-                            if let i = img { self.kept.setObject(i, forKey: self.key(id, big) as NSString, cost: Int(i.size.width * i.size.height * i.scale * i.scale) * 4); if big { self.phone.show() }; self.core.changed() }
-                            else { self.none.insert(self.key(id, big)) }
-                        }
+            let k = key(id, big), f = down.cover(id)
+            if down.has(id) { // kept with its song
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let img = (try? Data(contentsOf: f)).flatMap(UIImage.init(data:)).map { $0.preparingThumbnail(of: big ? $0.size : CGSize(width: 144, height: 144 * $0.size.height / max(1, $0.size.width))) ?? $0 }
+                    DispatchQueue.main.async {
+                        if let i = img { self.busy = max(0, self.busy - 1); self.put(i, k, big); self.fetch() } else if self.ready { self.picture(id, big) } else { self.busy = max(0, self.busy - 1); self.none.insert(k); self.fetch() }
                     }
                 }
-                self.fetch()
+            } else { picture(id, big) }
+        }
+    }
+    private func put(_ i: UIImage, _ k: String, _ big: Bool) {
+        kept.setObject(i, forKey: k as NSString, cost: Int(i.size.width * i.size.height * i.scale * i.scale) * 4)
+        if big { phone.show() }
+        core.changed()
+    }
+    // From the computer; busy counts it already.
+    private func picture(_ id: String, _ big: Bool) {
+        ask("pic", ["id": id, "big": big]) { [weak self] d, e in
+            guard let self = self else { return }
+            self.busy = max(0, self.busy - 1)
+            let b = (d as? JSON)?["b"] as? String ?? ""
+            if b.isEmpty { if e == nil { self.none.insert(self.key(id, big)) } }
+            else {
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let img = Data(base64Encoded: b).flatMap(UIImage.init(data:)).map { $0.preparingForDisplay() ?? $0 }
+                    DispatchQueue.main.async {
+                        if let i = img { self.put(i, self.key(id, big), big) }
+                        else { self.none.insert(self.key(id, big)) }
+                    }
+                }
             }
+            self.fetch()
         }
     }
 }

@@ -1336,5 +1336,20 @@
   "Another app is using the sound.": "ਕੋਈ ਹੋਰ ਐਪ ਆਵਾਜ਼ ਵਰਤ ਰਹੀ ਹੈ।",
   "Songs fetched ahead": "ਪਹਿਲਾਂ ਤੋਂ ਲਿਆਂਦੇ ਗੀਤ",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "ਮੋਬਾਈਲ ਡਾਟਾ 'ਤੇ, ਇਹ ਫ਼ੋਨ ਸਿਰਫ਼ ਉਹੀ ਚਲਾਉਂਦਾ ਹੈ ਜੋ ਇਸ ਕੋਲ ਪਹਿਲਾਂ ਹੀ ਹੈ। ਕੰਪਿਊਟਰਾਂ ਨੂੰ ਕੰਟਰੋਲ ਕਰਨਾ ਫਿਰ ਵੀ ਕੰਮ ਕਰਦਾ ਹੈ।",
-  "“{song}” couldn’t be played.": "“{song}” ਨਹੀਂ ਚਲਾਇਆ ਜਾ ਸਕਿਆ।"
+  "“{song}” couldn’t be played.": "“{song}” ਨਹੀਂ ਚਲਾਇਆ ਜਾ ਸਕਿਆ।",
+  "Downloads": "ਡਾਊਨਲੋਡ",
+  "Downloaded": "ਡਾਊਨਲੋਡ ਹੋਇਆ",
+  "Downloading": "ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ ਹੈ",
+  "Remove the download": "ਡਾਊਨਲੋਡ ਹਟਾਓ",
+  "Remove all downloads": "ਸਾਰੇ ਡਾਊਨਲੋਡ ਹਟਾਓ",
+  "The songs stay on your computers.": "ਗੀਤ ਤੁਹਾਡੇ ਕੰਪਿਊਟਰਾਂ 'ਤੇ ਰਹਿੰਦੇ ਹਨ।",
+  "On the way: {songs}": "ਆ ਰਹੇ ਹਨ: {songs}",
+  "The limit for downloads is reached.": "ਡਾਊਨਲੋਡਾਂ ਦੀ ਸੀਮਾ ਪੂਰੀ ਹੋ ਗਈ ਹੈ।",
+  "Limit for downloads": "ਡਾਊਨਲੋਡਾਂ ਦੀ ਸੀਮਾ",
+  "{size} used": "{size} ਵਰਤਿਆ",
+  "Those are here already.": "ਉਹ ਪਹਿਲਾਂ ਹੀ ਇੱਥੇ ਹਨ।",
+  "“{song}” couldn’t be downloaded.": "“{song}” ਡਾਊਨਲੋਡ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ।",
+  "Not connected: only what is on this phone.": "ਕਨੈਕਟ ਨਹੀਂ: ਸਿਰਫ਼ ਜੋ ਇਸ ਫ਼ੋਨ 'ਤੇ ਹੈ।",
+  "Download {songs}?": "{songs} ਡਾਊਨਲੋਡ ਕਰਨੇ ਹਨ?",
+  "About {size}.": "ਲਗਭਗ {size}।"
 }

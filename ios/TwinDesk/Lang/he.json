@@ -1336,5 +1336,20 @@
   "Another app is using the sound.": "אפליקציה אחרת משתמשת בצליל.",
   "Songs fetched ahead": "שירים שנטענים מראש",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "בנתונים סלולריים הטלפון מנגן רק את מה שכבר יש בו. השליטה במחשבים ממשיכה לעבוד.",
-  "“{song}” couldn’t be played.": "לא ניתן היה לנגן את „{song}”."
+  "“{song}” couldn’t be played.": "לא ניתן היה לנגן את „{song}”.",
+  "Downloads": "הורדות",
+  "Downloaded": "הורד",
+  "Downloading": "בהורדה",
+  "Remove the download": "הסרת ההורדה",
+  "Remove all downloads": "הסרת כל ההורדות",
+  "The songs stay on your computers.": "השירים נשארים במחשבים שלך.",
+  "On the way: {songs}": "בדרך: {songs}",
+  "The limit for downloads is reached.": "הגעת למגבלת ההורדות.",
+  "Limit for downloads": "מגבלת הורדות",
+  "{size} used": "{size} בשימוש",
+  "Those are here already.": "הם כבר כאן.",
+  "“{song}” couldn’t be downloaded.": "לא ניתן היה להוריד את „{song}”.",
+  "Not connected: only what is on this phone.": "לא מחובר: רק מה שיש בטלפון הזה.",
+  "Download {songs}?": "להוריד {songs}?",
+  "About {size}.": "בערך {size}."
 }
