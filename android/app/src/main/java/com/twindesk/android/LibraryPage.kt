@@ -16,10 +16,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +33,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -54,13 +60,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -156,14 +169,19 @@ fun ColumnScope.LibraryPage(core: Core, v: Int) {
     val back = { LibraryAt.trail = LibraryAt.trail.dropLast(1) }
     if (LibraryAt.trail.size > 1) BackHandler { back() }
 
-    // Head: where we are.
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
+    // Head: where we are. On a phone held sideways, one row with the search in it: the height is for the list.
+    val short = shortScreen()
+    if (short) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (LibraryAt.trail.size > 1) Sign(Ico.left, tr("Back"), pal.accent, onClick = back)
+        Box(Modifier.weight(1f)) { Search(spot.q, if (LibraryAt.trail.size > 1) spot.title else tr("Search")) { spot.q = it } }
+        Sign(Ico.general, tr("Settings"), pal.muted) { settings = true }
+    } else Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
         if (LibraryAt.trail.size > 1) Sign(Ico.left, tr("Back"), pal.accent, onClick = back)
         Text(if (LibraryAt.trail.size > 1) spot.title else tr("Library"), fontSize = if (LibraryAt.trail.size > 1) 22.sp else 30.sp, fontWeight = FontWeight.SemiBold, color = pal.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Sign(Ico.general, tr("Settings"), pal.muted) { settings = true }
     }
-    Search(spot.q, tr("Search")) { spot.q = it }
-    Row(Modifier.padding(vertical = 10.dp).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (!short) Search(spot.q, tr("Search")) { spot.q = it }
+    Row(Modifier.padding(vertical = if (short) 6.dp else 10.dp).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (t in TABS) {
             val on = spot.tab == t
             Text(named(t), color = if (on) pal.onAccent else pal.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
@@ -181,7 +199,7 @@ fun ColumnScope.LibraryPage(core: Core, v: Int) {
     LaunchedEffect(rows, rows.total) { if (rows.total >= 0) kept = rows }
     val show = if (rows.total >= 0) rows else kept?.takeIf { it.q == q } ?: rows // the old ones stay until the new come
 
-    if (show.total > 0 || spot.sub.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (!(short && keyboardUp()) && (show.total > 0 || spot.sub.isNotEmpty())) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         val n = maxOf(0, show.total)
         Text(listOf(spot.sub, if (spot.kind == "songs" && !spot.by.has("video")) songs(n) else "%,d".format(I18n.locale(), n)).filter { it.isNotEmpty() }.joinToString(" · "), color = pal.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (spot.songs && !spot.by.has("video") && n > 0) {
@@ -207,8 +225,16 @@ fun ColumnScope.LibraryPage(core: Core, v: Int) {
         }
     }
     if (lib.word.isNotEmpty()) Text(lib.word, color = pal.text, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.chip).padding(horizontal = 14.dp, vertical = 9.dp))
-    lib.player?.let { NowBar(core, lib, it) { LibraryAt.player = true } }
+    if (!keyboardUp()) lib.player?.let { NowBar(core, lib, it) { LibraryAt.player = true } }
 }
+
+// While someone types, what plays and the app's bar make room: a phone's keyboard leaves only that for the results.
+@Composable
+internal fun keyboardUp() = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+// A phone held sideways.
+@Composable
+private fun shortScreen() = LocalConfiguration.current.screenHeightDp < 480
 
 @Composable
 private fun Sign(icon: ImageVector, label: String, tint: Color, big: Dp = 24.dp, on: Boolean = true, onClick: () -> Unit) =
@@ -217,13 +243,14 @@ private fun Sign(icon: ImageVector, label: String, tint: Color, big: Dp = 24.dp,
     }
 
 @Composable
-private fun Search(q: String, hint: String, onChange: (String) -> Unit) = Row(
+private fun Search(q: String, hint: String, focus: FocusManager = LocalFocusManager.current, onChange: (String) -> Unit) = Row(
     Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(50)).background(pal.card).padding(start = 16.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Icon(Ico.search, null, tint = pal.muted, modifier = Modifier.size(18.dp))
     Box(Modifier.padding(start = 8.dp).weight(1f)) {
         if (q.isEmpty()) Text(hint, color = pal.muted, fontSize = 16.sp)
-        BasicTextField(q, { onChange(it.take(200)) }, singleLine = true, textStyle = TextStyle(color = pal.text, fontSize = 16.sp), cursorBrush = SolidColor(pal.accent), modifier = Modifier.fillMaxWidth())
+        BasicTextField(q, { onChange(it.take(200)) }, singleLine = true, textStyle = TextStyle(color = pal.text, fontSize = 16.sp), cursorBrush = SolidColor(pal.accent), modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }))
     }
     if (q.isNotEmpty()) Sign(Ico.close, tr("Clear"), pal.muted, 16.dp) { onChange("") }
 }
@@ -322,10 +349,10 @@ private fun GroupRow(lib: Library, spot: Spot, r: JSONObject, onOpen: (Spot) -> 
 private fun NowBar(core: Core, lib: Library, p: Library.Player, onOpen: () -> Unit) {
     val s = p.song
     Row(
-        Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pal.card).clickable(onClickLabel = tr("Open the player"), onClick = onOpen).padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+        Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pal.card).clickable(onClickLabel = tr("Open the player"), onClick = onOpen).padding(start = 10.dp, top = if (shortScreen()) 0.dp else 8.dp, bottom = if (shortScreen()) 0.dp else 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(lib, if (s?.pic == true) s.id else "", if (s?.film == true) LibIco.film else Ico.media, 44.dp)
+        Cover(lib, if (s?.pic == true) s.id else "", if (s?.film == true) LibIco.film else Ico.media, if (shortScreen()) 32.dp else 44.dp)
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text(s?.title ?: tr("Nothing playing"), color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(listOf(p.name, s?.who.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "), color = pal.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -337,8 +364,6 @@ private fun NowBar(core: Core, lib: Library, p: Library.Player, onOpen: () -> Un
 
 @Composable
 private fun ColumnScope.PlayerPane(core: Core, lib: Library, p: Library.Player, onClose: () -> Unit) {
-    val s = p.song
-    val has = p.id.isNotEmpty()
     var queue by rememberSaveable { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Sign(LibIco.down, tr("Back"), pal.text, onClick = onClose)
@@ -347,9 +372,25 @@ private fun ColumnScope.PlayerPane(core: Core, lib: Library, p: Library.Player, 
         Spacer(Modifier.weight(1f))
         Sign(LibIco.list, tr("Queue"), if (queue) pal.accent else pal.text) { queue = !queue }
     }
-    if (queue) Queue(lib, p, Modifier.weight(1f)) else Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-        Cover(lib, if (s?.pic == true) s.id else "", if (s?.film == true) LibIco.film else Ico.media, 0.dp, big = true, modifier = Modifier.aspectRatio(1f, matchHeightConstraintsFirst = false).fillMaxSize())
+    // Held sideways, the picture (or the queue) is beside the buttons.
+    if (shortScreen()) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.weight(0.8f).fillMaxHeight()) { Showing(lib, p, queue) }
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { Controls(lib, p) }
+    } else { Showing(lib, p, queue); Controls(lib, p) }
+}
+
+@Composable
+private fun ColumnScope.Showing(lib: Library, p: Library.Player, queue: Boolean) {
+    val s = p.song
+    if (queue) Queue(lib, p, Modifier.weight(1f)) else Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = if (shortScreen()) 4.dp else 16.dp), contentAlignment = Alignment.Center) {
+        Cover(lib, if (s?.pic == true) s.id else "", if (s?.film == true) LibIco.film else Ico.media, 0.dp, big = true, modifier = Modifier.aspectRatio(1f, matchHeightConstraintsFirst = shortScreen()).fillMaxSize())
     }
+}
+
+@Composable
+private fun ColumnScope.Controls(lib: Library, p: Library.Player) {
+    val s = p.song
+    val has = p.id.isNotEmpty()
     Text(s?.title ?: tr("Nothing playing"), color = pal.text, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Text(p.note.ifEmpty { listOf(s?.who.orEmpty(), s?.album.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ") }, color = if (p.note.isEmpty()) pal.muted else pal.bad, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
 

@@ -408,7 +408,7 @@ fun App(core: Core, resumed: Int) {
                 // Line icons; the open page's is a pill in the accent with its name.
                 // The bar floats off the edges, rounded (the tablet keeps the sidebar). Search is the
                 // round button at the right (Search.kt). Holding the bar opens Arrange.
-                PhoneBottomChrome(buildList {
+                if (more || tab != Tab.Library || !keyboardUp()) PhoneBottomChrome(buildList {
                     for (t in BOTTOM) add(BottomDest(
                         if (t == Tab.Connection) tr("Connect") else tr(t.title),
                         t.icon, !more && tab == t, isOn(core, t),
