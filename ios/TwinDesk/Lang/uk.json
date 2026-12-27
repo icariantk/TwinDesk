@@ -1371,5 +1371,12 @@
   "Try again": "Спробувати ще раз",
   "Converted while you watch": "Перетворюється під час перегляду",
   "Subtitles": "Субтитри",
-  "None": "Немає"
+  "None": "Немає",
+  "1 video": "1 відео",
+  "{count} videos": "Відео: {count}",
+  "As it is": "Як є",
+  "Smaller (720p)": "Менше (720p)",
+  "Smaller": "Менше",
+  "Converted": "Перетворене",
+  "The computer that has it needs ffmpeg for this.": "Комп’ютеру, на якому воно зберігається, потрібен ffmpeg."
 }

@@ -55,6 +55,10 @@ sh.put(song(8, "Avatar", "", "", 0).merging(["v": 1]) { _, b in b }); check(tota
 sh.remove(id(1)); check(!sh.has(id(1)) && sh.has(id(2)) && said(sh.list(ask("", ["list": "p"]))) == ["Uno más"], "taken off")
 // As it comes back from its file: numbers are NSNumber then.
 var again = LibraryShelf(); for r in try! JSONSerialization.jsonObject(with: JSONSerialization.data(withJSONObject: sh.rows)) as! [Row] { again.put(r) }; check(total(again.list(ask("", ["year": 1992]))) == 1 && said(again.groups(ask("", [:], ["kind": "year"])), "name") == ["2001", "1992"], "kept and read again")
+// A video among them: only where videos are asked for, or both; how far it was watched stays with it.
+var mix = LibraryShelf(); mix.put(song(1, "Song", "A", "B", 1)); var clip = song(2, "Film", "A", "", 0); clip["v"] = 1; mix.put(clip)
+check(mix.films == 1 && mix.count == 2 && total(mix.list(ask(""))) == 1 && total(mix.list(ask("", ["video": 1]))) == 1 && total(mix.list(ask("", ["dl": 1]))) == 2, "videos apart from songs")
+clip["at"] = 61; mix.put(clip); check(mix.count == 2 && (mix.row(id(2))?["at"] as? Int) == 61, "how far it was watched"); mix.remove(id(2)); check(mix.films == 0, "a video removed")
 
 // ---- films (LibraryCues.swift, LibraryBoxes.swift) ----
 let cu = LibraryCues("\u{FEFF}WEBVTT\r\n\r\nNOTE x\r\n\r\n1\r\n00:00:01,000 --> 00:00:04,000\r\nHola <b>tú</b>\r\n{\\an8}arriba\r\n\r\n2\r\n00:03.5 --> 00:06.000\r\n<i>&lt;y&gt; tú</i>\r\n\r\nbasura\r\n\r\n01:02:03,250 --> 01:02:02,000\r\nal revés")

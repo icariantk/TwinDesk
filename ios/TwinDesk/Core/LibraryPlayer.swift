@@ -359,7 +359,7 @@ final class LibraryPlayer: NSObject {
     private var tries = 0
     private var size = 48_000
     private var later: DispatchWorkItem?
-    func wake() { fetch() }
+    func wake() { fetch(); lib.down.films.wake() }
 
     // The download on its way.
     private var load: LibraryBytes?
@@ -367,7 +367,7 @@ final class LibraryPlayer: NSObject {
     @Synced private var left: Date? // when TwinDesk left the screen
     // Songs are coming down: off screen the session stays on the network for the moment iOS still gives (Core.networkBusy).
     @Synced private(set) var loading = false
-    var busy: Bool { on || (loading && (left.map { Date().timeIntervalSince($0) < 15 } ?? true)) }
+    var busy: Bool { on || ((loading || lib.down.films.working) && (left.map { Date().timeIntervalSince($0) < 15 } ?? true)) }
     private func download() -> LibraryBytes? {
         let d = lib.down
         if let l = load { if d.coming(l.id) { return l }; l.close(); load = nil }
@@ -467,7 +467,7 @@ final class LibraryPlayer: NSObject {
             for (u, _, n) in l.sorted(by: { $0.1 > $1.1 }) { sum += n; if sum > Self.cache { try? FileManager.default.removeItem(at: u) } }
         }
     }
-    func connected() { asking = false; fetch(); if !q.id.isEmpty { name() }; tell() }
+    func connected() { lib.down.tellWatched(); lib.down.films.wake(); asking = false; fetch(); if !q.id.isEmpty { name() }; tell() }
     func disconnected() { asking = false; if playing { fetch(in: 1) } }
 
     // ---- this iPhone's sound: others that want it, calls, headphones ----

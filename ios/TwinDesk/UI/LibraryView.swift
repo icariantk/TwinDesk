@@ -24,7 +24,7 @@ struct LibrarySpot: Equatable {
 
 enum LibraryTab: String, CaseIterable, Identifiable {
     case songs, artist, album, lists, down, films, folders, genre, year
-    static let alone: [LibraryTab] = [.down, .artist, .album, .lists, .genre, .year] // without a computer: what is on this iPhone
+    static let alone: [LibraryTab] = [.down, .films, .artist, .album, .lists, .genre, .year] // without a computer: what is on this iPhone
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -43,6 +43,10 @@ enum LibraryTab: String, CaseIterable, Identifiable {
 }
 
 private func songCount(_ n: Int) -> String { n == 1 ? tr("1 song") : tr("{count} songs", ["count": n.formatted(.number.locale(Locale(identifier: I18n.shared.lang)))]) }
+
+private func both(_ songs: Int, _ films: Int) -> String {
+    [songs > 0 || films == 0 ? songCount(songs) : "", films == 1 ? tr("1 video") : films > 1 ? tr("{count} videos", ["count": films.formatted(.number.locale(Locale(identifier: I18n.shared.lang)))]) : ""].filter { !$0.isEmpty }.joined(separator: ", ")
+}
 
 // What a spot shows: page after page, as it's scrolled.
 final class LibraryRows: ObservableObject {
@@ -119,6 +123,7 @@ struct LibraryView: View {
     @StateObject private var rows = LibraryRows()
     @State private var player = false
     @State private var adding: Library.Song?
+    @State private var filming: Library.Song?
 
     private var spot: LibrarySpot { place.trail.last ?? LibraryTab.songs.spot }
     private var words: Binding<String> { Binding(get: { place.words.last ?? "" }, set: { if !place.words.isEmpty { place.words[place.words.count - 1] = $0 } }) }
@@ -148,7 +153,7 @@ struct LibraryView: View {
         .onDisappear { lib.page(false) }
     }
 
-    private func tabs(_ lib: Library) -> [LibraryTab] { lib.ready ? LibraryTab.allCases : LibraryTab.alone }
+    private func tabs(_ lib: Library) -> [LibraryTab] { lib.ready ? LibraryTab.allCases : LibraryTab.alone.filter { $0 != .films || lib.down.shelf.films > 0 } }
     // With no computer there are only the downloads.
     private func settle(_ lib: Library) {
         if let t = place.trail.first?.tab, !tabs(lib).contains(t) { place.words = [""]; place.trail = [LibraryTab.down.spot] } else if rows.total >= 0 { rows.show(spot, words.wrappedValue, again: true) }
@@ -158,7 +163,7 @@ struct LibraryView: View {
         let deep = place.trail.count > 1
         let own = lib.ready && !spot.kept ? -1 : lib.down.version // this iPhone's own list
         return LibraryList(spot: spot, words: rows.total == 0 ? words.wrappedValue : "", total: rows.total, shown: rows.shown, why: rows.why, deep: deep, ready: lib.ready) { head } row: { i in
-            LibraryRow(rows: rows, i: i, spot: spot, words: words, go: go, add: { adding = $0 })
+            LibraryRow(rows: rows, i: i, spot: spot, words: words, go: go, add: { adding = $0 }, film: { filming = $0 })
         }
         .equatable()
         .listStyle(.plain)
@@ -198,6 +203,7 @@ struct LibraryView: View {
             Button(tr("Cancel"), role: .cancel) {}
         } message: { Text(tr("The songs stay on your computers.")) }
         .sheet(item: Binding(get: { adding.map { Adding(song: $0) } }, set: { adding = $0?.song })) { a in LibraryAddTo(song: a.song).environmentObject(core).presentationDetents([.medium, .large]) }
+        .modifier(LibraryFilmAsk(song: $filming))
     }
     @State private var searched = ""
     @State private var getting = false
@@ -206,8 +212,11 @@ struct LibraryView: View {
     // The songs on their way, and why they wait.
     private func coming(_ lib: Library) -> some View {
         let why = lib.down.full ? tr("The limit for downloads is reached.") : lib.phone.closedWhy
+        // The video that comes now, by its name.
+        let (songs, films) = lib.down.waitingNames, now = films.first { $0.str("i", max: 40) == lib.down.films.now }, more = films.count - (now == nil ? 0 : 1)
+        let what = [now.map { "\(Library.Song($0).title) \(Int(lib.down.films.part * 100))%" } ?? "", songs > 0 || more > 0 ? both(songs, more) : ""].filter { !$0.isEmpty }.joined(separator: ", ")
         return HStack {
-            Text([tr("On the way: {songs}", ["songs": songCount(lib.down.waiting)]), why].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).lineLimit(2)
+            Text([tr("On the way: {songs}", ["songs": what]), why].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).lineLimit(2)
             Spacer(minLength: 8)
             Button(tr("Cancel")) { lib.down.cancel() }.font(.footnote.weight(.semibold))
         }
@@ -256,7 +265,7 @@ struct LibraryView: View {
             if !lib.ready { Text(tr("Not connected: only what is on this phone.")).font(.footnote).foregroundStyle(.secondary) }
             if rows.total > 0 {
                 HStack(spacing: 10) {
-                    Text([spot.kept ? tr("{size} used", ["size": librarySize(lib.down.used)]) : "", spot.kind == "songs" && !spot.films ? songCount(rows.total) : rows.total.formatted(), spot.sub].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text([spot.kept ? tr("{size} used", ["size": librarySize(lib.down.used)]) : "", spot.kept && words.wrappedValue.isEmpty ? both(rows.total - lib.down.shelf.films, lib.down.shelf.films) : spot.kind == "songs" && !spot.films ? songCount(rows.total) : rows.total.formatted(), spot.sub].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                     Spacer(minLength: 0)
                     if spot.songs && !spot.films {
@@ -301,6 +310,7 @@ private struct LibraryRow: View {
     let words: Binding<String>
     let go: (LibrarySpot) -> Void
     let add: (Library.Song) -> Void
+    let film: (Library.Song) -> Void
 
     var body: some View {
         let _ = core.tick
@@ -337,7 +347,7 @@ private struct LibraryRow: View {
             }
             .buttonStyle(.plain)
             Menu {
-                LibraryKeep(song: s)
+                LibraryKeep(song: s, film: film)
                 Button { lib.add(s.id, next: true) } label: { Label(tr("Play next"), systemImage: "text.insert") }
                 Button { lib.add(s.id, next: false) } label: { Label(tr("Add to the queue"), systemImage: "text.append") }
                 Button { add(s) } label: { Label(tr("Add to a playlist"), systemImage: "music.note.list") }
@@ -387,10 +397,12 @@ private struct LibraryRow: View {
 // A song onto this iPhone, or off it: in a menu.
 private struct LibraryKeep: View {
     let song: Library.Song
+    let film: (Library.Song) -> Void // a video: asked how
     var body: some View {
         let lib = Core.shared.library
         if lib.down.has(song.id) || lib.down.coming(song.id) { Button(role: .destructive) { lib.down.remove([song.id]) } label: { Label(tr("Remove the download"), systemImage: "trash") } }
-        else if lib.ready, !song.film, !song.bad { Button { lib.down.take([song.id]) { _, e in if let e = e { lib.said(e) } } } label: { Label(tr("Download"), systemImage: "arrow.down.circle") } }
+        else if lib.ready, song.film, !song.bad { Button { film(song) } label: { Label(tr("Download"), systemImage: "arrow.down.circle") } }
+        else if lib.ready, !song.bad { Button { lib.down.take([song.id]) { _, e in if let e = e { lib.said(e) } } } label: { Label(tr("Download"), systemImage: "arrow.down.circle") } }
     }
 }
 
@@ -412,7 +424,9 @@ struct LibraryCover: View {
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
-        .task(id: "\(id)\(core.library.ready)") { core.library.want(id, big: big) }
+        .task(id: "\(id)\(core.library.ready)\(core.library.picture(id, big: big) == nil)") { // also when iOS took it back, as it does off screen
+            core.library.want(id, big: big)
+        }
     }
 }
 
@@ -451,6 +465,7 @@ private struct LibraryPlayerView: View {
     @EnvironmentObject var core: Core
     @Environment(\.dismiss) private var dismiss
     @Environment(\.verticalSizeClass) private var tall
+    @State private var filming: Library.Song?
     @State private var queue = false
     @State private var held: Double? // while the finger is on it
     @State private var volume: Double?
@@ -474,6 +489,7 @@ private struct LibraryPlayerView: View {
                 ToolbarItem(placement: .navigationBarTrailing) { Button { queue.toggle() } label: { Image(systemName: "list.bullet").foregroundStyle(queue ? TDColor.accent : Color.primary) }.accessibilityLabel(tr("Queue")) }
             }
             .navigationBarTitleDisplayMode(.inline)
+            .modifier(LibraryFilmAsk(song: $filming))
             // Another one picked while something plays: move it, or only control that one.
             .confirmationDialog(to.map { tr("Play on {name}", ["name": $0.name]) } ?? "", isPresented: Binding(get: { to != nil }, set: { if !$0 { to = nil } }), titleVisibility: .visible, presenting: to) { x in
                 Button(tr("Move it")) { lib.move(to: x.dev) }
@@ -522,11 +538,11 @@ private struct LibraryPlayerView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .topTrailing) { // what plays, wherever it does, kept on this iPhone
-                if let s = p.song, !s.film, !s.bad {
+                if let s = p.song, !s.bad {
                     let here = lib.down.has(s.id), coming = lib.down.coming(s.id)
-                    Menu { LibraryKeep(song: s) } label: {
+                    Menu { LibraryKeep(song: s) { filming = $0 } } label: {
                         Image(systemName: here ? "arrow.down.circle.fill" : coming ? "arrow.down.circle.dotted" : "arrow.down.circle").font(.title2).foregroundStyle(here ? TDColor.accent : Color.secondary).frame(width: 44, height: 44).contentShape(Rectangle())
-                    } primaryAction: { if !here && !coming { lib.down.take([s.id]) { _, e in if let e = e { lib.said(e) } } } }
+                    } primaryAction: { if !here && !coming { if s.film { filming = s; return }; lib.down.take([s.id]) { _, e in if let e = e { lib.said(e) } } } }
                         .disabled(!lib.ready && !here && !coming)
                         .accessibilityLabel(here ? tr("Downloaded") : coming ? tr("Downloading") : tr("Download"))
                 }
@@ -634,6 +650,80 @@ private struct LibraryQueueSongs: View, Equatable {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+// A video onto this iPhone: as it is, or smaller; and in which language, when only one can come along.
+private struct LibraryFilmAsk: ViewModifier {
+    @Binding var song: Library.Song?
+    private struct One: Identifiable { let song: Library.Song; var id: String { song.id } }
+    func body(content: Content) -> some View {
+        content.sheet(item: Binding(get: { song.map { One(song: $0) } }, set: { song = $0?.song })) { LibraryGetFilm(song: $0.song).environmentObject(Core.shared).presentationDetents([.medium, .large]) }
+    }
+}
+private struct LibraryGetFilm: View {
+    @EnvironmentObject var core: Core
+    @Environment(\.dismiss) private var dismiss
+    let song: Library.Song
+    @State private var info: JSON?
+    @State private var size = 0
+    @State private var why = ""
+    @State private var small: Bool?
+    @State private var audio = 0
+    @State private var asked = false
+
+    private var plays: Bool { info.map { LibraryFilm.plays($0.obj("raw") ?? [:], audio) } ?? false }
+    private var tools: Bool { info?.bool("tools") ?? false }
+    private var tight: Bool { let d = core.library.down; return tools && d.used + size > d.limit * 1_000_000_000 }
+    private func way(_ name: String, _ about: String, _ on: Bool, _ pick: @escaping () -> Void) -> some View {
+        Button(action: pick) { HStack { Text(name).foregroundStyle(Color.primary); Spacer(); Text(about).foregroundStyle(Color.secondary); Image(systemName: "checkmark").foregroundStyle(TDColor.accent).opacity(on ? 1 : 0) } }
+            .accessibilityAddTraits(on ? .isSelected : [])
+    }
+    var body: some View {
+        let lib = core.library
+        NavigationStack {
+            List {
+                Section {
+                    Text(song.title).font(.headline)
+                    if !why.isEmpty { Text(why).foregroundStyle(TDColor.bad) }
+                    else if let o = info {
+                        if plays { way(tr("As it is"), size > 0 ? librarySize(size) : "", small == false) { small = false } }
+                        // Made by the computer: worth it when it's smaller, needed when this iPhone can't play it.
+                        let about = LibraryFilmLoad.about(o, size), tall = o.obj("raw")?.int("h") ?? 0
+                        if tools, !plays || size == 0 || Double(about) < Double(size) * 0.8 {
+                            way(tall > 720 || tall == 0 ? tr("Smaller (720p)") : plays ? tr("Smaller") : tr("Converted"), about > 0 ? "~" + librarySize(about) : "", small == true) { small = true }
+                        }
+                        if !plays, !tools { Text(tr("The computer that has it needs ffmpeg for this.")).foregroundStyle(TDColor.bad) }
+                    } else { ProgressView().frame(maxWidth: .infinity) }
+                } footer: { Text(tr("{size} used", ["size": "\(librarySize(lib.down.used)) / \(lib.down.limit) GB"])) }
+                if let o = info, small == true { let l = LibraryFilm.tracks(o, "audio"); if l.count > 1 { Section(tr("Language")) { ForEach(Array(l.enumerated()), id: \.offset) { i, t in way(t.name, "", audio == i) { audio = i } } } } }
+            }
+            .navigationTitle(tr("Download")).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Download"), action: get).disabled(info == nil || !(plays || tools)) }
+            }
+        }
+        .onAppear(perform: ask)
+    }
+    private func ask() {
+        if asked { return }
+        asked = true
+        let lib = core.library
+        lib.ask("film", ["id": song.id], wait: 45) { d, e in
+            guard let o = d as? JSON else { why = e ?? "?"; return }
+            audio = o.int("first"); info = o
+            small = !plays || tight
+        }
+        lib.ask("read", ["id": song.id, "at": 0, "most": 1000]) { d, _ in size = (d as? JSON)?.int("size") ?? 0; if small == false, tight { small = true } }
+    }
+    private func get() {
+        let lib = core.library, small = small == true, audio = audio
+        dismiss()
+        lib.lib("rows", [[song.id]]) { d, e in
+            guard let r = (d as? [JSON])?.first else { return lib.said(e ?? "?") }
+            lib.down.takeFilm(r, small: small, audio: audio)
+        }
     }
 }
 

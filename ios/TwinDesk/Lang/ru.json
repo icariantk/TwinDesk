@@ -1371,5 +1371,12 @@
   "Try again": "Повторить",
   "Converted while you watch": "Преобразуется во время просмотра",
   "Subtitles": "Субтитры",
-  "None": "Нет"
+  "None": "Нет",
+  "1 video": "1 видео",
+  "{count} videos": "Видео: {count}",
+  "As it is": "Как есть",
+  "Smaller (720p)": "Меньше (720p)",
+  "Smaller": "Меньше",
+  "Converted": "Преобразованное",
+  "The computer that has it needs ffmpeg for this.": "Компьютеру, на котором оно хранится, нужен ffmpeg."
 }

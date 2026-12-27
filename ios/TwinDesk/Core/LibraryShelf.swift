@@ -43,6 +43,7 @@ struct LibraryShelf {
     private var songs: [String: Entry] = [:]
     var lists: [List] = []
     var count: Int { songs.count }
+    var films: Int { songs.values.filter(\.film).count }
     var ids: [String] { Array(songs.keys) }
     var rows: [Row] { songs.values.map(\.row) }
     func has(_ id: String) -> Bool { songs[id] != nil }

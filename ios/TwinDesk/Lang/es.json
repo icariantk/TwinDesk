@@ -1371,5 +1371,12 @@
   "Try again": "Reintentar",
   "Converted while you watch": "Se convierte mientras lo ves",
   "Subtitles": "Subtítulos",
-  "None": "Ninguno"
+  "None": "Ninguno",
+  "1 video": "1 vídeo",
+  "{count} videos": "{count} vídeos",
+  "As it is": "Tal como es",
+  "Smaller (720p)": "Más pequeño (720p)",
+  "Smaller": "Más pequeño",
+  "Converted": "Convertido",
+  "The computer that has it needs ffmpeg for this.": "El ordenador que lo tiene necesita ffmpeg para esto."
 }

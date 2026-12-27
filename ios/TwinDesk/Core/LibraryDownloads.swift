@@ -2,7 +2,7 @@
 // Songs kept on this iPhone, to play without a connection, as android/…/LibraryDownloads.kt: a song, an album, an artist, a
 // playlist, or whatever a search finds. They come after what plays, through the same line (LibraryPlayer.fetch), only on
 // Wi-Fi unless told otherwise, up to a limit; each with its details and its cover. A playlist downloaded is followed: a song
-// added to it on a computer comes too. No videos yet.
+// added to it on a computer comes too. Videos, one by one, are LibraryFilmLoad.swift's.
 // iOS suspends an app that's off screen: the line goes on while TwinDesk is open or plays, some seconds after it's left, and
 // from where it was the next time.
 import Foundation
@@ -26,6 +26,35 @@ final class LibraryDownloads {
     private(set) var version = 0
     private(set) var full = false
     var waiting: Int { line.count }
+    private(set) lazy var films = LibraryFilmLoad(core, lib, self)
+    private static func film(_ r: JSON) -> Bool { r.int("v") == 1 }
+    var waitingFilms: Bool { line.contains { Self.film($0.row) } }
+    var waitingNames: (songs: Int, films: [JSON]) { let f = line.map(\.row).filter(Self.film); return (line.count - f.count, f) }
+    func about(_ id: String) -> URL { dir.appendingPathComponent(id + ".json") } // a video's: what is in it, its subtitles
+    // One video: as it is, or smaller; audio: which of its languages, when only one can come along.
+    func takeFilm(_ row: JSON, small: Bool, audio: Int) {
+        full = false
+        var r = row
+        r["_small"] = small; r["_audio"] = audio
+        push(r); changed(); films.wake()
+    }
+    func nextFilm() -> JSON? { full ? nil : line.first { Self.film($0.row) && (later[$0.id]?.at ?? .distantPast) <= Date() }?.row }
+    // How far a video's download is, to go on from another day.
+    func note(_ id: String, _ how: String, _ got: Int) {
+        guard let i = line.firstIndex(where: { $0.id == id }) else { return }
+        line[i].row["_how"] = how; line[i].row["_got"] = got
+        changed()
+    }
+    // How far a video here was watched, also with no computer to tell: told later.
+    func watched(_ id: String, _ at: Double, _ len: Double) {
+        guard var r = shelf.row(id) else { return }
+        r["at"] = at > len - min(180, len * 0.08) ? 0 : Int(at)
+        if !lib.ready { r["_tell"] = at; r["_len"] = len }
+        shelf.put(r); changed()
+    }
+    func tellWatched() {
+        for id in shelf.ids { if var r = shelf.row(id), r["_tell"] != nil { lib.ask("watched", ["id": id, "at": r.num("_tell"), "len": r.num("_len")]); r["_tell"] = nil; r["_len"] = nil; shelf.put(r); changed() } }
+    }
 
     init(_ core: Core, _ lib: Library) {
         self.core = core; self.lib = lib
@@ -39,12 +68,14 @@ final class LibraryDownloads {
         try? d.setResourceValues(v)
         dir = d
         guard let data = try? Data(contentsOf: index), let j = (try? JSONSerialization.jsonObject(with: data)) as? JSON else { return }
-        var there: [String: Int] = [:]
+        var there: [String: Int] = [:], halves: [URL] = []
         for u in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])) ?? [] {
-            if u.pathExtension == "part" { try? fm.removeItem(at: u) } else { there[u.lastPathComponent] = (try? u.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0 }
+            if ["part", "mp4"].contains(u.pathExtension) { halves.append(u) } else { there[u.lastPathComponent] = (try? u.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0 }
         }
         for r in j["songs"] as? [JSON] ?? [] { if let n = there[r.str("i", max: 40)], n > 0 { shelf.put(r); used += n } }
         for r in j["line"] as? [JSON] ?? [] { push(r) }
+        let goOn = Set(line.filter { Self.film($0.row) }.map { $0.id + ".part" }) // a video goes on where it was
+        for u in halves where !goOn.contains(u.lastPathComponent) { try? fm.removeItem(at: u) }
         shelf.lists = (j["lists"] as? [JSON] ?? []).map { LibraryShelf.List(id: $0.str("id", max: 80), name: $0.str("name", max: 100), ids: $0["ids"] as? [String] ?? []) }
     }
     func has(_ id: String) -> Bool { shelf.has(id) }
@@ -72,7 +103,7 @@ final class LibraryDownloads {
     }
 
     var limit: Int { Int(core.store.string("library.limit", "5")) ?? 5 }
-    func setLimit(_ gb: Int) { core.store.setString("library.limit", String(gb)); full = false; core.changed(); lib.phone.wake() }
+    func setLimit(_ gb: Int) { core.store.setString("library.limit", String(gb)); full = false; core.changed(); lib.phone.wake(); films.wake() }
 
     // ---- what to download ----
 
@@ -106,19 +137,22 @@ final class LibraryDownloads {
     }
     func remove(_ ids: [String]) {
         for id in ids {
-            _ = pull(id)
+            if let r = pull(id), Self.film(r) { try? FileManager.default.removeItem(at: file(id).appendingPathExtension("part")); films.wake() }
             if shelf.has(id) {
                 shelf.remove(id)
                 let n = (try? file(id).resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
                 used = max(0, used - n)
-                try? FileManager.default.removeItem(at: file(id)); try? FileManager.default.removeItem(at: cover(id))
+                try? FileManager.default.removeItem(at: file(id)); try? FileManager.default.removeItem(at: cover(id)); try? FileManager.default.removeItem(at: about(id))
             }
         }
         shelf.lists.removeAll { l in !l.ids.contains { has($0) || coming($0) } }
         full = false; changed(); lib.phone.wake()
     }
     func removeAll() { shelf.lists = []; remove(shelf.ids + line.map(\.id)) }
-    func cancel() { line = []; inLine = []; later = [:]; full = false; changed(); lib.phone.wake() }
+    func cancel() {
+        for x in line where Self.film(x.row) { try? FileManager.default.removeItem(at: file(x.id).appendingPathExtension("part")) }
+        line = []; inLine = []; later = [:]; full = false; changed(); lib.phone.wake(); films.wake()
+    }
 
     // The playlists here, as they are on the computers now.
     private var seen: Int?
@@ -138,7 +172,7 @@ final class LibraryDownloads {
 
     // ---- the line (LibraryPlayer.fetch) ----
 
-    func next() -> String? { full ? nil : line.first { (later[$0.id]?.at ?? .distantPast) <= Date() }?.id }
+    func next() -> String? { full ? nil : line.first { !Self.film($0.row) && (later[$0.id]?.at ?? .distantPast) <= Date() }?.id }
     // Is there room for one of this size? No: said once, and the rest waits.
     func fits(_ size: Int) -> Bool {
         let room = (try? dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? .max
@@ -147,7 +181,8 @@ final class LibraryDownloads {
         return false
     }
     func done(_ id: String) {
-        guard let r = pull(id) else { if !has(id) { try? FileManager.default.removeItem(at: file(id)) }; return } // cancelled meanwhile
+        guard var r = pull(id) else { if !has(id) { try? FileManager.default.removeItem(at: file(id)) }; return } // cancelled meanwhile
+        for k in ["_small", "_audio", "_how", "_got"] { r[k] = nil }
         used += (try? file(id).resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
         shelf.put(r); changed()
         if r.int("c") == 1 {
