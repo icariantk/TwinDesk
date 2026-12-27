@@ -1803,7 +1803,6 @@
   "{count} songs": "{count} brani",
   "“{song}” is playing on {name}.": "“{song}” è in riproduzione su {name}.",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Con i dati mobili, questo telefono riproduce solo ciò che ha già. Puoi comunque controllare i computer.",
-  "Videos play on a computer for now.": "Per ora i video si riproducono su un computer.",
   "“{song}” couldn’t be played.": "Impossibile riprodurre “{song}”.",
   "Waiting for the connection": "In attesa della connessione",
   "The queue is full.": "La coda è piena.",
@@ -1823,5 +1822,7 @@
   "Download {songs}?": "Scaricare {songs}?",
   "About {size}.": "Circa {size}.",
   "Those are here already.": "Sono già qui.",
-  "“{song}” couldn’t be downloaded.": "Impossibile scaricare “{song}”."
+  "“{song}” couldn’t be downloaded.": "Impossibile scaricare “{song}”.",
+  "Subtitles": "Sottotitoli",
+  "Converted while you watch": "Convertito durante la visione"
 }

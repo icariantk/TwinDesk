@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
@@ -453,7 +454,10 @@ private fun ColumnScope.PlayerPane(core: Core, lib: Library, p: Library.Player, 
 private fun ColumnScope.Showing(lib: Library, p: Library.Player, queue: Boolean) {
     val s = p.song
     if (queue) Queue(lib, p, Modifier.weight(1f)) else Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = if (shortScreen()) 4.dp else 16.dp), contentAlignment = Alignment.Center) {
-        Cover(lib, if (s?.pic == true) s.id else "", if (s?.film == true) LibIco.film else Ico.media, 0.dp, big = true, modifier = Modifier.aspectRatio(1f, matchHeightConstraintsFirst = shortScreen()).fillMaxSize())
+        val here = p.dev == LibraryPlayer.DEV && s?.film == true
+        val ctx = LocalContext.current
+        Cover(lib, if (s?.pic == true) s.id else "", if (s?.film == true) LibIco.film else Ico.media, 0.dp, big = true, modifier = Modifier.aspectRatio(if (s?.film == true) 16f / 9 else 1f, matchHeightConstraintsFirst = shortScreen()).fillMaxSize().then(if (here) Modifier.clickable(onClickLabel = tr("Full screen")) { lib.phone.run(JSONObject().put("do", "resume")); FilmActivity.open(ctx) } else Modifier))
+        if (here) Icon(Ico.play, tr("Full screen"), tint = Color.White, modifier = Modifier.size(64.dp).clip(CircleShape).background(Color(0x99000000)).padding(16.dp))
     }
 }
 

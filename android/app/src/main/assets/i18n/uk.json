@@ -1803,7 +1803,6 @@
   "{count} songs": "Пісень: {count}",
   "“{song}” is playing on {name}.": "«{song}» грає на {name}.",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Через мобільний інтернет телефон грає лише те, що вже має. Керувати комп’ютерами й далі можна.",
-  "Videos play on a computer for now.": "Відео поки що відтворюються на комп’ютері.",
   "“{song}” couldn’t be played.": "Не вдалося відтворити «{song}».",
   "Waiting for the connection": "Очікування з’єднання",
   "The queue is full.": "Черга заповнена.",
@@ -1823,5 +1822,7 @@
   "Download {songs}?": "Завантажити? {songs}",
   "About {size}.": "Приблизно {size}.",
   "Those are here already.": "Вони вже тут.",
-  "“{song}” couldn’t be downloaded.": "Не вдалося завантажити «{song}»."
+  "“{song}” couldn’t be downloaded.": "Не вдалося завантажити «{song}».",
+  "Subtitles": "Субтитри",
+  "Converted while you watch": "Перетворюється під час перегляду"
 }

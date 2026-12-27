@@ -1803,7 +1803,6 @@
   "{count} songs": "{count} lagu",
   "“{song}” is playing on {name}.": "“{song}” sedang diputar di {name}.",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Dengan data seluler, ponsel ini hanya memutar yang sudah dimilikinya. Komputer tetap bisa dikendalikan.",
-  "Videos play on a computer for now.": "Untuk saat ini, video diputar di komputer.",
   "“{song}” couldn’t be played.": "“{song}” tidak dapat diputar.",
   "Waiting for the connection": "Menunggu koneksi",
   "The queue is full.": "Antrean penuh.",
@@ -1823,5 +1822,7 @@
   "Download {songs}?": "Unduh {songs}?",
   "About {size}.": "Sekitar {size}.",
   "Those are here already.": "Semuanya sudah ada di sini.",
-  "“{song}” couldn’t be downloaded.": "“{song}” tidak dapat diunduh."
+  "“{song}” couldn’t be downloaded.": "“{song}” tidak dapat diunduh.",
+  "Subtitles": "Subtitel",
+  "Converted while you watch": "Dikonversi saat Anda menonton"
 }
