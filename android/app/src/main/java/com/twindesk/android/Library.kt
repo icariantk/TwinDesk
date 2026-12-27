@@ -63,6 +63,7 @@ class Library(core: Core) : Feature(core) {
     val ready: Boolean get() = core.link.connected && version.isNotEmpty() && atLeast(version, VERSION)
     val old: Boolean get() = version.isNotEmpty() && !atLeast(version, VERSION)
     private var others: List<Player> = emptyList() // the computers
+    val down by lazy { LibraryDownloads(core, this) } // songs kept here, to play without a connection
     val phone by lazy { LibraryPlayer(core, this) }
     val players: List<Player> get() = if (phone.there) others + phone.view else others
     @Volatile var sum: Sum? = null; private set
@@ -105,6 +106,7 @@ class Library(core: Core) : Feature(core) {
         val d = JSONObject().put("op", op)
         for ((k, v) in args) if (v != null) d.put(k, v)
         if (d.optString("dev") == LibraryPlayer.DEV) return phone.answer(op, d, done)
+        if ((op == "lib" || op == "ids") && (!ready || kept(if (op == "ids") d.optJSONObject("q") else d.optJSONArray("args")?.optJSONObject(0)))) { val (r, e) = down.answer(op, d); main.post { done(r, e) }; return }
         val q = ++seq
         if (!core.send(msg("plugin", "p" to PLUGIN, "op" to "page", "d" to d, "q" to q))) { done(null, tr("Not connected")); return }
         asks[q] = Ask(done)
@@ -117,9 +119,14 @@ class Library(core: Core) : Feature(core) {
         val p = player ?: return
         ask("ctl", "dev" to p.dev, "do" to what, *more) { _, e -> if (e != null) said(e); done(e) }
     }
+    private fun kept(q: JSONObject?) = q?.optJSONObject("by")?.has("dl") == true
     // What a view holds, from one of its songs; mix: in any order.
     fun play(query: JSONObject, from: String? = null, pos: Int = -1, mix: Boolean = false) {
         val p = player ?: return
+        if (kept(query) && p.dev != LibraryPlayer.DEV) return ask("ids", "q" to query, "from" to from, "pos" to pos, "mix" to mix) { d, e -> // this phone's downloads, on a computer
+            val o = d as? JSONObject ?: return@ask said(e ?: "?")
+            ask("ctl", "dev" to p.dev, "do" to "play", "ids" to o.opt("ids"), "at" to o.optInt("at"), "mix" to mix, "order" to o.opt("order")) { _, no -> if (no != null) said(no) }
+        }
         val a = ArrayList<Pair<String, Any?>>(listOf("dev" to p.dev, "q" to query, "mix" to mix))
         if (from != null) a.add("from" to from)
         if (pos >= 0) a.add("pos" to pos)
@@ -185,6 +192,7 @@ class Library(core: Core) : Feature(core) {
             sum = Sum(s.optInt("rev"), s.optInt("songs"), s.optInt("films"), s.optInt("watching"), s.optInt("shows"), s.optInt("artists"), s.optInt("albums"), s.optBoolean("scan"),
                 s.optJSONArray("lists").objs().map { Triple(it.optString("id"), it.str("name", 100), it.optInt("n")) }, s.optJSONArray("devs").objs().associate { it.optString("id") to it.str("name", 100) })
         }
+        down.follow()
         // What we control went on on another computer: along with it.
         val mv = d.optJSONObject("moved")
         val n = mv?.optInt("n") ?: 0
@@ -202,7 +210,7 @@ class Library(core: Core) : Feature(core) {
     fun songOf(o: JSONObject): Song {
         val film = o.optInt("v") == 1
         val ep = if (film && o.optString("sh").isNotEmpty()) listOf(o.str("sh", 200), if (o.optInt("en") > 0) "S${o.optInt("sn")} E${o.optInt("en")}" else "").filter { it.isNotEmpty() }.joinToString(" · ") else ""
-        return Song(o.optString("i"), o.str("t", 300), ep.ifEmpty { o.str("a", 200) }, o.str("b", 200), o.optInt("c") == 1, film, o.optDouble("l", 0.0), o.optBoolean("on", true), o.optInt("z") == 1, o.optInt("n"), o.optString("a"))
+        return Song(o.optString("i"), o.str("t", 300), ep.ifEmpty { o.str("a", 200) }, o.str("b", 200), o.optInt("c") == 1, film, o.optDouble("l", 0.0), o.optBoolean("on", true) || o.optString("i") in down, o.optInt("z") == 1, o.optInt("n"), o.optString("a"))
     }
 
     // ---- pictures: small ones for the list, one big for what plays; three asked for at a time ----
@@ -217,7 +225,7 @@ class Library(core: Core) : Feature(core) {
         fun get(id: String, big: Boolean = false): Bitmap? = kept.get(key(id, big))
         // Wanted now: the last asked for comes first, as a list is scrolled.
         fun want(id: String, big: Boolean = false) {
-            if (id.isEmpty() || !ready || key(id, big) in none || get(id, big) != null || line.any { it.first == id && it.second == big }) return
+            if (id.isEmpty() || (!ready && id !in down) || key(id, big) in none || get(id, big) != null || line.any { it.first == id && it.second == big }) return
             line.addFirst(id to big)
             while (line.size > 40) line.removeLast()
             next()
@@ -226,6 +234,14 @@ class Library(core: Core) : Feature(core) {
             while (busy < 3 && line.isNotEmpty()) {
                 val (id, big) = line.removeFirst()
                 busy++
+                val f = down.cover(id)
+                if (id in down && (f.exists() || !ready)) { // kept with its song
+                    core.bg.execute {
+                        val bmp = runCatching { Bitmaps.decode(f.readBytes(), if (big) 640 else 200) }.getOrNull()
+                        main.post { busy = maxOf(0, busy - 1); if (bmp != null) { kept.put(key(id, big), bmp); if (big) show(); core.changed() } else { none.add(key(id, big)); f.delete() }; next() }
+                    }
+                    continue
+                }
                 ask("pic", "id" to id, "big" to big) { d, e ->
                     busy = maxOf(0, busy - 1)
                     val b = (d as? JSONObject)?.optString("b").orEmpty()

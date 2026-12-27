@@ -1807,5 +1807,21 @@
   "“{song}” couldn’t be played.": "“{song}” çalınamadı.",
   "Waiting for the connection": "Bağlantı bekleniyor",
   "The queue is full.": "Sıra dolu.",
-  "Another app is using the sound.": "Sesi başka bir uygulama kullanıyor."
+  "Another app is using the sound.": "Sesi başka bir uygulama kullanıyor.",
+  "Songs fetched ahead": "Önceden alınan şarkılar",
+  "The next ones in the queue, so a lost connection doesn’t stop the music.": "Sıradaki şarkılar; böylece bağlantı kesilince müzik durmaz.",
+  "Limit for downloads": "İndirme sınırı",
+  "{size} used": "{size} kullanılıyor",
+  "Remove all downloads": "Tüm indirilenleri kaldır",
+  "The songs stay on your computers.": "Şarkılar bilgisayarlarınızda kalır.",
+  "Not connected: only what is on this phone.": "Bağlı değil: yalnızca bu telefondakiler.",
+  "On the way: {songs}": "Yolda: {songs}",
+  "The limit for downloads is reached.": "İndirme sınırına ulaşıldı.",
+  "Downloaded": "İndirildi",
+  "Downloading": "İndiriliyor",
+  "Remove the download": "İndirileni kaldır",
+  "Download {songs}?": "{songs} indirilsin mi?",
+  "About {size}.": "Yaklaşık {size}.",
+  "Those are here already.": "Bunlar zaten burada.",
+  "“{song}” couldn’t be downloaded.": "“{song}” indirilemedi."
 }

@@ -38,17 +38,17 @@ class LibraryPlayer(private val core: Core, private val lib: Library) {
     companion object {
         const val DEV = "phone"
         const val VERSION = "2.2.0" // the first plugin that gives a phone its songs
-        private const val AHEAD = 2 // songs fetched before their turn
-        private const val CACHE = 300_000_000L
+        val AHEADS = listOf(2, 5, 10, 25, 50) // songs fetched before their turn
+        private const val CACHE = 800_000_000L
         private const val LEAST = 16_000
         private const val MOST = 180_000 // the computer's own most
         private const val STAY_MS = 5 * 60_000L // paused: how long Android is asked to keep us
     }
 
     // One song's file, as it comes. Android's player reads it on threads of its own and waits here for what isn't there yet.
-    private inner class Bytes(val id: String, val conv: Boolean) : MediaDataSource() {
-        private val done = File(dir, if (conv) "$id.conv" else id)
-        private val part = File(dir, "${done.name}.part")
+    private inner class Bytes(val id: String, val conv: Boolean, private val into: File = dir) : MediaDataSource() {
+        private val done = if (!conv && id in lib.down) lib.down.file(id) else File(into, if (conv) "$id.conv" else id) // downloaded, or in the cache
+        private val part = File(into, "${done.name}.part")
         private val lock = Object()
         private val parts = Parts()
         private var f: RandomAccessFile? = null
@@ -130,7 +130,7 @@ class LibraryPlayer(private val core: Core, private val lib: Library) {
     // ---- what others see ----
 
     val canPlay: Boolean get() = lib.ready && Library.atLeast(lib.version, VERSION)
-    val there: Boolean get() = canPlay || q.id.isNotEmpty()
+    val there: Boolean get() = canPlay || q.id.isNotEmpty() || lib.down.shelf.size > 0
     val on: Boolean get() = playing
     private val waiting: Boolean get() = playing && (!ready || stalled)
     private fun pos(): Double = if (ready) runCatching { mp!!.currentPosition / 1000.0 }.getOrDefault(at) else at
@@ -212,6 +212,7 @@ class LibraryPlayer(private val core: Core, private val lib: Library) {
 
     // Titles, for the ids that have none yet.
     private fun want(l: List<String>, then: () -> Unit) {
+        for (id in l) if (id !in rows) lib.down.shelf.row(id)?.let { rows[id] = it }
         val none = l.filter { it.isNotEmpty() && it !in rows }.distinct()
         if (none.isEmpty() || !lib.ready) return then()
         lib.lib("rows", JSONArray(none)) { d, _ -> (d as? JSONArray)?.objs()?.forEach { rows[it.optString("i")] = it }; then() }
@@ -324,8 +325,34 @@ class LibraryPlayer(private val core: Core, private val lib: Library) {
     private var tries = 0
     private var size = 48_000
     private val pump = Runnable { fetch() }
+    fun wake() { main.post(pump) }
+    val aheadOf: Int get() = core.store.prefsString("library.ahead", "2").toIntOrNull()?.coerceIn(0, 50) ?: 2
+    fun setAhead(n: Int) { core.store.setPrefsString("library.ahead", "$n"); ahead(); core.changed() }
+
+    // The download on its way: after all that plays.
+    private var load: Bytes? = null
+    private var copying = false
+    private val awake = Awake(core.ctx)
+    private fun download(): Bytes? {
+        val d = lib.down
+        load?.let { if (d.coming(it.id)) return it; it.close(); load = null }
+        if (copying) return null
+        val id = d.next()
+        if (id == null) { if (d.waiting > 0 && !d.full) main.postDelayed(pump, 30_000); return null }
+        val had = File(dir, id)
+        if (had.length() > 0) { // heard before: it's here already
+            if (!d.fits(had.length())) return null
+            copying = true
+            files.execute {
+                val ok = runCatching { val n = File(d.dir, "$id.part"); had.copyTo(n, true); n.renameTo(d.file(id)) }.getOrDefault(false)
+                main.post { copying = false; if (ok) d.done(id) else { had.delete(); d.missed(id, "copy") }; fetch() }
+            }
+            return null
+        }
+        return runCatching { Bytes(id, false, d.dir) }.getOrNull()?.also { load = it }
+    }
     private fun ahead() {
-        val next = q.after(AHEAD).filter { rows[it]?.optInt("v") != 1 }
+        val next = q.after(aheadOf).filter { rows[it]?.optInt("v") != 1 }
         for (k in coming.keys.filter { it !in next }) coming.remove(k)?.close()
         for (id in next) if (id !in coming && id != q.id) runCatching { Bytes(id, false) }.getOrNull()?.let { coming[id] = it }
         main.post(pump)
@@ -334,31 +361,33 @@ class LibraryPlayer(private val core: Core, private val lib: Library) {
         main.removeCallbacks(pump)
         if (asking) return
         val now = bytes
-        val b = listOfNotNull(now).plus(if (playing) coming.values else emptyList()).firstOrNull { it.missing() >= 0 } ?: return
         // Paused: enough to go on at once, no more.
-        if (!playing && b.length > 0 && !b.starving && b.missing() > 400_000) return
+        val enough = now == null || now.missing() < 0 || (!playing && now.length > 0 && !now.starving && now.missing() > 400_000)
+        val b = (if (enough) null else now) ?: (if (playing) coming.values.firstOrNull { it.missing() >= 0 } else null) ?: download() ?: return
         val why = if (!canPlay) tr("Waiting for the connection") else if (wifiOnly && !core.phoneDrive.onWifi()) tr("Waiting for Wi-Fi") else ""
         if (why.isNotEmpty()) {
             if (b === now && playing && (mp == null || !ready || b.starving) && note != why) { note = why; told() }
-            main.postDelayed(pump, 3000)
+            if (playing || canPlay) main.postDelayed(pump, if (playing) 3000 else 10_000) // else connected() goes on
             return
         }
         if (note == tr("Waiting for Wi-Fi") || note == tr("Waiting for the connection")) { note = ""; told() }
         val from = b.missing(); val n = minOf(size.toLong(), b.room(from)).toInt()
         asking = true
+        if (b === load) awake.touch()
         val began = SystemClock.elapsedRealtime()
         lib.ask("read", "id" to b.id, "conv" to b.conv, "at" to from, "most" to n, ms = if (b.conv) 125_000 else 25_000) { d, e ->
             asking = false
             val o = d as? JSONObject
             val took = SystemClock.elapsedRealtime() - began
             if (o == null) { main.postDelayed(pump, 1500); if (canPlay) missed(b, e.orEmpty()); return@ask }
-            if (o.optString("type").startsWith("video")) { if (b === bytes) cannot(tr("Videos play on a computer for now.")) else { coming.remove(b.id); b.close() }; main.post(pump); return@ask }
+            if (b === load && b.length == 0L && !lib.down.fits(o.optLong("size"))) { b.close(); load = null; main.post(pump); return@ask }
+            if (o.optString("type").startsWith("video") && b !== load) { if (b === bytes) cannot(tr("Videos play on a computer for now.")) else { coming.remove(b.id); b.close() }; main.post(pump); return@ask }
             if (took > 250) size = maxOf(LEAST, size / 2) else if (took < 90) size = minOf(MOST, size * 3 / 2)
             files.execute {
                 val r = runCatching { val x = Base64.decode(o.optString("b"), Base64.DEFAULT); if (x.isEmpty()) throw IOException("nothing came"); b.put(from, x, o.optLong("size")) }
                 if (b.whole) tidy()
                 main.post {
-                    if (r.isFailure) missed(b, r.exceptionOrNull()?.message.orEmpty()) else { if (b === bytes) { tries = 0; start() } }
+                    if (r.isFailure) missed(b, r.exceptionOrNull()?.message.orEmpty()) else if (b === bytes) { tries = 0; start() } else if (b === load && b.whole) { b.close(); load = null; lib.down.done(b.id) }
                     // A pause after each: the line is the pointer's and the calls' too.
                     main.postDelayed(pump, if (b === bytes && (!ready || b.starving)) 0 else minOf(took, 300))
                 }
@@ -367,6 +396,7 @@ class LibraryPlayer(private val core: Core, private val lib: Library) {
     }
     private fun missed(b: Bytes, why: String) {
         Log.i("TwinDesk", "library: ${b.id}: $why")
+        if (b === load) { b.close(); load = null; lib.down.missed(b.id, why); return }
         if (b !== bytes) { coming.remove(b.id); b.close(); return } // asked for again when it's its turn
         if (++tries >= 3) { tries = 0; if (b.conv || why.isEmpty()) cannot("") else cannot(why) }
     }
