@@ -1368,5 +1368,8 @@
   "This plugin is off on {name}.": "Plugin ini nonaktif di {name}.",
   "This works while both devices are on Wi-Fi.": "Ini berfungsi saat kedua perangkat terhubung ke Wi-Fi.",
   "{name} doesn’t allow this phone to use it.": "{name} tidak mengizinkan ponsel ini menggunakannya.",
-  "Try again": "Try again"
+  "Try again": "Try again",
+  "Converted while you watch": "Dikonversi saat Anda menonton",
+  "Subtitles": "Subtitel",
+  "None": "Tidak ada"
 }

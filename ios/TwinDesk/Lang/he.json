@@ -1368,5 +1368,8 @@
   "This plugin is off on {name}.": "התוסף הזה כבוי ב-{name}.",
   "This works while both devices are on Wi-Fi.": "זה פועל כששני המכשירים מחוברים ל-Wi-Fi.",
   "{name} doesn’t allow this phone to use it.": "{name} לא מאפשר לטלפון הזה להשתמש בו.",
-  "Try again": "נסה שוב"
+  "Try again": "נסה שוב",
+  "Converted while you watch": "מומר בזמן הצפייה",
+  "Subtitles": "כתוביות",
+  "None": "ללא"
 }

@@ -1368,5 +1368,8 @@
   "This plugin is off on {name}.": "Цей плагін вимкнено на {name}.",
   "This works while both devices are on Wi-Fi.": "Це працює, коли обидва пристрої підключені до Wi-Fi.",
   "{name} doesn’t allow this phone to use it.": "{name} не дозволяє цьому телефону його використовувати.",
-  "Try again": "Спробувати ще раз"
+  "Try again": "Спробувати ще раз",
+  "Converted while you watch": "Перетворюється під час перегляду",
+  "Subtitles": "Субтитри",
+  "None": "Немає"
 }

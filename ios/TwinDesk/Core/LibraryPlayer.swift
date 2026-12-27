@@ -6,7 +6,8 @@
 // the page and the Lock Screen, and from the computer.
 // iOS suspends an app that is off screen unless it plays: while it does, the session stays on the network
 // (Core.networkBusy) and the sound's session is ours (Background.swift).
-// Only on Wi-Fi (on at first): on mobile data nothing is fetched; what is here already plays. No videos yet.
+// A video is LibraryFilm.swift's, in the same queue, on a screen of its own (UI/LibraryFilmView.swift).
+// Only on Wi-Fi (on at first): on mobile data nothing is fetched; what is here already plays.
 // The songs to keep (LibraryDownloads.swift) come through the same line, after all that plays.
 // Everything here is on the main thread, but for writing the files.
 import Foundation
@@ -40,6 +41,7 @@ final class LibraryPlayer: NSObject {
 
     private var player: AVPlayer?
     private var bytes: LibraryBytes?
+    private(set) var film: LibraryFilm? // instead of them: a video
     private var coming: [LibraryBytes] = [] // the next ones
     private var turn = 0
     private var ready = false, stalled = false
@@ -68,8 +70,8 @@ final class LibraryPlayer: NSObject {
         let c = NotificationCenter.default
         c.addObserver(self, selector: #selector(interrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
         c.addObserver(self, selector: #selector(rerouted(_:)), name: AVAudioSession.routeChangeNotification, object: nil)
-        c.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.left = Date() }
-        c.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.left = nil; self?.fetch() }
+        c.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.left = Date(); if self?.film != nil { self?.pause() } } // nobody watches it there
+        c.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.left = nil; self?.film?.back(); self?.fetch() }
         c.addObserver(self, selector: #selector(mediaReset), name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
     }
 
@@ -82,15 +84,16 @@ final class LibraryPlayer: NSObject {
     private var held = false
     var holds: Bool { on || (held && !q.id.isEmpty) }
 
-    private var waiting: Bool { playing && (!ready || stalled) }
+    private var waiting: Bool { playing && (film.map { !$0.ready } ?? (!ready || stalled)) }
     private func pos() -> Double {
+        if let f = film { return f.pos }
         guard ready, let t = player?.currentTime(), t.isNumeric else { return at }
         return max(0, t.seconds)
     }
     // How loud, of what the iPhone's own volume lets through: no app sets that one.
     private(set) var level: Int {
         get { min(100, max(0, Int(core.store.string("library.level", "100")) ?? 100)) }
-        set { core.store.setString("library.level", String(min(100, max(0, newValue)))); player?.volume = Float(level) / 100 }
+        set { core.store.setString("library.level", String(min(100, max(0, newValue)))); player?.volume = Float(level) / 100; film?.loud(Float(level) / 100) }
     }
     private func state() -> JSON {
         ["id": q.id, "playing": playing, "wait": waiting, "pos": pos(), "len": length, "vol": level, "mix": q.mix, "rep": q.rep, "i": q.at, "n": q.ids.count, "note": note, "q": q.version, "row": rows[q.id] ?? NSNull()]
@@ -126,7 +129,7 @@ final class LibraryPlayer: NSObject {
             if l.isEmpty { return tr("Nothing here yet") }
             q.set(l, a.int("at"), mix: a.has("mix") ? a.bool("mix") : nil, order: a["order"] as? [Int])
             playing = !a.bool("paused"); bad = 0
-            load(max(0, a.num("pos")))
+            load(a.has("pos") ? max(0, a.num("pos")) : nil)
         case "toggle": if playing { pause() } else { resume() }
         case "pause": pause()
         case "resume": resume()
@@ -192,27 +195,53 @@ final class LibraryPlayer: NSObject {
         want([id] + q.after(20)) {
             guard id == self.q.id else { return }
             if self.length == 0 { self.length = self.rows[id]?.num("l") ?? 0 }
-            if self.isFilm(id), self.bytes != nil { self.cannot("") } else { self.told() }
+            if self.isFilm(id), self.film == nil, self.bytes != nil { self.load(self.asked) } else { self.told() } // now we know it's a video
         }
     }
     private func isFilm(_ id: String) -> Bool { rows[id]?.int("v") == 1 }
 
     // ---- playing ----
 
-    private func load(_ from: Double = 0, conv: Bool = false) {
+    private var asked: Double? = 0 // where this one was to begin; nil: a video, where it was left
+    private func load(_ from: Double? = nil, conv: Bool = false) {
         turn += 1
         drop()
-        at = from; stalled = false; if bad == 0 { note = "" }
+        asked = from
+        at = from ?? 0; stalled = false; if bad == 0 { note = "" }
         if q.id.isEmpty { return stop() }
         if !conv { length = rows[q.id]?.num("l") ?? 0 }
         name()
-        if isFilm(q.id) { let t = turn; DispatchQueue.main.async { if t == self.turn { self.cannot("") } }; return }
+        if isFilm(q.id) { return show(from) }
         if !conv, let i = coming.firstIndex(where: { $0.id == q.id }) { bytes = coming.remove(at: i) } else { bytes = open(q.id, conv: conv) }
         bytes?.starved = { [weak self] in self?.fetch() }
         tries = 0
         if playing && !hear() { playing = false }
         ahead(); begin()
         told()
+    }
+    // A video: the line is its own while it plays.
+    private func show(_ from: Double?) {
+        for b in coming { b.close() }
+        coming = []
+        if playing && !hear() { playing = false }
+        let t = turn
+        film = LibraryFilm(core, lib, q.id, from: from, play: playing, level: Float(level) / 100, LibraryFilm.Events(
+            changed: { [weak self] in
+                guard let self = self, t == self.turn, let f = self.film else { return }
+                if f.length > 0 { self.length = f.length }
+                if f.ready { self.bad = 0; self.note = "" }
+                self.told()
+            },
+            ended: { [weak self] in if let s = self, t == s.turn { s.skip(byItself: true) } },
+            failed: { [weak self] why in if let s = self, t == s.turn { s.cannot(why) } },
+            waits: { [weak self] in
+                guard let self = self else { return "" }
+                let w = self.closed()
+                if !w.isEmpty { if self.film?.ready != true { self.note = w } } else if self.note == tr("Waiting for Wi-Fi") || self.note == tr("Waiting for the connection") { self.note = "" }
+                return w
+            }))
+        told()
+        if playing { FilmWindow.open() }
     }
     private func open(_ id: String, conv: Bool = false) -> LibraryBytes { LibraryBytes(id, conv: conv, in: dir, files, kept: !conv && lib.down.has(id) ? lib.down.file(id) : nil) }
 
@@ -272,12 +301,14 @@ final class LibraryPlayer: NSObject {
         player?.pause(); player?.replaceCurrentItem(with: nil); player = nil
         ready = false
         bytes?.close(); bytes = nil
+        film?.close(); film = nil
     }
     private func stop() { turn += 1; drop(); playing = false; at = 0; length = 0; silent(); told() }
 
     private func resume() {
         guard !playing, !q.id.isEmpty, hear() else { return }
         playing = true; note = ""; bad = 0
+        if let f = film { f.play(); told(); return FilmWindow.open() }
         if bytes == nil { load(at); return }
         if ready { player?.play() }
         told(); fetch()
@@ -286,7 +317,7 @@ final class LibraryPlayer: NSObject {
         back = forNow && (playing || back)
         guard playing else { return }
         at = pos(); playing = false
-        player?.pause()
+        player?.pause(); film?.pause()
         told()
         // Off screen iOS suspends us now: the session goes where it waits best (Bluetooth), as whenever TwinDesk leaves the screen.
         if !forNow { rest(20) }
@@ -297,6 +328,7 @@ final class LibraryPlayer: NSObject {
     }
     private func seek(_ to: Double) {
         at = min(max(0, to), length > 0 ? length : 1e6)
+        film?.seek(at)
         if ready, let p = player { move(p, at) }
         told()
     }
@@ -365,6 +397,7 @@ final class LibraryPlayer: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: w)
     }
     private func ahead() {
+        if film != nil { return }
         let next = q.after(aheadOf).filter { !isFilm($0) && $0 != q.id }
         for b in coming where !next.contains(b.id) { b.close() }
         coming = next.reduce(into: []) { l, id in if !l.contains(where: { $0.id == id }) { l.append(coming.first { $0.id == id } ?? open(id)) } }
@@ -385,6 +418,7 @@ final class LibraryPlayer: NSObject {
         if asking { return }
         // Paused: enough to go on at once, no more.
         let now = bytes.flatMap { b in b.missing == nil || (!playing && b.length > 0 && !b.starving && b.missing! > 400_000) ? nil : b }
+        if film != nil, playing { return fetch(in: 10) } // downloads wait for the video
         guard let b = now ?? (playing ? coming.first { $0.missing != nil } : nil) ?? download() else { return }
         guard let from = b.missing else { if b === load { b.close(); load = nil; lib.down.done(b.id); fetch(in: 0) }; return }
         let why = closed()
@@ -472,7 +506,7 @@ final class LibraryPlayer: NSObject {
         guard let raw = n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt, AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
         DispatchQueue.main.async { self.pause() }
     }
-    @objc private func mediaReset() { DispatchQueue.main.async { if self.bytes != nil { let p = self.playing; self.playing = false; self.at = self.pos(); self.turn += 1; self.drop(); if p { self.resume() } else { self.told() } } } }
+    @objc private func mediaReset() { DispatchQueue.main.async { if self.film != nil { let a = self.pos(); self.playing = false; self.load(a) } else if self.bytes != nil { let p = self.playing; self.playing = false; self.at = self.pos(); self.turn += 1; self.drop(); if p { self.resume() } else { self.told() } } } }
 
     // ---- the Lock Screen and Control Center ----
 
@@ -486,7 +520,7 @@ final class LibraryPlayer: NSObject {
             MPNowPlayingInfoPropertyElapsedPlaybackTime: pos(),
             MPNowPlayingInfoPropertyPlaybackRate: playing && !waiting ? 1.0 : 0.0,
             MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
-            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+            MPNowPlayingInfoPropertyMediaType: (film == nil ? MPNowPlayingInfoMediaType.audio : .video).rawValue,
         ]
         if length > 0 { info[MPMediaItemPropertyPlaybackDuration] = length }
         if let s = r, s.pic {

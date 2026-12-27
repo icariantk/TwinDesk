@@ -56,4 +56,25 @@ sh.remove(id(1)); check(!sh.has(id(1)) && sh.has(id(2)) && said(sh.list(ask("", 
 // As it comes back from its file: numbers are NSNumber then.
 var again = LibraryShelf(); for r in try! JSONSerialization.jsonObject(with: JSONSerialization.data(withJSONObject: sh.rows)) as! [Row] { again.put(r) }; check(total(again.list(ask("", ["year": 1992]))) == 1 && said(again.groups(ask("", [:], ["kind": "year"])), "name") == ["2001", "1992"], "kept and read again")
 
+// ---- films (LibraryCues.swift, LibraryBoxes.swift) ----
+let cu = LibraryCues("\u{FEFF}WEBVTT\r\n\r\nNOTE x\r\n\r\n1\r\n00:00:01,000 --> 00:00:04,000\r\nHola <b>tú</b>\r\n{\\an8}arriba\r\n\r\n2\r\n00:03.5 --> 00:06.000\r\n<i>&lt;y&gt; tú</i>\r\n\r\nbasura\r\n\r\n01:02:03,250 --> 01:02:02,000\r\nal revés")
+check(cu.all.count == 2 && [0, 2, 3.7, 5, 7].map(cu.at) == ["", "Hola tú\narriba", "Hola tú\narriba\n<y> tú", "<y> tú", ""], "subtitles: \(cu.all)"); check(LibraryCues("").at(1) == "" && LibraryCues("a --> b\n-->").all.isEmpty, "none")
+var fb = FilmBlocks(places: 4, ahead: 3, block: 100)
+check(fb.next(0) == 0 && fb.next(0) == nil, "its size first"); check(fb.size(950) && !fb.size(951) && fb.count == 10 && fb.length(9) == 50 && fb.length(10) == 0, "its size"); fb.have(0, fb.room(0))
+check([fb.next(0), fb.next(0), fb.next(0)] == [1, 2, nil], "only a way ahead"); fb.missed(1); check(fb.next(0) == 1, "again"); for b in [1, 2] { fb.have(b, fb.room(0)) }
+check(fb.next(8) == 8, "a jump"); fb.have(8, fb.room(8)); _ = fb.at(0); let pl9 = fb.room(8); fb.have(9, pl9); check(!fb.has(1) && fb.has(0) && fb.has(8) && fb.at(9) == pl9, "the place of the one used the longest ago"); check(fb.next(9) == nil && fb.next(50) == nil, "the end")
+let film = [UInt8](try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
+for step in [film.count, 180_000, 1000, 7, 1] {
+    var bx = LibraryBoxes(), l: [LibraryBoxes.Sample] = [], i = 0
+    while i < film.count { l += try! bx.add(Data(film[i..<min(film.count, i + step)])); i += step }
+    let v = l.filter(\.video), a = l.filter { !$0.video }
+    check(bx.tracks.count == 2 && bx.tracks[0].video && bx.tracks[0].codec == "avc1" && bx.tracks[0].width == 160 && bx.tracks[0].height == 90 && bx.tracks[0].config.first == 1 && bx.tracks[1].rate == 44100 && bx.tracks[1].channels == 2 && bx.tracks[1].config.first == 3, "its tracks, in pieces of \(step)")
+    check(v.count == 30 && a.count == 131 && v.filter(\.whole).count == 3 && v[0].whole && !v[1].whole, "its pictures and sounds: \(v.count) \(a.count) \(v.filter(\.whole).count)")
+    check(abs(v[0].at) < 0.001 && abs(v[0].shown - 0.2) < 0.001 && abs(v[1].shown - 0.6) < 0.001 && v[0].data.count == 1425 && v[1].data.count == 146 && abs(v[0].long - 0.1) < 0.001 && a.last!.data.count == 7, "when and how much: \(v[0].shown) \(v[1].shown) \(v[0].data.count)")
+    check(v.allSatisfy { s in var n = 0; let b = [UInt8](s.data); while n + 4 <= b.count { let k: Int = b[n..<n + 4].reduce(0) { $0 << 8 | Int($1) }; n += 4 + k }; return n == b.count }, "whole pictures")
+}
+// Broken in any place: an error or less of it, never a crash.
+for _ in 0..<400 { var f = film; for _ in 0..<Int.random(in: 1...6) { f[Int.random(in: 0..<min(f.count, 3000))] = UInt8.random(in: 0...255) }; var bx = LibraryBoxes(); _ = try? bx.add(Data(f)) }
+var hg = LibraryBoxes(); check((try? hg.add(Data([0x7f, 0xff, 0xff, 0xff] + "mdat".utf8))) == nil, "too big a piece")
+
 print(bad == 0 ? "library: ok" : "library: \(bad) failed"); exit(bad == 0 ? 0 : 1)

@@ -1308,5 +1308,6 @@
   "This plugin is off on {name}.": "این افزونه در {name} خاموش است.",
   "This works while both devices are on Wi-Fi.": "این وقتی کار می‌کند که هر دو دستگاه روی Wi-Fi باشند.",
   "{name} doesn’t allow this phone to use it.": "{name} به این گوشی اجازهٔ استفاده از آن را نمی‌دهد.",
-  "Try again": "تلاش مجدد"
+  "Try again": "تلاش مجدد",
+  "None": "هیچ‌کدام"
 }
