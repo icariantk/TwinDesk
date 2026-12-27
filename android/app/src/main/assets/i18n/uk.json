@@ -1824,5 +1824,12 @@
   "Those are here already.": "Вони вже тут.",
   "“{song}” couldn’t be downloaded.": "Не вдалося завантажити «{song}».",
   "Subtitles": "Субтитри",
-  "Converted while you watch": "Перетворюється під час перегляду"
+  "Converted while you watch": "Перетворюється під час перегляду",
+  "1 video": "1 відео",
+  "{count} videos": "Відео: {count}",
+  "As it is": "Як є",
+  "Smaller (720p)": "Менше (720p)",
+  "The computer that has it needs ffmpeg for this.": "Комп’ютеру, на якому воно зберігається, потрібен ffmpeg.",
+  "Smaller": "Менше",
+  "Converted": "Перетворене"
 }

@@ -49,18 +49,30 @@ class LibraryFilm(private val core: Core, private val lib: Library, val id: Stri
         private const val AHEAD = 300 // blocks: 54 MB
         private const val PLACES = 900 // 162 MB on the disk
         private const val AT_ONCE = 4
-        private val FILES = setOf("mp4", "m4v", "mov", "3gp", "mkv", "webm", "avi", "divx", "ts", "m2ts", "mpg", "mpeg", "vob", "flv") // what Android's film player opens
+        private val FILES = setOf("mp4", "m4v", "mov", "3gp", "mkv", "webm", "ts", "m2ts", "mpg", "mpeg", "vob", "flv") // what Android's film player opens
         private val VIDEO = mapOf("h264" to "video/avc", "hevc" to "video/hevc", "vp8" to "video/x-vnd.on2.vp8", "vp9" to "video/x-vnd.on2.vp9", "av1" to "video/av01", "mpeg4" to "video/mp4v-es", "mpeg2video" to "video/mpeg2", "h263" to "video/3gpp")
         private val SOUND = mapOf("aac" to "audio/mp4a-latm", "mp3" to "audio/mpeg", "ac3" to "audio/ac3", "eac3" to "audio/eac3", "opus" to "audio/opus", "vorbis" to "audio/vorbis", "flac" to "audio/flac", "dts" to "audio/vnd.dts", "truehd" to "audio/true-hd", "pcm_s16le" to "audio/raw")
         private val codecs by lazy { MediaCodecList(MediaCodecList.REGULAR_CODECS) }
         private fun decodes(mime: String?, w: Int = 0, h: Int = 0): Boolean = mime != null && (mime == "audio/raw" || runCatching {
             codecs.findDecoderForFormat(if (mime.startsWith("video")) MediaFormat.createVideoFormat(mime, maxOf(16, w), maxOf(16, h)) else MediaFormat.createAudioFormat(mime, 48000, 2)) != null
         }.getOrDefault(false))
+        // Can this phone play it as it is, with that sound?
+        fun plays(info: JSONObject, audio: Int): Boolean {
+            val r = info.optJSONObject("raw") ?: return false
+            if (r.optString("codec").isEmpty()) return r.optString("x") in FILES // the computer can't tell: tried
+            val sound = r.optJSONArray("audio")?.optString(audio).orEmpty()
+            val pix = r.optString("pix")
+            return r.optString("x") in FILES && decodes(VIDEO[r.optString("codec")], r.optInt("w"), r.optInt("h")) && (sound.isEmpty() || decodes(SOUND[sound])) &&
+                (pix.isEmpty() || pix.matches(Regex("yuvj?420p")) || (pix == "yuv420p10le" && r.optString("codec") in setOf("hevc", "av1", "vp9")))
+        }
+        fun language(l: String): String = if (l.isEmpty()) "" else java.util.Locale.forLanguageTag(l).getDisplayLanguage(I18n.locale()).replaceFirstChar { it.uppercase() }
+        fun tracks(o: JSONObject, k: String) = o.optJSONArray(k).objs().mapIndexed { i, x -> Track(if (k == "subs") x.optString("k") else "$i", listOf(language(x.optString("lang")), x.optString("title").take(80)).filter { it.isNotEmpty() }.joinToString(" – ").ifEmpty { "${i + 1}" }, x.optString("lang")) }
     }
 
     class Track(val key: String, val name: String, val lang: String)
     private val main = Handler(Looper.getMainLooper())
     private val files = Executors.newSingleThreadExecutor { r -> Thread(r, "td-film").apply { isDaemon = true } }
+    private val here = id in lib.down // downloaded; before look(), which begins with it
     private var closed = false
     private var info: JSONObject? = null
     private var where = "" // the computer that has it
@@ -106,33 +118,27 @@ class LibraryFilm(private val core: Core, private val lib: Library, val id: Stri
 
     init { look() }
     private fun look() {
+        if (here) { files.execute { val o = runCatching { JSONObject(lib.down.about(id).readText()) }.getOrNull(); main.post { if (!closed) { if (o == null) on.failed("") else know(o.put("at", lib.down.shelf.row(id)?.optDouble("at", 0.0) ?: 0.0)) } } }; return }
         lib.ask("film", "id" to id, ms = 45_000) { d, e ->
             if (closed) return@ask
             val o = d as? JSONObject ?: return@ask on.failed(if (e == "unknown") tr("Update the Mesh Library plugin on {name} to use it from this phone.", "name" to (core.host?.name ?: "")) else e.orEmpty())
+            know(o)
+        }
+    }
+    private fun know(o: JSONObject) {
             info = o; where = o.optString("from"); length = o.optDouble("l", 0.0)
             can = JSONObject().put("hevc", decodes("video/hevc", 1920, 1080))
-            fun tracks(k: String) = o.optJSONArray(k).objs().mapIndexed { i, x -> Track(if (k == "subs") x.optString("k") else "$i", listOf(language(x.optString("lang")), x.optString("title").take(80)).filter { it.isNotEmpty() }.joinToString(" – ").ifEmpty { "${i + 1}" }, x.optString("lang")) }
-            audio = tracks("audio"); subs = tracks("subs")
+            audio = tracks(o, "audio"); subs = tracks(o, "subs")
             val a = o.optString("aud"); val s = o.optString("sub") // the languages chosen last, on any film
             audioAt = audio.indexOfFirst { a.isNotEmpty() && it.lang == a }.takeIf { it >= 0 } ?: o.optInt("first")
             val was = from ?: o.optDouble("at", 0.0)
-            direct = plays(); from = was
+            direct = here || plays(); from = was
             Log.i("TwinDesk", "film: ${o.optJSONObject("raw")} direct $direct")
             start(was)
             subs.firstOrNull { s.isNotEmpty() && s != "-" && it.lang == s }?.let { subtitle(it.key) }
             on.changed()
-        }
     }
-    private fun language(l: String): String = if (l.isEmpty()) "" else java.util.Locale.forLanguageTag(l).getDisplayLanguage(I18n.locale()).replaceFirstChar { it.uppercase() }
-    // Can this phone play it as it is, with the sound chosen?
-    private fun plays(): Boolean {
-        val r = info?.optJSONObject("raw") ?: return false
-        if (r.optString("codec").isEmpty()) return r.optString("x") in FILES // the computer can't tell: tried
-        val sound = r.optJSONArray("audio")?.optString(audioAt).orEmpty()
-        val pix = r.optString("pix")
-        return r.optString("x") in FILES && decodes(VIDEO[r.optString("codec")], r.optInt("w"), r.optInt("h")) && (sound.isEmpty() || decodes(SOUND[sound])) &&
-            (pix.isEmpty() || pix.matches(Regex("yuvj?420p")) || (pix == "yuv420p10le" && r.optString("codec") in setOf("hevc", "av1", "vp9")))
-    }
+    private fun plays() = info?.let { plays(it, audioAt) } ?: false
 
     // ---- where it comes from ----
 
@@ -142,6 +148,11 @@ class LibraryFilm(private val core: Core, private val lib: Library, val id: Stri
         if (closed) return
         letGo()
         from = at
+        if (here) {
+            base = 0.0
+            exo.setMediaSource(ProgressiveMediaSource.Factory(androidx.media3.datasource.FileDataSource.Factory()).createMediaSource(MediaItem.fromUri(Uri.fromFile(lib.down.file(id)))), (at * 1000).toLong())
+            exo.prepare(); return
+        }
         if (direct) {
             base = 0.0
             val b = Whole(); bytes = b
@@ -316,7 +327,7 @@ class LibraryFilm(private val core: Core, private val lib: Library, val id: Stri
     fun language(n: Int) {
         if (n == audioAt || n !in audio.indices) return
         val at = pos; audioAt = n
-        val was = direct; direct = plays() && (was || tries == 0)
+        val was = direct; direct = here || (plays() && (was || tries == 0))
         if (was && direct) choose(exo.currentTracks) else start(at)
         on.changed()
     }
@@ -330,6 +341,7 @@ class LibraryFilm(private val core: Core, private val lib: Library, val id: Stri
     fun subtitle(k: String) {
         sub = k; cues = null; inside = ""
         if (direct) choose(exo.currentTracks)
+        if (here && k.isNotEmpty() && own() < 0) { cues = info?.optJSONObject("texts")?.optString(k)?.let { LibraryCues(it) }; on.changed(); return }
         if (k.isNotEmpty() && own() < 0) lib.ask("sub", "from" to where, "id" to id, "k" to k, ms = 120_000) { d, e ->
             if (closed || sub != k) return@ask
             val z = (d as? JSONObject)?.optString("z").orEmpty()
@@ -342,6 +354,6 @@ class LibraryFilm(private val core: Core, private val lib: Library, val id: Stri
     // How far it was watched, for every computer.
     private var noted = 0L
     fun note() { if (exo.isPlaying && System.currentTimeMillis() - noted > 45_000) seen(pos) }
-    private fun seen(at: Double) { if (info == null || length <= 0) return; noted = System.currentTimeMillis(); lib.ask("watched", "id" to id, "at" to at, "len" to length) }
+    private fun seen(at: Double) { if (info == null || length <= 0) return; noted = System.currentTimeMillis(); if (here) lib.down.watched(id, at, length); lib.ask("watched", "id" to id, "at" to at, "len" to length) }
     fun close() { if (closed) return; if (exo.playbackState != Player.STATE_ENDED) seen(pos); closed = true; letGo(); exo.release(); files.shutdown() }
 }

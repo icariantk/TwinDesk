@@ -1824,5 +1824,12 @@
   "Those are here already.": "הם כבר כאן.",
   "“{song}” couldn’t be downloaded.": "לא ניתן היה להוריד את „{song}”.",
   "Subtitles": "כתוביות",
-  "Converted while you watch": "מומר בזמן הצפייה"
+  "Converted while you watch": "מומר בזמן הצפייה",
+  "1 video": "סרטון אחד",
+  "{count} videos": "{count} סרטונים",
+  "As it is": "כמו שהוא",
+  "Smaller (720p)": "קטן יותר (720p)",
+  "The computer that has it needs ffmpeg for this.": "למחשב שבו הוא נמצא נדרש ffmpeg.",
+  "Smaller": "קטן יותר",
+  "Converted": "מומר"
 }

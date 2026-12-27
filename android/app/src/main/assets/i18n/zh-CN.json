@@ -1824,5 +1824,12 @@
   "Those are here already.": "这些已经在这里了。",
   "“{song}” couldn’t be downloaded.": "无法下载“{song}”。",
   "Subtitles": "字幕",
-  "Converted while you watch": "边看边转换"
+  "Converted while you watch": "边看边转换",
+  "1 video": "1 个视频",
+  "{count} videos": "{count} 个视频",
+  "As it is": "原样",
+  "Smaller (720p)": "较小 (720p)",
+  "The computer that has it needs ffmpeg for this.": "存有它的电脑需要 ffmpeg。",
+  "Smaller": "较小",
+  "Converted": "已转换"
 }

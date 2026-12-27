@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Songs kept on this phone, to play without a connection: a song, an album, an artist, a playlist, or whatever a search
+// Songs and videos (LibraryFilmLoad.kt brings those) kept on this phone, to play without a connection: a song, an album, an artist, a playlist, or whatever a search
 // finds. They come after what plays, through the same line (LibraryPlayer.kt), only on Wi-Fi unless told otherwise, up to
 // a limit; each with its details and its cover. A playlist downloaded is followed: a song added to it on a computer comes
 // too. Main thread, but for the files.
@@ -36,16 +36,30 @@ class LibraryDownloads(private val core: Core, private val lib: Library) {
         runCatching {
             val j = JSONObject(index.readText())
             val there = dir.listFiles().orEmpty().associate { it.name to it.length() }
-            for (n in there.keys) if (n.endsWith(".part")) File(dir, n).delete()
             for (r in j.optJSONArray("songs").objs()) { val n = there[r.optString("i")] ?: 0; if (n > 0) { shelf.put(r); used += n } }
             for (r in j.optJSONArray("line").objs()) if (r.optString("i") !in shelf) line[r.optString("i")] = r
+            for (n in there.keys) if (n.endsWith(".part") && line[n.removeSuffix(".part")]?.optInt("v") != 1) File(dir, n).delete() // a video goes on where it was
             for (l in j.optJSONArray("lists").objs()) { val a = l.optJSONArray("ids") ?: JSONArray(); shelf.lists[l.optString("id")] = LibraryShelf.Playlist(l.optString("id"), l.optString("name"), List(a.length()) { a.optString(it) }) }
         }.onFailure { if (index.exists()) Log.w("TwinDesk", "library downloads: ${it.message}") }
     }
     operator fun contains(id: String) = id in shelf
     fun coming(id: String) = id in line
     fun file(id: String) = File(dir, id)
+    fun about(id: String) = File(dir, "$id.json") // a video's: what is in it, its subtitles
+    val films = LibraryFilmLoad(core, lib, this)
+    val waitingFilms: Boolean get() = line.values.any { it.optInt("v") == 1 }
+    fun waitingNames(): Pair<Int, List<JSONObject>> = line.values.partition { it.optInt("v") != 1 }.let { it.first.size to it.second }
+    // One video: as it is, or smaller; audio: which of its languages, when only one can come along.
+    fun takeFilm(row: JSONObject, small: Boolean, audio: Int) {
+        val id = row.optString("i"); if (id in shelf || id in line) return
+        full = false; line[id] = JSONObject(row.toString()).put("_small", small).put("_audio", audio); changed(); films.wake()
+    }
+    fun nextFilm(): JSONObject? { if (full) return null; val now = System.currentTimeMillis(); return line.values.firstOrNull { it.optInt("v") == 1 && (later[it.optString("i")]?.second ?: 0) <= now } }
+    // How far a video here was watched, also with no computer to tell: told later.
+    fun watched(id: String, at: Double, len: Double) { val r = shelf.row(id) ?: return; r.put("at", if (at > len - minOf(180.0, len * 0.08)) 0 else at.toInt()); if (!lib.ready) r.put("_tell", at).put("_len", len); changed() }
+    fun tellWatched() { for (id in shelf.ids) { val r = shelf.row(id)!!; if (r.has("_tell")) { lib.ask("watched", "id" to id, "at" to r.optDouble("_tell"), "len" to r.optDouble("_len")); r.remove("_tell"); r.remove("_len"); changed() } } }
 
+    fun note() = changed()
     private var saving = false
     private fun changed() {
         version++; core.changed()
@@ -64,7 +78,7 @@ class LibraryDownloads(private val core: Core, private val lib: Library) {
     }
 
     val limit: Int get() = core.store.prefsString("library.limit", "5").toIntOrNull() ?: 5
-    fun setLimit(gb: Int) { core.store.setPrefsString("library.limit", "$gb"); full = false; core.changed(); lib.phone.wake() }
+    fun setLimit(gb: Int) { core.store.setPrefsString("library.limit", "$gb"); full = false; core.changed(); lib.phone.wake(); films.wake() }
 
     // ---- what to download ----
 
@@ -92,14 +106,14 @@ class LibraryDownloads(private val core: Core, private val lib: Library) {
     }
     fun remove(ids: Collection<String>) {
         for (id in ids.toList()) {
-            line.remove(id); later.remove(id)
-            if (id in shelf) { shelf.remove(id); val f = file(id); used = maxOf(0, used - f.length()); f.delete(); cover(id).delete() }
+            if (line.remove(id)?.optInt("v") == 1) { File(dir, "$id.part").delete(); films.wake() }; later.remove(id)
+            if (id in shelf) { shelf.remove(id); val f = file(id); used = maxOf(0, used - f.length()); f.delete(); cover(id).delete(); about(id).delete() }
         }
         val gone = shelf.lists.values.filter { l -> l.ids.none { it in shelf || it in line } }; for (l in gone) shelf.lists.remove(l.id)
         full = false; changed()
     }
     fun removeAll() { shelf.lists.clear(); remove(shelf.ids + line.keys) }
-    fun cancel() { line.clear(); later.clear(); full = false; changed() }
+    fun cancel() { for ((id, r) in line) if (r.optInt("v") == 1) File(dir, "$id.part").delete(); line.clear(); films.wake(); later.clear(); full = false; changed() }
 
     // The playlists here, as they are on the computers now.
     private var seen = -1
@@ -123,7 +137,7 @@ class LibraryDownloads(private val core: Core, private val lib: Library) {
     fun next(): String? {
         if (full) return null
         val now = System.currentTimeMillis()
-        return line.keys.firstOrNull { (later[it]?.second ?: 0) <= now }
+        return line.entries.firstOrNull { it.value.optInt("v") != 1 && (later[it.key]?.second ?: 0) <= now }?.key
     }
     // Is there room for one of this size? No: said once, and the rest waits.
     fun fits(size: Long): Boolean {
@@ -135,6 +149,7 @@ class LibraryDownloads(private val core: Core, private val lib: Library) {
         val r = line.remove(id); later.remove(id)
         val f = file(id)
         if (r == null) { if (id !in shelf) f.delete(); return } // cancelled meanwhile
+        for (k in listOf("_small", "_audio", "_how", "_got")) r.remove(k)
         used += f.length(); shelf.put(r); changed()
         if (r.optInt("c") == 1) lib.ask("pic", "id" to id, "big" to true) { d, _ ->
             val b = (d as? JSONObject)?.optString("b").orEmpty()

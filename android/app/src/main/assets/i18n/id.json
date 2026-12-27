@@ -1824,5 +1824,12 @@
   "Those are here already.": "Semuanya sudah ada di sini.",
   "“{song}” couldn’t be downloaded.": "“{song}” tidak dapat diunduh.",
   "Subtitles": "Subtitel",
-  "Converted while you watch": "Dikonversi saat Anda menonton"
+  "Converted while you watch": "Dikonversi saat Anda menonton",
+  "1 video": "1 video",
+  "{count} videos": "{count} video",
+  "As it is": "Apa adanya",
+  "Smaller (720p)": "Lebih kecil (720p)",
+  "The computer that has it needs ffmpeg for this.": "Komputer yang menyimpannya memerlukan ffmpeg untuk ini.",
+  "Smaller": "Lebih kecil",
+  "Converted": "Dikonversi"
 }

@@ -259,7 +259,7 @@ class LibraryPlayer(private val core: Core, private val lib: Library) {
         if (playing) FilmActivity.open(core.ctx)
     }
     // Why nothing may be fetched now.
-    private fun closed(): String = if (!canPlay) tr("Waiting for the connection") else if (wifiOnly && !core.phoneDrive.onWifi()) tr("Waiting for Wi-Fi") else ""
+    fun closed(): String = if (!canPlay) tr("Waiting for the connection") else if (wifiOnly && !core.phoneDrive.onWifi()) tr("Waiting for Wi-Fi") else ""
     // Android's player, once there is something to read.
     private fun start() {
         val b = bytes ?: return
@@ -350,7 +350,7 @@ class LibraryPlayer(private val core: Core, private val lib: Library) {
     private var tries = 0
     private var size = 48_000
     private val pump = Runnable { fetch() }
-    fun wake() { main.post(pump) }
+    fun wake() { main.post(pump); lib.down.films.wake() }
     val aheadOf: Int get() = core.store.prefsString("library.ahead", "2").toIntOrNull()?.coerceIn(0, 50) ?: 2
     fun setAhead(n: Int) { core.store.setPrefsString("library.ahead", "$n"); ahead(); core.changed() }
 
@@ -363,7 +363,7 @@ class LibraryPlayer(private val core: Core, private val lib: Library) {
         load?.let { if (d.coming(it.id)) return it; it.close(); load = null }
         if (copying) return null
         val id = d.next()
-        if (id == null) { if (d.waiting > 0 && !d.full) main.postDelayed(pump, 30_000); return null }
+        if (id == null) { if (d.waitingNames().first > 0 && !d.full) main.postDelayed(pump, 30_000); return null }
         val had = File(dir, id)
         if (had.length() > 0) { // heard before: it's here already
             if (!d.fits(had.length())) return null
@@ -430,7 +430,7 @@ class LibraryPlayer(private val core: Core, private val lib: Library) {
         var sum = 0L
         for (f in dir.listFiles().orEmpty().filter { !it.name.endsWith(".part") }.sortedByDescending { it.lastModified() }) { sum += f.length(); if (sum > CACHE) f.delete() }
     }
-    fun connected() { main.post(pump); name(); tell() }
+    fun connected() { wake(); name(); tell(); lib.down.tellWatched() }
 
     // ---- this phone's sound: others that want it, calls, headphones ----
 
