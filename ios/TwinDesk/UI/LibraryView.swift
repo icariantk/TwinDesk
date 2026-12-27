@@ -256,8 +256,8 @@ struct LibraryView: View {
             if !lib.ready { Text(tr("Not connected: only what is on this phone.")).font(.footnote).foregroundStyle(.secondary) }
             if rows.total > 0 {
                 HStack(spacing: 10) {
-                    Text([spot.sub, spot.kept ? tr("{size} used", ["size": librarySize(lib.down.used)]) : "", spot.kind == "songs" && !spot.films ? songCount(rows.total) : rows.total.formatted()].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    Text([spot.kept ? tr("{size} used", ["size": librarySize(lib.down.used)]) : "", spot.kind == "songs" && !spot.films ? songCount(rows.total) : rows.total.formatted(), spot.sub].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                     Spacer(minLength: 0)
                     if spot.songs && !spot.films {
                         if lib.ready && !spot.kept { Button { getting = true } label: { Image(systemName: "arrow.down.circle").font(.title3).frame(width: 40, height: 40).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(TDColor.accent).accessibilityLabel(tr("Download")) }
@@ -328,7 +328,8 @@ private struct LibraryRow: View {
                         Text(s.who.isEmpty ? (s.film ? tr("Video") : tr("Unknown artist")) : s.who).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 4)
-                    if lib.down.has(s.id) { Image(systemName: "arrow.down.circle.fill").font(.footnote).foregroundStyle(TDColor.accent).accessibilityLabel(tr("Downloaded")) }
+                    if spot.kept { EmptyView() } // all of them are here
+                    else if lib.down.has(s.id) { Image(systemName: "arrow.down.circle.fill").font(.footnote).foregroundStyle(TDColor.accent).accessibilityLabel(tr("Downloaded")) }
                     else if lib.down.coming(s.id) { Image(systemName: "arrow.down.circle.dotted").font(.footnote).foregroundStyle(.secondary).accessibilityLabel(tr("Downloading")) }
                     if s.length > 0 { Text(Library.time(s.length)).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
                 }
