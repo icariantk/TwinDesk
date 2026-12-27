@@ -47,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -331,6 +332,23 @@ private fun Choose(label: String, hint: String, now: Int, all: List<Int>, name: 
     }
 }
 
+// The song that plays, wherever it does, kept on this phone.
+@Composable
+private fun Keep(core: Core, lib: Library, s: Library.Song) {
+    val v by core.version.collectAsState() // the song stays the same while its download goes on
+    @Suppress("UNUSED_EXPRESSION") v
+    var menu by remember(s.id) { mutableStateOf(false) }
+    val here = s.id in lib.down; val coming = lib.down.coming(s.id)
+    Box {
+        when {
+            here -> Sign(LibIco.kept, tr("Downloaded"), pal.accent) { menu = true }
+            coming -> Sign(LibIco.get, tr("Downloading"), pal.faint) { menu = true }
+            else -> Sign(LibIco.get, tr("Download"), pal.text, on = lib.ready && !s.bad) { lib.down.take(listOf(s.id)) { _, e -> if (e != null) lib.said(e) } }
+        }
+        DropdownMenu(menu && (here || coming), { menu = false }) { DropdownMenuItem({ Text(tr("Remove the download")) }, { menu = false; lib.down.remove(listOf(s.id)) }) }
+    }
+}
+
 // All that is shown, onto this phone; or off it.
 @Composable
 private fun GetAll(core: Core, lib: Library, spot: Spot, n: Int, length: Double) {
@@ -427,8 +445,8 @@ private fun ColumnScope.PlayerPane(core: Core, lib: Library, p: Library.Player, 
     // Held sideways, the picture (or the queue) is beside the buttons.
     if (shortScreen()) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(Modifier.weight(0.8f).fillMaxHeight()) { Showing(lib, p, queue) }
-        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { Controls(lib, p) }
-    } else { Showing(lib, p, queue); Controls(lib, p) }
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { Controls(core, lib, p) }
+    } else { Showing(lib, p, queue); Controls(core, lib, p) }
 }
 
 @Composable
@@ -440,11 +458,16 @@ private fun ColumnScope.Showing(lib: Library, p: Library.Player, queue: Boolean)
 }
 
 @Composable
-private fun ColumnScope.Controls(lib: Library, p: Library.Player) {
+private fun ColumnScope.Controls(core: Core, lib: Library, p: Library.Player) {
     val s = p.song
     val has = p.id.isNotEmpty()
-    Text(s?.title ?: tr("Nothing playing"), color = pal.text, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text(p.note.ifEmpty { listOf(s?.who.orEmpty(), s?.album.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ") }, color = if (p.note.isEmpty()) pal.muted else pal.bad, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(s?.title ?: tr("Nothing playing"), color = pal.text, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(p.note.ifEmpty { listOf(s?.who.orEmpty(), s?.album.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ") }, color = if (p.note.isEmpty()) pal.muted else pal.bad, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (s != null && !s.film) Keep(core, lib, s)
+    }
 
     var now by remember { mutableDoubleStateOf(p.pos) }
     var held by remember { mutableFloatStateOf(-1f) } // while the finger is on it
