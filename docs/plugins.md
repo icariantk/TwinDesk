@@ -693,7 +693,7 @@ drawn over it, and keeps running while another page is shown.
 
 ### The newer capabilities
 
-`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `computer` `screen`. The names in `ctx` are the same, but
+`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `computer` `screen` `input`. The names in `ctx` are the same, but
 for `ctx.phoneWindow`. Their code is loaded when the first plugin that asks for one starts. Devices are named by id
 (`ctx.phone.devices()`, `ctx.devices.list()`); where a phone's id may be left out, it is the last one that connected.
 Functions that ask a phone return promises, and throw a sentence you can show.

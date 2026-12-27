@@ -14,6 +14,7 @@
 
 const P = require('../../shared/protocol.js');
 const FilesGate = require('../../shared/files-gate.js'); // the Files plugin's switch
+const { Silence } = require('../../shared/silence.js');
 // Hold a key to cross (#230; in Multi-device, only this computer's own mouse or touchpad at its
 // edges) and the emergency return (#178).
 const Crossing = require('../../shared/crossing.js');
@@ -39,6 +40,7 @@ class Kvm {
   constructor(opts) {
     Object.assign(this, opts);
     this.mode = 'home'; // 'home' | 'driving' | 'driven'
+    this.silent = new Silence();
     this.route = 0;
     this.peerRoute = 0;
     this.sub = null; // driven by a computer, passing its input on to a phone through our own bridge: {to, side, route}
@@ -1276,6 +1278,7 @@ class Kvm {
   _setMode(mode, message) {
     const was = this.mode;
     this.mode = mode;
+    this.silent.start(); // the silence watch counts from here
     if (was === 'driving' && mode !== 'driving') this.lanes.drive.idle(); // the helper's lane: no more moves from the tap
     if (was === 'driven' && mode !== 'driven') this.caps.release(); // our own Num Lock back
     this.lanes.active(mode !== 'home'); // the partner's lane pinged more often
@@ -1320,7 +1323,7 @@ class Kvm {
     if (mode !== 'home') {
       this.silence = setInterval(() => {
         const limit = this._transportOf(this.partner) === 'ble' ? P.KVM_SILENCE_BLE_MS : P.KVM_SILENCE_MS;
-        if (Date.now() - this._lastRx() > limit) this._linkLost('{Name} stopped answering');
+        if (this.silent.ms(this._lastRx()) > limit) this._linkLost('{Name} stopped answering');
       }, 250);
     }
     this.onChange();

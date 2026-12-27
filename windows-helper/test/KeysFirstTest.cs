@@ -1,8 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // A program that keeps every key and was started after us, as RustDesk (KeysFirst.cs). Built with all of the helper's
 // sources (-define:MULTI -main:KeysFirstTest). Run on Windows twice: as itself, where the other program wins (what
-// happened) unless a real one of them shows a window, and copied to hoptodesk.exe, a name that counts as one of them, where the key reaches us. It presses F24,
-// which nothing uses, and takes the keyboard for less than a second.
+// happened) unless a real one of them shows a window; and copied to hoptodesk.exe, a name that counts as one of them,
+// where the key reaches us. It presses F24, which nothing uses, and takes the keyboard for less than a second.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

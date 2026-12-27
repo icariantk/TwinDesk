@@ -115,7 +115,7 @@ exports.start = (ctx, app, o = {}) => {
   // Running only while Calls and its Bluetooth option are on, with a phone connected.
   const apply = () => {
     const s = S.get();
-    const want = !!(!stopped && make && s.calls && s.callAudio && s.callVia !== 'link' && phone());
+    const want = !!(!stopped && make && s.calls && s.callAudio && s.callVia !== 'link' && phone() && phone().os !== 'ios'); // an iPhone's: shared/ancscall.js
     if (!want) {
       unwatchPair();
       if (audio) {

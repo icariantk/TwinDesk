@@ -262,6 +262,12 @@ class PluginHost {
     return out;
   }
 
+  // The tray's pages whose plugin is off (shared/traydevice.js's modules).
+  modulesOff() {
+    return Object.entries({ calls: 'calls', messages: 'messages', notifications: 'notifications', media: 'photos', pfiles: 'phone-files', mirror: 'phone-screen' })
+      .filter(([, id]) => !this.running(id)).map(([m]) => m);
+  }
+
   // Whether the plugin runs now (the app's own features that belong to one ask: the Local API, links).
   running(id) {
     const p = this.plugins.get(id);

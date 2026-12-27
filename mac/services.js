@@ -10,6 +10,7 @@ const { Stream } = require('./stream');
 const { Input } = require('./input');
 const { SpaceSwitch, SpaceLook, DesktopRefresh } = require('./space-switch');
 const P = require('../shared/protocol.js');
+const Hooks = require('../shared/app-hooks.js'); // an iPhone's call: the Calls plugin's window
 const Spaces = require('../shared/mac-spaces.js');
 const { Clipboard } = require('./clipboard');
 const { Kvm } = require('./kvm');
@@ -88,6 +89,27 @@ function startServices({ server, getSettings, pushState, shown = () => true, onH
   const pcApps = new PcApps({ server, getSettings: sApps });
   const notifs = new Notifs({ server, helper, getSettings: s, saveSettings: () => store.saveSettings(s()) });
   notifs.switchedOff = true; // until the Notifications plugin turns it on (Hooks 'notifs')
+  // An iPhone's own notifications, incoming calls, now-playing and battery over Bluetooth (ANCS, no app
+  // on the phone; shared/ancsmanager.js + mac-helper Ancs.swift). Off by default. The Mac is the GATT
+  // central, which needs the iPhone's CoreBluetooth identifier; until one is known setDevice('') keeps
+  // it a no-op, so it never touches a phone that isn't using it.
+  const ancs = new (require('../shared/ancsmanager.js').Ancs)({
+    helper, getSettings: s,
+    sinks: {
+      notif: (item) => notifs.showPhone(item, (server.current && server.current.name) || 'iPhone'),
+      call: () => ancsCalls.ring(),
+    },
+    onChange: pushState,
+    selfRetry: true, // Ancs.swift
+    save: (dev) => { const was = s().ancs.dev; if (was && was.addr === dev.addr && was.name === dev.name) return; s().ancs.dev = dev; store.saveSettings(s()); },
+  });
+  // Its calls in the call window: who, Answer and Decline (shared/ancscall.js).
+  const ancsCalls = new (require('../shared/ancscall.js').AncsCalls)({ ancs, show: (h) => Hooks.call('iphoneCall', h), close: () => Hooks.call('iphoneCall', null) });
+  // The link's true state, for the view: the Mac can't name the iPhone the way Windows/Linux do (it has
+  // no central-role scan for phones), so the manager runs with a placeholder address and Ancs.swift finds
+  // an already-connected iPhone itself (retrieveConnectedPeripherals, no scanning). ancs.ready/closed tell
+  // us whether it actually came up.
+  ancs.setDevice('00000000-0000-0000-0000-000000000000'); // placeholder: Ancs.swift self-discovers the iPhone
   // History › Keep history: the clipboard's and notifications' history kept, encrypted (shared/histkeeper.js).
   const history = new (require('../shared/histkeeper.js').HistoryKeeper)({ dir: require('electron').app.getPath('userData'), clip: clipboard, notifs, changed: pushState });
   const fileClip = new FileClip({ server, helper, fileSend, drop, getSettings: s });
@@ -132,7 +154,7 @@ function startServices({ server, getSettings, pushState, shown = () => true, onH
       appSend.applySettings();
       pcApps.applySettings();
     },
-    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, drop, smb, apps, audio, pcView, pcApps, hub, fileSend, fileQueue, notifs, history, fileClip, appSend,
+    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, drop, smb, apps, audio, pcView, pcApps, hub, fileSend, fileQueue, notifs, history, fileClip, appSend, ancs,
     shutdown() {
       pcView.shutdown();
       pcApps.shutdown();

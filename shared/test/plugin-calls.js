@@ -316,6 +316,43 @@ function hub() {
   assert.strictEqual(h.view.calls, true, 'the view shows the switch, plugin or not');
 }
 
+// An iPhone's calls (shared/ancscall.js, made by each main) in this plugin's window; the phone's own call goes first.
+async function iphone() {
+  Hooks._reset();
+  const f = fakes();
+  const heard = [];
+  const link = phoneLink();
+  Hooks.serve('phoneLink', { link: () => link, policy() {} });
+  const off = Hooks.on('callsPlugin', (on) => heard.push(on));
+  const c = context({ hub: { calls: true } });
+  await main.activate(c.ctx, { electron: { BrowserWindow: class {} }, callWin: f.callWin, CallPause: f.CallPause });
+  assert.deepStrictEqual(heard, [true], 'the main hears it: the iPhone’s call line may start');
+  const acts = [];
+  const h = { call: { state: 'ringing', dir: 'in', name: 'Ana', number: '123' }, ended: null, act: (r) => acts.push(r), get view() { return { call: this.call, ended: this.ended, muted: false, audio: null, callRing: true, ringOut: 'Speakers', name: 'iPhone' }; } };
+  Hooks.call('iphoneCall', null);
+  assert.strictEqual(f.wins.length, 0, 'nothing going on: no window');
+  Hooks.call('iphoneCall', h);
+  assert.strictEqual(f.wins.length, 1);
+  const w = f.wins[0];
+  w.close = () => { w.closed = (w.closed || 0) + 1; };
+  assert.deepStrictEqual([w.o.view().call.name, w.o.view().phone, w.o.view().ring, w.o.view().ringOut], ['Ana', 'iPhone', true, 'Speakers']);
+  w.o.act({ do: 'call', a: 'answer' });
+  assert.deepStrictEqual(acts, [{ do: 'call', a: 'answer' }], 'its buttons go to the iPhone');
+  h.call = null;
+  Hooks.call('iphoneCall', h);
+  assert.strictEqual(w.o.view().call, null);
+  h.call = { state: 'ringing', dir: 'in' };
+  Hooks.call('iphoneCall', h);
+  Hooks.call('iphoneCall', null);
+  assert.strictEqual(w.closed, 1, 'over without a word');
+  await c.stop();
+  assert.deepStrictEqual(heard, [true, false]);
+  assert.strictEqual(w.disposed, true);
+  assert.strictEqual(Hooks.call('iphoneCall', h), undefined, 'off: no window for it');
+  assert.strictEqual(f.wins.length, 1);
+  off();
+}
+
 function manifest() {
   const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'plugins', 'calls', 'twindesk-plugin.json'), 'utf8'));
   const r = M.manifest(raw, { bundled: true });
@@ -335,6 +372,7 @@ function manifest() {
   await plugin();
   await noWindow();
   await quiet();
+  await iphone();
   await contacts();
   hub();
   manifest();

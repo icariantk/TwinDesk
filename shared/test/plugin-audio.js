@@ -190,7 +190,7 @@ function manifest() {
     for (const f of [`${sys}/main.js`, `${sys}/mesh/main.js`]) {
       const src = fs.readFileSync(path.join(root, f), 'utf8');
       assert.ok(/Hooks\.serve\('audio', \{\n    on: \(v\) => \{\n      (svc\.audio|sound)\.setOff\(!v\);\n      (svc\.)?ownSound\.setOff\(!v\);\n      const m = v \? (svc\.)?loadMic\(\) : (svc\.)?mic;/.test(src), `${f} serves the switch`);
-      assert.ok(/\['audio'\] : \[\]\)\]/.test(src), `${f}: no Send Sound while it's off`);
+      assert.ok(/\['audio'\] : \[\]\)(, \.\.\.pluginsOff)?\]/.test(src), `${f}: no Send Sound while it's off`);
       assert.ok(/new Mic\(\{ switchedOff: !!(svc\.audio|sound)\.switchedOff, /.test(src), `${f}: a microphone made later follows it, before its first apply`);
     }
   }
