@@ -1801,5 +1801,11 @@
   "Videos": "סרטונים",
   "Years": "שנים",
   "{count} songs": "{count} שירים",
-  "“{song}” is playing on {name}.": "„{song}” מתנגן ב־{name}."
+  "“{song}” is playing on {name}.": "„{song}” מתנגן ב־{name}.",
+  "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "בנתונים סלולריים הטלפון מנגן רק את מה שכבר יש בו. השליטה במחשבים ממשיכה לעבוד.",
+  "Videos play on a computer for now.": "בינתיים סרטונים מתנגנים במחשב.",
+  "“{song}” couldn’t be played.": "לא ניתן היה לנגן את „{song}”.",
+  "Waiting for the connection": "בהמתנה לחיבור",
+  "The queue is full.": "התור מלא.",
+  "Another app is using the sound.": "אפליקציה אחרת משתמשת בצליל."
 }

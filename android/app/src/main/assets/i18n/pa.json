@@ -1801,5 +1801,11 @@
   "Videos": "ਵੀਡੀਓ",
   "Years": "ਸਾਲ",
   "{count} songs": "{count} ਗੀਤ",
-  "“{song}” is playing on {name}.": "“{song}” {name} 'ਤੇ ਚੱਲ ਰਿਹਾ ਹੈ।"
+  "“{song}” is playing on {name}.": "“{song}” {name} 'ਤੇ ਚੱਲ ਰਿਹਾ ਹੈ।",
+  "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "ਮੋਬਾਈਲ ਡਾਟਾ 'ਤੇ, ਇਹ ਫ਼ੋਨ ਸਿਰਫ਼ ਉਹੀ ਚਲਾਉਂਦਾ ਹੈ ਜੋ ਇਸ ਕੋਲ ਪਹਿਲਾਂ ਹੀ ਹੈ। ਕੰਪਿਊਟਰਾਂ ਨੂੰ ਕੰਟਰੋਲ ਕਰਨਾ ਫਿਰ ਵੀ ਕੰਮ ਕਰਦਾ ਹੈ।",
+  "Videos play on a computer for now.": "ਫਿਲਹਾਲ ਵੀਡੀਓ ਕੰਪਿਊਟਰ 'ਤੇ ਚੱਲਦੇ ਹਨ।",
+  "“{song}” couldn’t be played.": "“{song}” ਨਹੀਂ ਚਲਾਇਆ ਜਾ ਸਕਿਆ।",
+  "Waiting for the connection": "ਕਨੈਕਸ਼ਨ ਦੀ ਉਡੀਕ",
+  "The queue is full.": "ਕਤਾਰ ਭਰ ਗਈ ਹੈ।",
+  "Another app is using the sound.": "ਕੋਈ ਹੋਰ ਐਪ ਆਵਾਜ਼ ਵਰਤ ਰਹੀ ਹੈ।"
 }

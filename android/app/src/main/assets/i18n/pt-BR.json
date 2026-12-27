@@ -1801,5 +1801,11 @@
   "Videos": "Vídeos",
   "Years": "Anos",
   "{count} songs": "{count} músicas",
-  "“{song}” is playing on {name}.": "“{song}” está tocando em {name}."
+  "“{song}” is playing on {name}.": "“{song}” está tocando em {name}.",
+  "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Com dados móveis, este celular toca só o que já tem. Controlar os computadores continua funcionando.",
+  "Videos play on a computer for now.": "Por enquanto, os vídeos tocam em um computador.",
+  "“{song}” couldn’t be played.": "Não foi possível tocar “{song}”.",
+  "Waiting for the connection": "Aguardando a conexão",
+  "The queue is full.": "A fila está cheia.",
+  "Another app is using the sound.": "Outro app está usando o som."
 }

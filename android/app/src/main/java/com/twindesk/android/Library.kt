@@ -2,9 +2,10 @@
 // Mesh Library (the plugin on the computers): the music and videos of every computer, seen and controlled from here.
 // The computer this phone is connected to answers for all of them (its plugin's lib/phones.js): what there is, what
 // plays where, and what to play. The page is LibraryPage.kt; what plays on the computer picked is also in the
-// notification shade, its position, buttons and volume keys with it.
+// notification shade, its position, buttons and volume keys with it. This phone is a player too (LibraryPlayer.kt).
 //   plugin.hi {v, pl: {"mesh-library": version}} both ways: whether the computer has it on, and that we take its messages
-//   plugin {p, op, d, q} asks · plugin {p, r: q, d | e} answers · plugin {p, op: "players", d} what changed
+//   plugin {p, op, d, q} asks · plugin {p, r: q, d | e} answers · plugin {p, op: "players", d} what changed;
+//   the computer asks this phone's player: ctl, queue, all
 package com.twindesk.android
 
 import android.app.Notification
@@ -31,7 +32,7 @@ class Library(core: Core) : Feature(core) {
         const val PLUGIN = "mesh-library"
         const val VERSION = "2.1.0" // the first one that knows phones
         private const val CH = "library"
-        private const val ID = 22
+        const val ID = 22
         private const val AGAIN_MS = 45_000L // the computer tells of changes for 70 s after each question
         private const val STEPS = 25 // of the volume keys
 
@@ -61,7 +62,9 @@ class Library(core: Core) : Feature(core) {
     var version = ""; private set // the plugin's on the computer; "": off, or not there
     val ready: Boolean get() = core.link.connected && version.isNotEmpty() && atLeast(version, VERSION)
     val old: Boolean get() = version.isNotEmpty() && !atLeast(version, VERSION)
-    @Volatile var players: List<Player> = emptyList(); private set
+    private var others: List<Player> = emptyList() // the computers
+    val phone by lazy { LibraryPlayer(core, this) }
+    val players: List<Player> get() = if (phone.there) others + phone.view else others
     @Volatile var sum: Sum? = null; private set
     var me = ""; private set
     private var picked = core.store.prefsString("library.dev", "")
@@ -70,6 +73,21 @@ class Library(core: Core) : Feature(core) {
 
     // The computer controlled: the one picked; else one that plays, else the one we're connected to.
     val player: Player? get() = players.let { l -> l.firstOrNull { it.dev == picked } ?: l.firstOrNull { it.playing } ?: l.firstOrNull { it.dev == me } ?: l.firstOrNull() }
+    fun phoneChanged() { show(); core.changed() }
+    // What plays on one goes on on another, from the same moment. The phone does its own part.
+    fun move(from: String, to: String, done: (String?) -> Unit) {
+        val here = LibraryPlayer.DEV
+        if (from != here && to != here) return ask("move", "from" to from, "to" to to) { _, e -> done(e) }
+        ask("all", "dev" to from) { d, e ->
+            val o = d as? JSONObject ?: return@ask done(e)
+            val a = ArrayList<Pair<String, Any?>>(listOf("dev" to to, "do" to "play", "ids" to o.opt("ids"), "at" to o.optInt("at"), "pos" to o.optDouble("pos", 0.0), "paused" to !o.optBoolean("playing"), "mix" to o.optBoolean("mix")))
+            if (o.has("order")) a.add("order" to o.opt("order"))
+            ask("ctl", *a.toTypedArray()) { _, no ->
+                if (no != null) return@ask done(no)
+                ask("ctl", "dev" to from, "do" to "pause"); ask("went", "from" to from, "to" to to); done(null)
+            }
+        }
+    }
     fun pick(dev: String) { picked = dev; core.store.setPrefsString("library.dev", dev); show(); core.changed() }
 
     val notifOn: Boolean get() = core.store.flag("library.notif", true)
@@ -85,7 +103,8 @@ class Library(core: Core) : Feature(core) {
     // done, on the main thread: the answer (a JSONObject, a JSONArray, a text or null), or why not.
     fun ask(op: String, vararg args: Pair<String, Any?>, ms: Long = 20_000, done: (Any?, String?) -> Unit = { _, _ -> }) {
         val d = JSONObject().put("op", op)
-        for ((k, v) in args) d.put(k, v ?: JSONObject.NULL)
+        for ((k, v) in args) if (v != null) d.put(k, v)
+        if (d.optString("dev") == LibraryPlayer.DEV) return phone.answer(op, d, done)
         val q = ++seq
         if (!core.send(msg("plugin", "p" to PLUGIN, "op" to "page", "d" to d, "q" to q))) { done(null, tr("Not connected")); return }
         asks[q] = Ask(done)
@@ -113,10 +132,10 @@ class Library(core: Core) : Feature(core) {
 
     // ---- the connection ----
 
-    override fun onWelcome(host: Host) { main.post { reset(); core.send(msg("plugin.hi", "v" to 1, "pl" to JSONObject().put(PLUGIN, VERSION))) } }
+    override fun onWelcome(host: Host) { main.post { phone; reset(); core.send(msg("plugin.hi", "v" to 1, "pl" to JSONObject().put(PLUGIN, VERSION))) } }
     override fun onClosed() { main.post { reset(); show(); core.changed() } }
     private fun reset() {
-        version = ""; players = emptyList(); sum = null; movedSeen = -1
+        version = ""; others = emptyList(); sum = null; movedSeen = -1
         main.removeCallbacks(again)
         val l = asks.values.toList(); asks.clear()
         for (a in l) a.done(null, tr("Not connected"))
@@ -127,12 +146,21 @@ class Library(core: Core) : Feature(core) {
         when (t) {
             "plugin.hi" -> {
                 val v = m.optJSONObject("pl")?.optString(PLUGIN).orEmpty().take(40)
-                if (v != version) { version = v; if (v.isEmpty()) { players = emptyList(); sum = null; show() } else look(); core.changed() }
+                if (v != version) { version = v; if (v.isEmpty()) { others = emptyList(); sum = null; show() } else { look(); phone.connected() }; core.changed() }
             }
             "plugin" -> if (m.optString("p") == PLUGIN) {
                 if (m.has("r")) asks.remove(m.optInt("r"))?.done?.let { done -> if (m.has("e")) done(null, m.optString("e").ifEmpty { "?" }) else done(m.opt("d").takeIf { it != JSONObject.NULL }, null) }
                 else if (m.optString("op") == "players") m.optJSONObject("d")?.let(::take)
-                else if (m.has("q")) core.send(msg("plugin", "p" to PLUGIN, "r" to m.opt("q"), "e" to "unknown")) // it has no files for them
+                else if (m.has("q")) {
+                    val a = m.optJSONObject("d") ?: JSONObject()
+                    val (d, e) = when (m.optString("op")) {
+                        "ctl" -> { val e = phone.run(a); (if (e == null) JSONObject().put("ok", 1) else null) to e }
+                        "queue" -> phone.part(a.optInt("at"), a.optInt("n", 100)) to null
+                        "all" -> phone.all() to null
+                        else -> null to "unknown"
+                    }
+                    core.send(if (e == null) msg("plugin", "p" to PLUGIN, "r" to m.opt("q"), "d" to d) else msg("plugin", "p" to PLUGIN, "r" to m.opt("q"), "e" to e))
+                }
             }
             else -> return false
         }
@@ -152,7 +180,7 @@ class Library(core: Core) : Feature(core) {
     private fun take(d: JSONObject) {
         me = d.optString("me")
         val was = player
-        players = d.optJSONArray("players").objs().map(::playerOf)
+        others = d.optJSONArray("players").objs().map(::playerOf)
         d.optJSONObject("sum")?.let { s ->
             sum = Sum(s.optInt("rev"), s.optInt("songs"), s.optInt("films"), s.optInt("watching"), s.optInt("shows"), s.optInt("artists"), s.optInt("albums"), s.optBoolean("scan"),
                 s.optJSONArray("lists").objs().map { Triple(it.optString("id"), it.str("name", 100), it.optInt("n")) }, s.optJSONArray("devs").objs().associate { it.optString("id") to it.str("name", 100) })
@@ -229,15 +257,16 @@ class Library(core: Core) : Feature(core) {
         val p = player
         val nm = Notify.nm(core.ctx)
         // Paused: it stays, to go on from; gone once nothing is loaded.
-        if (p == null || p.id.isEmpty() || p.song == null || !notifOn || !ready || (!p.playing && session == null)) {
+        val own = p?.dev == LibraryPlayer.DEV // playing here: always shown, Android wants it, and no computer is needed
+        if (p == null || p.id.isEmpty() || (!own && (p.song == null || !notifOn || !ready)) || (!p.playing && session == null)) {
             if (session == null) return
             runCatching { nm.cancel(ID) }
             session?.run { isActive = false; release() }
-            session = null; shown = null; volume = null
+            session = null; shown = null; volume = null; last = null
             core.pcMedia.again()
             return
         }
-        val song = p.song
+        val song = p.song ?: Song(p.id, tr("Library"), p.note, "", false, false, 0.0, true, false, 0, "") // its title isn't here yet
         pics.want(if (song.pic) song.id else "", true)
         val art = if (song.pic) pics.get(song.id, true) else null
         if (session != null && p.same(shown) && (art != null) == shownArt) return
@@ -253,7 +282,8 @@ class Library(core: Core) : Feature(core) {
             }, main)
             session = ms
         }
-        if (volume == null) volume = object : VolumeProvider(VOLUME_CONTROL_ABSOLUTE, STEPS, p.volume * STEPS / 100) {
+        if (own) { if (volume != null || first) { volume = null; s.setPlaybackToLocal(phone.attributes) } }
+        else if (volume == null) volume = object : VolumeProvider(VOLUME_CONTROL_ABSOLUTE, STEPS, p.volume * STEPS / 100) {
             override fun onSetVolumeTo(v: Int) { currentVolume = v; ctl("vol", "to" to v * 100 / STEPS) }
             override fun onAdjustVolume(by: Int) { val v = (currentVolume + by).coerceIn(0, STEPS); if (by != 0 && v != currentVolume) onSetVolumeTo(v) }
         }.also { s.setPlaybackToRemote(it) } else if (shown?.volume != p.volume || shown?.dev != p.dev) volume?.currentVolume = p.volume * STEPS / 100
@@ -276,7 +306,14 @@ class Library(core: Core) : Feature(core) {
             .addAction(act(android.R.drawable.ic_media_next, tr("Next"), "next", 43))
             .setStyle(Notification.MediaStyle().setMediaSession(s.sessionToken).setShowActionsInCompactView(0, 1, 2))
         if (art != null) b.setLargeIcon(art)
-        runCatching { nm.notify(ID, b.build()) }
+        last = b.build()
+        runCatching { nm.notify(ID, last) }
         if (first) core.pcMedia.again()
+    }
+    private var last: Notification? = null
+    // For LibraryService, which has to show one at once.
+    fun notification(): Notification = last ?: run {
+        Notify.nm(core.ctx).createNotificationChannel(NotificationChannel(CH, tr("Library"), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+        Notification.Builder(core.ctx, CH).setSmallIcon(R.drawable.ic_stat).setContentTitle(tr("Library")).build()
     }
 }

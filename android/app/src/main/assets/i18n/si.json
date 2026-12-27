@@ -1801,5 +1801,11 @@
   "Videos": "වීඩියෝ",
   "Years": "වසර",
   "{count} songs": "ගීත {count}",
-  "“{song}” is playing on {name}.": "“{song}” {name} හි වාදනය වේ."
+  "“{song}” is playing on {name}.": "“{song}” {name} හි වාදනය වේ.",
+  "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "ජංගම දත්ත මත, මෙම දුරකථනය දැනටමත් ඇති දේ පමණක් වාදනය කරයි. පරිගණක පාලනය තවමත් ක්‍රියා කරයි.",
+  "Videos play on a computer for now.": "දැනට වීඩියෝ වාදනය වන්නේ පරිගණකයක ය.",
+  "“{song}” couldn’t be played.": "“{song}” වාදනය කළ නොහැකි විය.",
+  "Waiting for the connection": "සම්බන්ධතාවය බලාපොරොත්තුවෙන්",
+  "The queue is full.": "පෝලිම පිරී ඇත.",
+  "Another app is using the sound.": "වෙනත් යෙදුමක් ශබ්දය භාවිතා කරයි."
 }

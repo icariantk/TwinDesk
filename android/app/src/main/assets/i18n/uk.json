@@ -1801,5 +1801,11 @@
   "Videos": "Відео",
   "Years": "Роки",
   "{count} songs": "Пісень: {count}",
-  "“{song}” is playing on {name}.": "«{song}» грає на {name}."
+  "“{song}” is playing on {name}.": "«{song}» грає на {name}.",
+  "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Через мобільний інтернет телефон грає лише те, що вже має. Керувати комп’ютерами й далі можна.",
+  "Videos play on a computer for now.": "Відео поки що відтворюються на комп’ютері.",
+  "“{song}” couldn’t be played.": "Не вдалося відтворити «{song}».",
+  "Waiting for the connection": "Очікування з’єднання",
+  "The queue is full.": "Черга заповнена.",
+  "Another app is using the sound.": "Звук використовує інший застосунок."
 }

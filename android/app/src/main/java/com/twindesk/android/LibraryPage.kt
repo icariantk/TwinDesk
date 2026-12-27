@@ -151,9 +151,11 @@ fun ColumnScope.LibraryPage(core: Core, v: Int) {
     if (settings) {
         BackHandler { settings = false }
         BackHead(tr("Library")) { settings = false }
-        MacCard { SwitchRow(tr("Show in the notification shade"), tr("Controls and volume keys, on the lock screen too"), lib.notifOn, first = true) { lib.setNotif(it) } }
+        MacCard { SwitchRow(tr("Show in the notification shade"), tr("Controls and volume keys, on the lock screen too"), lib.notifOn, first = true) { lib.setNotif(it) }
+            SwitchRow(tr("Only on Wi-Fi"), tr("On mobile data, this phone plays only what it already has. Controlling the computers still works."), lib.phone.wifiOnly) { lib.phone.setWifiOnly(it) } }
         return
     }
+    if (LibraryAt.player && lib.player?.let { lib.ready || it.dev == LibraryPlayer.DEV } == true) { BackHandler { LibraryAt.player = false }; PlayerPane(core, lib, lib.player!!) { LibraryAt.player = false }; return }
     if (!lib.ready) {
         PageHead(tr("Library"), tr("The music and videos of all your computers."), onGear = { settings = true })
         Note(when {
@@ -161,10 +163,11 @@ fun ColumnScope.LibraryPage(core: Core, v: Int) {
             lib.old -> tr("Update the Mesh Library plugin on {name} to use it from this phone.", "name" to them(core))
             else -> tr("Turn on the Mesh Library plugin on {name}, under Plugins.", "name" to them(core))
         })
+        Spacer(Modifier.weight(1f))
+        lib.player?.takeIf { it.dev == LibraryPlayer.DEV && it.id.isNotEmpty() }?.let { NowBar(core, lib, it) { LibraryAt.player = true } }
         return
     }
     if (LibraryAt.trail.isEmpty()) LibraryAt.trail = listOf(home("songs"))
-    if (LibraryAt.player && lib.player != null) { BackHandler { LibraryAt.player = false }; PlayerPane(core, lib, lib.player!!) { LibraryAt.player = false }; return }
     val spot = LibraryAt.trail.last()
     val back = { LibraryAt.trail = LibraryAt.trail.dropLast(1) }
     if (LibraryAt.trail.size > 1) BackHandler { back() }
@@ -431,7 +434,7 @@ private fun PlayOn(lib: Library, p: Library.Player) {
     var to by remember { mutableStateOf<Library.Player?>(null) }
     Box {
         Row(Modifier.clip(RoundedCornerShape(50)).background(pal.chip).clickable(onClickLabel = tr("Play on")) { open = true }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Ico.display, null, tint = pal.accent, modifier = Modifier.size(16.dp))
+            Icon(if (p.dev == LibraryPlayer.DEV) Ico.phone else Ico.display, null, tint = pal.accent, modifier = Modifier.size(16.dp))
             Text(p.name, color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
         }
         DropdownMenu(open, { open = false }) {
@@ -447,7 +450,7 @@ private fun PlayOn(lib: Library, p: Library.Player) {
         AlertDialog(onDismissRequest = { to = null }, containerColor = pal.card,
             title = { Text(tr("Play on {name}", "name" to x.name), color = pal.text) },
             text = { Text(tr("“{song}” is playing on {name}.", "song" to (p.song?.title ?: ""), "name" to p.name), color = pal.muted) },
-            confirmButton = { TextButton({ to = null; lib.ask("move", "from" to p.dev, "to" to x.dev) { _, e -> if (e != null) lib.said(e) else lib.pick(x.dev) } }) { Text(tr("Move it"), color = pal.accent) } },
+            confirmButton = { TextButton({ to = null; lib.move(p.dev, x.dev) { e -> if (e != null) lib.said(e) else lib.pick(x.dev) } }) { Text(tr("Move it"), color = pal.accent) } },
             dismissButton = { TextButton({ to = null; lib.pick(x.dev) }) { Text(tr("Leave it there"), color = pal.muted) } })
     }
 }
