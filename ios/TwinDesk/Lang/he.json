@@ -1329,5 +1329,12 @@
   "Back Tap works. {result}": "הקשה אחורית עובדת. {result}",
   "Now double-tap the back, near the camera": "עכשיו הקש פעמיים על הגב, ליד המצלמה",
   "Copy a test line": "העתק שורת בדיקה",
-  "Sent with a double-tap from my {device}": "נשלח בהקשה כפולה מה-{device} שלי"
+  "Sent with a double-tap from my {device}": "נשלח בהקשה כפולה מה-{device} שלי",
+  "This phone": "הטלפון הזה",
+  "Waiting for the connection": "בהמתנה לחיבור",
+  "The queue is full.": "התור מלא.",
+  "Another app is using the sound.": "אפליקציה אחרת משתמשת בצליל.",
+  "Songs fetched ahead": "שירים שנטענים מראש",
+  "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "בנתונים סלולריים הטלפון מנגן רק את מה שכבר יש בו. השליטה במחשבים ממשיכה לעבוד.",
+  "“{song}” couldn’t be played.": "לא ניתן היה לנגן את „{song}”."
 }

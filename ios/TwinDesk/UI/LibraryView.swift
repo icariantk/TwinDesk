@@ -45,6 +45,10 @@ private func songCount(_ n: Int) -> String { n == 1 ? tr("1 song") : tr("{count}
 final class LibraryRows: ObservableObject {
     static let page = 100
     @Published private(set) var total = -1
+    // How many of them the list has now: SwiftUI goes through every row it's given at each change, so it gets the ones reached and
+    // some more (29,000 at once held the app up for seconds).
+    @Published private(set) var reached = LibraryRows.page * 3
+    var shown: Int { min(total, reached) }
     @Published private(set) var why = ""
     @Published private var pages: [Int: [JSON]] = [:]
     private var asked = Set<Int>()
@@ -54,12 +58,13 @@ final class LibraryRows: ObservableObject {
 
     // Another place, other words, or the library changed: what was there stays until the new comes.
     func show(_ s: LibrarySpot, _ words: String, again: Bool) {
-        if !again { total = -1; pages = [:] }
+        if !again { total = -1; pages = [:]; reached = Self.page * 3 }
         run += 1; asked = []; why = ""; spot = s; q = words
         need(0)
     }
     func at(_ i: Int) -> JSON? { let p = pages[i / Self.page] ?? []; return i % Self.page < p.count ? p[i % Self.page] : nil }
     func need(_ n: Int) {
+        if (n + 2) * Self.page > reached { reached = (n + 3) * Self.page }
         guard asked.insert(n).inserted else { return }
         let mine = run
         let first = n == 0
@@ -129,7 +134,9 @@ struct LibraryView: View {
                             .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .glassCard()
+                    if let p = lib.player, !p.id.isEmpty { LibraryNowBar(p: p) { player = true } } // here already: it plays without a computer
                 }
+                .sheet(isPresented: $player) { LibraryPlayerView().environmentObject(core).presentationDetents([.large]) }
             }
         }
         .onAppear { lib.page(true) }
@@ -138,20 +145,10 @@ struct LibraryView: View {
 
     private func list(_ lib: Library) -> some View {
         let deep = place.trail.count > 1
-        return List {
-            head(lib)
-                .listRowSeparator(.hidden).listRowBackground(Color.clear)
-            if rows.total == 0 || (rows.total < 0 && !rows.why.isEmpty) {
-                Text(!rows.why.isEmpty ? rows.why : words.wrappedValue.isEmpty ? tr("Nothing here yet") : tr("Nothing found"))
-                    .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 60)
-                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
-            } else if rows.total < 0 {
-                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 60).listRowSeparator(.hidden).listRowBackground(Color.clear)
-            }
-            ForEach(0..<max(0, rows.total), id: \.self) { i in
-                row(lib, i).listRowBackground(Color.clear).onAppear { rows.need(i / LibraryRows.page) }
-            }
+        return LibraryList(spot: spot, words: rows.total == 0 ? words.wrappedValue : "", total: rows.total, shown: rows.shown, why: rows.why, deep: deep) { head } row: { i in
+            LibraryRow(rows: rows, i: i, spot: spot, words: words, go: go, add: { adding = $0 })
         }
+        .equatable()
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.immediately)
@@ -159,7 +156,7 @@ struct LibraryView: View {
         .navigationTitle(deep ? spot.title : tr("Library"))
         .navigationBarTitleDisplayMode(deep ? .inline : .large)
         .navigationBarBackButtonHidden(deep)
-        .toolbar { if deep { ToolbarItem(placement: .navigationBarLeading) { Button(action: back) { Label(tr("Back"), systemImage: "chevron.backward") } } } }
+        .toolbar { if deep { ToolbarItem(placement: .navigationBarLeading) { Button(action: back) { Label(tr("Back"), systemImage: "chevron.backward") } } } else { ToolbarItem(placement: .navigationBarTrailing) { options(lib) } } }
         .searchable(text: words, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Search"))
         .autocorrectionDisabled()
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -180,11 +177,23 @@ struct LibraryView: View {
     @State private var searched = ""
     private struct Adding: Identifiable { let song: Library.Song; var id: String { song.id } }
 
+    // How this iPhone plays: what it may fetch, and how much before its turn.
+    private func options(_ lib: Library) -> some View {
+        Menu {
+            Section {
+                Toggle(tr("Only on Wi-Fi"), isOn: Binding(get: { lib.phone.wifiOnly }, set: { lib.phone.setWifiOnly($0) }))
+            } footer: { Text(tr("On mobile data, this phone plays only what it already has. Controlling the computers still works.")) }
+            Picker(tr("Songs fetched ahead"), selection: Binding(get: { lib.phone.aheadOf }, set: { lib.phone.setAhead($0) })) { ForEach(LibraryPlayer.aheads, id: \.self) { Text($0.formatted()).tag($0) } }.pickerStyle(.menu)
+        } label: { Image(systemName: "ellipsis.circle") }
+            .accessibilityLabel(tr("Settings"))
+    }
+
     private func back() { place.trail.removeLast(); place.words.removeLast(); searched = words.wrappedValue }
     private func go(_ s: LibrarySpot) { place.words.append(""); searched = ""; place.trail.append(s) }
 
-    @ViewBuilder private func head(_ lib: Library) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private var head: some View {
+        let lib = core.library
+        return VStack(alignment: .leading, spacing: 12) {
             if place.trail.count == 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -218,6 +227,43 @@ struct LibraryView: View {
             }
         }
     }
+}
+
+// The list itself. Its rows are thousands: gone through again at each change of anything (Core.tick) they held the whole app up
+// for a second. So it's made again only when what it lists is another; what changes in a row, the row sees itself (LibraryRow).
+private struct LibraryList<Head: View, Row: View>: View, Equatable {
+    let spot: LibrarySpot, words: String, total: Int, shown: Int, why: String, deep: Bool
+    let head: () -> Head
+    let row: (Int) -> Row
+    static func == (a: Self, b: Self) -> Bool { a.spot == b.spot && a.words == b.words && a.total == b.total && a.shown == b.shown && a.why == b.why && a.deep == b.deep }
+    var body: some View {
+        List {
+            head()
+                .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            if total == 0 || (total < 0 && !why.isEmpty) {
+                Text(!why.isEmpty ? why : words.isEmpty ? tr("Nothing here yet") : tr("Nothing found"))
+                    .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 60)
+                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            } else if total < 0 {
+                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 60).listRowSeparator(.hidden).listRowBackground(Color.clear)
+            }
+            ForEach(0..<max(0, shown), id: \.self) { i in row(i).listRowBackground(Color.clear) }
+        }
+    }
+}
+
+private struct LibraryRow: View {
+    @EnvironmentObject var core: Core
+    @ObservedObject var rows: LibraryRows
+    let i: Int, spot: LibrarySpot
+    let words: Binding<String>
+    let go: (LibrarySpot) -> Void
+    let add: (Library.Song) -> Void
+
+    var body: some View {
+        let _ = core.tick
+        ZStack { row(core.library, i) }.onAppear { rows.need(i / LibraryRows.page) } // one view each, whatever is in it: the list needn't look
+    }
 
     @ViewBuilder private func row(_ lib: Library, _ i: Int) -> some View {
         if let r = rows.at(i) {
@@ -248,7 +294,7 @@ struct LibraryView: View {
             Menu {
                 Button { lib.add(s.id, next: true) } label: { Label(tr("Play next"), systemImage: "text.insert") }
                 Button { lib.add(s.id, next: false) } label: { Label(tr("Add to the queue"), systemImage: "text.append") }
-                Button { adding = s } label: { Label(tr("Add to a playlist"), systemImage: "music.note.list") }
+                Button { add(s) } label: { Label(tr("Add to a playlist"), systemImage: "music.note.list") }
             } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 36, height: 44).contentShape(Rectangle()) }
                 .accessibilityLabel(tr("More"))
         }
@@ -331,14 +377,15 @@ private struct LibraryNowBar: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityHint(tr("Open the player"))
-            Button { core.library.ctl("toggle") } label: { Image(systemName: p.playing ? "pause.fill" : "play.fill").font(.title3).frame(width: 40, height: 44) }
+            Button { core.library.ctl("toggle") } label: { Image(systemName: p.playing ? "pause.fill" : "play.fill").font(.title3).frame(width: 44, height: 46).contentShape(Rectangle()) }
                 .accessibilityLabel(p.playing ? tr("Pause") : tr("Play")).disabled(p.id.isEmpty)
-            Button { core.library.ctl("next") } label: { Image(systemName: "forward.fill").frame(width: 36, height: 44) }
+            Button { core.library.ctl("next") } label: { Image(systemName: "forward.fill").frame(width: 44, height: 46).contentShape(Rectangle()) }
                 .accessibilityLabel(tr("Next")).disabled(p.id.isEmpty)
         }
         .buttonStyle(.plain)
         .padding(.leading, 8).padding(.trailing, 6).padding(.vertical, 6)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+        .contentShape(RoundedRectangle(cornerRadius: 18)).onTapGesture {} // beside a button: not the song under it
     }
 }
 
@@ -388,13 +435,13 @@ private struct LibraryPlayerView: View {
                     if x.dev == lib.player?.dev { Label(x.name, systemImage: "checkmark") } else if x.playing { Label(x.name, systemImage: "speaker.wave.2") } else { Text(x.name) }
                 }
             }
-        } label: { Label(lib.player?.name ?? "", systemImage: "desktopcomputer").labelStyle(.titleAndIcon).font(.subheadline.weight(.medium)).lineLimit(1) }
+        } label: { Label(lib.player?.name ?? "", systemImage: lib.player?.dev == LibraryPlayer.dev ? "iphone" : "desktopcomputer").labelStyle(.titleAndIcon).font(.subheadline.weight(.medium)).lineLimit(1) }
             .accessibilityLabel(tr("Play on"))
             .accessibilityValue(lib.player?.name ?? "")
     }
 
     @ViewBuilder private func showing(_ p: Library.Player) -> some View {
-        if queue { LibraryQueue(p: p) }
+        if queue { LibraryQueueList(p: p) }
         else {
             LibraryCover(id: p.song?.pic == true ? p.song!.id : "", symbol: p.song?.film == true ? "film" : "music.note", big: true)
                 .aspectRatio(p.song?.film == true ? 16 / 9 : 1, contentMode: .fit).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -440,38 +487,79 @@ private struct LibraryPlayerView: View {
         }
     }
     private func sign(_ symbol: String, _ label: String, _ font: Font, _ on: Bool = false, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) { Image(systemName: symbol).font(font).foregroundStyle(on ? TDColor.accent : Color.primary).frame(minWidth: 44, minHeight: 44) }.buttonStyle(.plain).accessibilityLabel(label)
+        Button(action: run) { Image(systemName: symbol).font(font).foregroundStyle(on ? TDColor.accent : Color.primary).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(label)
     }
 }
 
-private struct LibraryQueue: View {
-    @EnvironmentObject var core: Core
+// The whole queue, opened at what plays; its songs come a hundred at a time, as they're reached.
+private struct LibraryQueueList: View {
     let p: Library.Player
-    @State private var from = 0
-    @State private var rows: [JSON] = []
+    @StateObject private var rows = LibraryQueueRows()
     var body: some View {
-        List {
-            ForEach(Array(rows.enumerated()), id: \.offset) { k, r in
-                let s = Library.Song(r), at = from + k
-                Button { if at != p.index { core.library.ctl("go", ["to": at]) } } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(s.title).foregroundStyle(at == p.index ? TDColor.accent : Color.primary).fontWeight(at == p.index ? .semibold : .regular).lineLimit(1)
-                            Text(s.who).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer(minLength: 4)
-                        if s.length > 0 { Text(Library.time(s.length)).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
-                    }
-                    .contentShape(Rectangle())
+        LibraryQueueSongs(rows: rows, total: rows.total, stamp: rows.stamp, now: p.index).equatable().id(p.dev) // another player: from its own song
+            .task(id: "\(p.dev) \(p.queue) \(p.count)") { rows.show(p.dev, p.count, p.index) }
+    }
+}
+
+private final class LibraryQueueRows: ObservableObject {
+    static let page = 100
+    @Published private(set) var total = 0
+    @Published private(set) var stamp = 0 // another one when songs came
+    private var pages: [Int: [Library.Song]] = [:]
+    private var asked = Set<Int>()
+    private var dev = "", run = 0
+
+    // Another player, or its queue changed: what was there stays until the new comes.
+    func show(_ d: String, _ n: Int, _ at: Int) {
+        if d != dev { pages = [:] }
+        dev = d; run += 1; asked = []; total = n; stamp += 1
+        need(max(0, at) / Self.page)
+    }
+    func at(_ i: Int) -> Library.Song? { pages[i / Self.page].flatMap { $0.indices.contains(i % Self.page) ? $0[i % Self.page] : nil } }
+    func need(_ n: Int) {
+        guard n * Self.page < max(1, total), asked.insert(n).inserted else { return }
+        let mine = run
+        Core.shared.library.ask("queue", ["dev": dev, "at": n * Self.page]) { [weak self] d, _ in
+            guard let self = self, mine == self.run else { return }
+            guard let d = d as? JSON else { self.asked.remove(n); return }
+            self.pages[n] = (d["rows"] as? [JSON] ?? []).map(Library.Song.init)
+            if d["total"] != nil { self.total = d.int("total") }
+            self.stamp += 1
+        }
+    }
+}
+
+// Made again only when a song came or another one plays, not at each change of anything (as LibraryList).
+private struct LibraryQueueSongs: View, Equatable {
+    let rows: LibraryQueueRows
+    let total: Int, stamp: Int, now: Int
+    static func == (a: Self, b: Self) -> Bool { a.rows === b.rows && a.total == b.total && a.stamp == b.stamp && a.now == b.now }
+    var body: some View {
+        ScrollViewReader { to in
+            List {
+                ForEach(0..<max(0, total), id: \.self) { i in
+                    ZStack { row(i) }.listRowBackground(Color.clear).onAppear { rows.need(i / LibraryQueueRows.page) }
                 }
-                .buttonStyle(.plain).listRowBackground(Color.clear)
             }
+            .listStyle(.plain).scrollContentBackground(.hidden)
+            .onAppear { DispatchQueue.main.async { to.scrollTo(now, anchor: .center) } }
+            .onChange(of: now) { n in withAnimation { to.scrollTo(n, anchor: .center) } }
         }
-        .listStyle(.plain).scrollContentBackground(.hidden)
-        .task(id: "\(p.dev) \(p.queue) \(p.index) \(p.count)") {
-            let at = max(0, p.index - 2)
-            core.library.ask("queue", ["dev": p.dev, "at": at]) { d, _ in if let d = d as? JSON { rows = d["rows"] as? [JSON] ?? []; from = d.int("at") } }
+    }
+    private func row(_ i: Int) -> some View {
+        let s = rows.at(i), on = i == now
+        return Button { if !on { Core.shared.library.ctl("go", ["to": i]) } } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(s?.title ?? " ").foregroundStyle(on ? TDColor.accent : Color.primary).fontWeight(on ? .semibold : .regular).lineLimit(1)
+                    Text(s?.who ?? " ").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if let l = s?.length, l > 0 { Text(Library.time(l)).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

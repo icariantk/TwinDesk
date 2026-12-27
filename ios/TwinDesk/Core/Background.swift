@@ -41,6 +41,9 @@ final class Background: NSObject, CLLocationManagerDelegate {
     // The computer's music on the Lock Screen (PcMedia): our sound doesn't mix with others then,
     // which is what makes iOS show our Now Playing.
     private(set) var nowPlaying = false
+    // The library plays here (LibraryPlayer): the sound's session is its own, and it keeps the app running by itself.
+    private var library: Bool { Core.shared.library.phone.on }
+    private var ours: Bool { recording || library }
     var authorization: CLAuthorizationStatus { lm.authorizationStatus }
 
     override init() {
@@ -63,7 +66,7 @@ final class Background: NSObject, CLLocationManagerDelegate {
         let want = enabled && !store.hosts().isEmpty
         let sharing = Core.shared.mirror.sharing // the screen shared: the app relays it, so it stays up meanwhile
         if want && useLocation { startLocation() } else { stopLocation() }
-        if want && (useAudio || nowPlaying || sharing) { startAudio() } else { stopAudio() }
+        if want && !library && (useAudio || nowPlaying || sharing) { startAudio() } else { stopAudio() }
         Core.shared.changed()
     }
 
@@ -148,7 +151,7 @@ final class Background: NSObject, CLLocationManagerDelegate {
         do {
             let s = AVAudioSession.sharedInstance()
             if !recording { // the microphone's play-and-record session takes our silence as it is
-                try s.setCategory(.playback, mode: .default, options: nowPlaying ? [] : [.mixWithOthers])
+                try s.setCategory(.playback, mode: .default, options: nowPlaying || Core.shared.library.phone.holds ? [] : [.mixWithOthers])
                 try s.setActive(true)
             }
             let e = AVAudioEngine()
@@ -170,11 +173,12 @@ final class Background: NSObject, CLLocationManagerDelegate {
     }
 
     private func stopAudio() {
+        let had = engine != nil
         player?.stop()
         engine?.stop()
         player = nil
         engine = nil
-        if !recording { try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation]) }
+        if !ours && had && !Core.shared.library.phone.holds { try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation]) }
     }
 
     @objc private func interrupted(_ n: Notification) {

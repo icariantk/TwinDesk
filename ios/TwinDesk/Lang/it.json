@@ -1329,5 +1329,12 @@
   "Back Tap works. {result}": "Tocco posteriore funziona. {result}",
   "Now double-tap the back, near the camera": "Ora tocca due volte il retro, vicino alla fotocamera",
   "Copy a test line": "Copia una riga di prova",
-  "Sent with a double-tap from my {device}": "Inviato con un doppio tocco dal mio {device}"
+  "Sent with a double-tap from my {device}": "Inviato con un doppio tocco dal mio {device}",
+  "This phone": "Questo telefono",
+  "Waiting for the connection": "In attesa della connessione",
+  "The queue is full.": "La coda è piena.",
+  "Another app is using the sound.": "Un’altra app sta usando l’audio.",
+  "Songs fetched ahead": "Brani caricati in anticipo",
+  "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Con i dati mobili, questo telefono riproduce solo ciò che ha già. Puoi comunque controllare i computer.",
+  "“{song}” couldn’t be played.": "Impossibile riprodurre “{song}”."
 }

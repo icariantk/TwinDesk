@@ -1329,5 +1329,12 @@
   "Back Tap works. {result}": "Back Tap berfungsi. {result}",
   "Now double-tap the back, near the camera": "Sekarang ketuk dua kali bagian belakang, dekat kamera",
   "Copy a test line": "Salin baris uji",
-  "Sent with a double-tap from my {device}": "Dikirim dengan ketuk dua kali dari {device} saya"
+  "Sent with a double-tap from my {device}": "Dikirim dengan ketuk dua kali dari {device} saya",
+  "This phone": "This phone",
+  "Waiting for the connection": "Menunggu koneksi",
+  "The queue is full.": "Antrean penuh.",
+  "Another app is using the sound.": "Aplikasi lain sedang menggunakan suara.",
+  "Songs fetched ahead": "Lagu yang diambil lebih awal",
+  "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Dengan data seluler, ponsel ini hanya memutar yang sudah dimilikinya. Komputer tetap bisa dikendalikan.",
+  "“{song}” couldn’t be played.": "“{song}” tidak dapat diputar."
 }

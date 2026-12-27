@@ -1329,5 +1329,12 @@
   "Back Tap works. {result}": "Back Tap ਕੰਮ ਕਰਦਾ ਹੈ। {result}",
   "Now double-tap the back, near the camera": "ਹੁਣ ਪਿੱਛੇ, ਕੈਮਰੇ ਦੇ ਨੇੜੇ ਦੋ ਵਾਰ ਟੈਪ ਕਰੋ",
   "Copy a test line": "ਟੈਸਟ ਲਾਈਨ ਕਾਪੀ ਕਰੋ",
-  "Sent with a double-tap from my {device}": "ਮੇਰੇ {device} ਤੋਂ ਦੋ ਵਾਰ ਟੈਪ ਕਰਕੇ ਭੇਜਿਆ"
+  "Sent with a double-tap from my {device}": "ਮੇਰੇ {device} ਤੋਂ ਦੋ ਵਾਰ ਟੈਪ ਕਰਕੇ ਭੇਜਿਆ",
+  "This phone": "ਇਹ ਫ਼ੋਨ",
+  "Waiting for the connection": "ਕਨੈਕਸ਼ਨ ਦੀ ਉਡੀਕ",
+  "The queue is full.": "ਕਤਾਰ ਭਰ ਗਈ ਹੈ।",
+  "Another app is using the sound.": "ਕੋਈ ਹੋਰ ਐਪ ਆਵਾਜ਼ ਵਰਤ ਰਹੀ ਹੈ।",
+  "Songs fetched ahead": "ਪਹਿਲਾਂ ਤੋਂ ਲਿਆਂਦੇ ਗੀਤ",
+  "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "ਮੋਬਾਈਲ ਡਾਟਾ 'ਤੇ, ਇਹ ਫ਼ੋਨ ਸਿਰਫ਼ ਉਹੀ ਚਲਾਉਂਦਾ ਹੈ ਜੋ ਇਸ ਕੋਲ ਪਹਿਲਾਂ ਹੀ ਹੈ। ਕੰਪਿਊਟਰਾਂ ਨੂੰ ਕੰਟਰੋਲ ਕਰਨਾ ਫਿਰ ਵੀ ਕੰਮ ਕਰਦਾ ਹੈ।",
+  "“{song}” couldn’t be played.": "“{song}” ਨਹੀਂ ਚਲਾਇਆ ਜਾ ਸਕਿਆ।"
 }

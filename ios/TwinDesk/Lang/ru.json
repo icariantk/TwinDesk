@@ -1329,5 +1329,12 @@
   "Back Tap works. {result}": "Касание задней панели работает. {result}",
   "Now double-tap the back, near the camera": "Теперь дважды коснитесь задней панели рядом с камерой",
   "Copy a test line": "Скопировать тестовую строку",
-  "Sent with a double-tap from my {device}": "Отправлено двойным касанием с моего {device}"
+  "Sent with a double-tap from my {device}": "Отправлено двойным касанием с моего {device}",
+  "This phone": "Этот телефон",
+  "Waiting for the connection": "Ожидание подключения",
+  "The queue is full.": "Очередь заполнена.",
+  "Another app is using the sound.": "Звук использует другое приложение.",
+  "Songs fetched ahead": "Песни, загружаемые заранее",
+  "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Через мобильный интернет телефон играет только то, что на нём уже есть. Управлять компьютерами по-прежнему можно.",
+  "“{song}” couldn’t be played.": "Не удалось воспроизвести «{song}»."
 }

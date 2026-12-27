@@ -1329,5 +1329,12 @@
   "Back Tap works. {result}": "Arkaya Dokun çalışıyor. {result}",
   "Now double-tap the back, near the camera": "Şimdi arkaya, kameranın yakınına çift dokunun",
   "Copy a test line": "Test satırı kopyala",
-  "Sent with a double-tap from my {device}": "{device} cihazımdan çift dokunuşla gönderildi"
+  "Sent with a double-tap from my {device}": "{device} cihazımdan çift dokunuşla gönderildi",
+  "This phone": "Bu telefon",
+  "Waiting for the connection": "Bağlantı bekleniyor",
+  "The queue is full.": "Sıra dolu.",
+  "Another app is using the sound.": "Sesi başka bir uygulama kullanıyor.",
+  "Songs fetched ahead": "Önceden alınan şarkılar",
+  "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Mobil verideyken bu telefon yalnızca zaten sahip olduklarını çalar. Bilgisayarları denetlemek yine mümkündür.",
+  "“{song}” couldn’t be played.": "“{song}” çalınamadı."
 }
