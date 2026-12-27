@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -582,24 +583,27 @@ private fun PlayOn(lib: Library, p: Library.Player) {
     }
 }
 
+// The whole queue, opened at what plays; its songs come a hundred at a time, as they're reached.
 @Composable
 private fun Queue(lib: Library, p: Library.Player, modifier: Modifier) {
-    var from by remember(p.dev) { mutableIntStateOf(-1) }
-    var rows by remember(p.dev) { mutableStateOf<List<JSONObject>>(emptyList()) }
-    LaunchedEffect(p.dev, p.queue, p.index, p.count) {
-        val at = maxOf(0, p.index - 2)
-        lib.ask("queue", "dev" to p.dev, "at" to at) { d, _ -> (d as? JSONObject)?.let { rows = it.optJSONArray("rows").objs(); from = it.optInt("at") } }
-    }
-    LazyColumn(modifier.fillMaxWidth()) {
-        itemsIndexed(rows) { k, r ->
-            val s = lib.songOf(r)
-            val at = from + k
+    val pages = remember(p.dev) { mutableStateMapOf<Int, List<JSONObject>>() }
+    val asked = remember(p.dev, p.queue, p.count) { HashSet<Int>() } // the queue changed: what was there stays until the new comes
+    val now = rememberUpdatedState(asked)
+    val scroll = remember(p.dev) { LazyListState(maxOf(0, p.index - 2)) }
+    fun need(n: Int) { if (asked.add(n)) lib.ask("queue", "dev" to p.dev, "at" to n * 100) { d, _ -> if (now.value === asked) { val o = d as? JSONObject; if (o == null) asked.remove(n) else pages[n] = o.optJSONArray("rows").objs() } } }
+    // Another song plays: to it, unless it's in sight already.
+    var last by remember(p.dev) { mutableIntStateOf(p.index) }
+    LaunchedEffect(p.dev, p.index) { if (p.index != last) { last = p.index; if (scroll.layoutInfo.visibleItemsInfo.none { it.index == p.index }) scroll.animateScrollToItem(maxOf(0, p.index - 2)) } }
+    LazyColumn(modifier.fillMaxWidth(), scroll) {
+        items(p.count) { at ->
+            LaunchedEffect(asked, at / 100) { need(at / 100) }
+            val s = pages[at / 100]?.getOrNull(at % 100)?.let(lib::songOf)
             Row(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(if (at == p.index) pal.accentSoft else Color.Transparent).clickable(enabled = at != p.index, onClickLabel = tr("Play")) { lib.ctl("go", "to" to at) }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(s.title, color = pal.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(s.who, color = pal.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(s?.title.orEmpty(), color = pal.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(s?.who.orEmpty(), color = pal.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (s.length > 0) Text(Library.time(s.length), color = pal.muted, fontSize = 12.sp)
+                if (s != null && s.length > 0) Text(Library.time(s.length), color = pal.muted, fontSize = 12.sp)
             }
         }
     }
