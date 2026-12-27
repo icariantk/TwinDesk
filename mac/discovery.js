@@ -45,7 +45,7 @@ const isIPv4 = (s) => /^(\d{1,3})(\.\d{1,3}){3}$/.test(s) && s.split('.').every(
 // Reuses one networkInterfaces snapshot per pass. On an equal-rank tie, keeps `current` when
 // still fresh so dual same-tier interfaces never flap.
 function pickBestAddress(addrs, current, rankFn) {
-  const ifaces = rankFn ? null : os.networkInterfaces();
+  const ifaces = rankFn ? null : nics();
   const score = rankFn || ((addr) => rankOf(addr, { ifaces }));
   let best = null;
   let bestRank = -1;

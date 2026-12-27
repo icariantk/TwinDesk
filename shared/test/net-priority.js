@@ -19,6 +19,18 @@ const { Server } = require('../../mac/mesh/server.js');
 const { Hub } = require('../../mac/mesh/hub.js');
 const { LinkManager } = require('../../mac/mesh/links.js');
 
+// With no ranking given it looks at this computer's own networks (once undefined on the Mac: every beacon threw).
+{
+  const at = (address, lastSeen) => ({ address, lastSeen });
+  const best = pickBestAddress(new Map([['a', at('192.0.2.1', 1)], ['b', at('192.0.2.2', 2)]]), null);
+  assert.ok(['192.0.2.1', '192.0.2.2'].includes(best.address), 'an address picked by itself');
+}
+// The Mac's Overview pages translate with tr(): t() isn't there, and one call of it leaves the page empty.
+for (const f of ['ui-overview.js', 'mesh/ui-overview.js']) {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../mac', f), 'utf8');
+  assert.ok(!/(^|[^\w.])t\('/m.test(src) || /const t =/.test(src), `mac/${f}: t() isn't defined`);
+}
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function waitUntil(fn, timeoutMs = 4000) {
   const end = Date.now() + timeoutMs;
