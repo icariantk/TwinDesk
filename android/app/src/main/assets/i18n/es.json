@@ -1824,5 +1824,12 @@
   "Those are here already.": "Esas ya están aquí.",
   "“{song}” couldn’t be downloaded.": "No se pudo descargar «{song}».",
   "Subtitles": "Subtítulos",
-  "Converted while you watch": "Se convierte mientras lo ves"
+  "Converted while you watch": "Se convierte mientras lo ves",
+  "1 video": "1 vídeo",
+  "{count} videos": "{count} vídeos",
+  "As it is": "Tal como es",
+  "Smaller (720p)": "Más pequeño (720p)",
+  "The computer that has it needs ffmpeg for this.": "El ordenador que lo tiene necesita ffmpeg para esto.",
+  "Smaller": "Más pequeño",
+  "Converted": "Convertido"
 }

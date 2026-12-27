@@ -1824,5 +1824,12 @@
   "Those are here already.": "ඒවා දැනටමත් මෙහි ඇත.",
   "“{song}” couldn’t be downloaded.": "“{song}” බාගත කළ නොහැකි විය.",
   "Subtitles": "උපසිරැසි",
-  "Converted while you watch": "නරඹන අතරතුර පරිවර්තනය වේ"
+  "Converted while you watch": "නරඹන අතරතුර පරිවර්තනය වේ",
+  "1 video": "වීඩියෝ 1",
+  "{count} videos": "වීඩියෝ {count}",
+  "As it is": "ඇති පරිදිම",
+  "Smaller (720p)": "කුඩා (720p)",
+  "The computer that has it needs ffmpeg for this.": "එය ඇති පරිගණකයට මේ සඳහා ffmpeg අවශ්‍යයි.",
+  "Smaller": "කුඩා",
+  "Converted": "පරිවර්තනය කළ"
 }

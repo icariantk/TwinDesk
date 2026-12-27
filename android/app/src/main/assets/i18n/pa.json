@@ -1824,5 +1824,12 @@
   "Those are here already.": "ਉਹ ਪਹਿਲਾਂ ਹੀ ਇੱਥੇ ਹਨ।",
   "“{song}” couldn’t be downloaded.": "“{song}” ਡਾਊਨਲੋਡ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ।",
   "Subtitles": "ਉਪਸਿਰਲੇਖ",
-  "Converted while you watch": "ਦੇਖਣ ਵੇਲੇ ਬਦਲਿਆ ਜਾ ਰਿਹਾ ਹੈ"
+  "Converted while you watch": "ਦੇਖਣ ਵੇਲੇ ਬਦਲਿਆ ਜਾ ਰਿਹਾ ਹੈ",
+  "1 video": "1 ਵੀਡੀਓ",
+  "{count} videos": "{count} ਵੀਡੀਓ",
+  "As it is": "ਜਿਵੇਂ ਹੈ",
+  "Smaller (720p)": "ਛੋਟਾ (720p)",
+  "The computer that has it needs ffmpeg for this.": "ਜਿਸ ਕੰਪਿਊਟਰ ਵਿੱਚ ਇਹ ਹੈ ਉਸਨੂੰ ਇਸ ਲਈ ffmpeg ਚਾਹੀਦਾ ਹੈ।",
+  "Smaller": "ਛੋਟਾ",
+  "Converted": "ਬਦਲਿਆ ਹੋਇਆ"
 }

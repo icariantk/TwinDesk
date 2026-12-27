@@ -40,6 +40,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -141,7 +142,7 @@ private fun home(tab: String) = when (tab) {
     "genre" -> Spot(tab, tab, tr("Genres")); "year" -> Spot(tab, tab, tr("Years")); "folders" -> Spot(tab, tab, tr("Folders")); else -> Spot("lists", "lists", tr("Playlists"))
 }
 private val TABS = listOf("songs", "artist", "album", "lists", "down", "films", "folders", "genre", "year")
-private val ALONE = listOf("down", "artist", "album", "lists", "genre", "year") // without a computer: what is on this phone
+private val ALONE = listOf("down", "films", "artist", "album", "lists", "genre", "year") // without a computer: what is on this phone
 private fun named(tab: String) = when (tab) { "songs" -> tr("Songs"); "films" -> tr("Videos"); "artist" -> tr("Artists"); "album" -> tr("Albums"); "genre" -> tr("Genres"); "year" -> tr("Years"); "folders" -> tr("Folders"); "down" -> tr("Downloads"); else -> tr("Playlists") }
 private fun songs(n: Int) = if (n == 1) tr("1 song") else tr("{count} songs", "count" to "%,d".format(I18n.locale(), n))
 
@@ -161,7 +162,7 @@ fun ColumnScope.LibraryPage(core: Core, v: Int) {
             SwitchRow(tr("Only on Wi-Fi"), tr("On mobile data, this phone plays only what it already has. Controlling the computers still works."), lib.phone.wifiOnly) { lib.phone.setWifiOnly(it) }
             Choose(tr("Songs fetched ahead"), tr("The next ones in the queue, so a lost connection doesn’t stop the music."), lib.phone.aheadOf, LibraryPlayer.AHEADS, { "$it" }) { lib.phone.setAhead(it) }
             Choose(tr("Limit for downloads"), tr("{size} used", "size" to bytes(core, lib.down.used)), lib.down.limit, LibraryDownloads.LIMITS, { "$it GB" }) { lib.down.setLimit(it) }
-            if (lib.down.shelf.size > 0) MacRow(tr("Remove all downloads"), songs(lib.down.shelf.size)) { var sure by remember { mutableStateOf(false) }; AppSecondary(tr("Remove"), pal.bad) { sure = true }
+            if (lib.down.shelf.size > 0) MacRow(tr("Remove all downloads"), both(lib.down.shelf.size - lib.down.shelf.films, lib.down.shelf.films)) { var sure by remember { mutableStateOf(false) }; AppSecondary(tr("Remove"), pal.bad) { sure = true }
                 if (sure) AlertDialog({ sure = false }, containerColor = pal.card, title = { Text(tr("Remove all downloads"), color = pal.text) }, text = { Text(tr("The songs stay on your computers."), color = pal.muted) },
                     confirmButton = { TextButton({ sure = false; lib.down.removeAll() }) { Text(tr("Remove"), color = pal.bad) } }, dismissButton = { TextButton({ sure = false }) { Text(tr("Cancel"), color = pal.muted) } }) } }
         return
@@ -178,7 +179,7 @@ fun ColumnScope.LibraryPage(core: Core, v: Int) {
         lib.player?.takeIf { it.dev == LibraryPlayer.DEV && it.id.isNotEmpty() }?.let { NowBar(core, lib, it) { LibraryAt.player = true } }
         return
     }
-    val tabs = if (lib.ready) TABS else ALONE
+    val tabs = if (lib.ready) TABS else if (lib.down.shelf.films > 0) ALONE else ALONE - "films"
     if (LibraryAt.trail.isEmpty() || LibraryAt.trail[0].tab !in tabs) LibraryAt.trail = listOf(home(tabs[0]))
     val spot = LibraryAt.trail.last()
     val back = { LibraryAt.trail = LibraryAt.trail.dropLast(1) }
@@ -217,12 +218,13 @@ fun ColumnScope.LibraryPage(core: Core, v: Int) {
 
     if (!lib.ready && !keyboardUp() && !short) Text(tr("Not connected: only what is on this phone."), color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
     if (spot.tab == "down" && lib.down.waiting > 0 && !keyboardUp()) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp)).background(pal.card).padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(listOf(tr("On the way: {songs}", "songs" to songs(lib.down.waiting)), if (lib.down.full) tr("The limit for downloads is reached.") else if (!lib.ready) tr("Waiting for the connection") else if (lib.phone.wifiOnly && !core.phoneDrive.onWifi()) tr("Waiting for Wi-Fi") else "").filter { it.isNotEmpty() }.joinToString(" · "), color = pal.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(listOf(tr("On the way: {songs}", "songs" to coming(lib)), if (lib.down.full) tr("The limit for downloads is reached.") else if (!lib.ready) tr("Waiting for the connection") else if (lib.phone.wifiOnly && !core.phoneDrive.onWifi()) tr("Waiting for Wi-Fi") else "").filter { it.isNotEmpty() }.joinToString(" · "), color = pal.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
         TextButton({ lib.down.cancel() }) { Text(tr("Cancel"), color = pal.accent) }
     }
+    if (spot.tab == "down" && lib.down.films.now.isNotEmpty() && !keyboardUp()) LinearProgressIndicator({ lib.down.films.part }, Modifier.fillMaxWidth().padding(bottom = 8.dp), color = pal.accent, trackColor = pal.chip)
     if (!(short && keyboardUp()) && (show.total > 0 || spot.sub.isNotEmpty())) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         val n = maxOf(0, show.total)
-        Text(listOf(spot.sub, if (spot.by.has("dl")) tr("{size} used", "size" to bytes(core, lib.down.used)) else "", if (spot.kind == "songs" && !spot.by.has("video")) songs(n) else "%,d".format(I18n.locale(), n)).filter { it.isNotEmpty() }.joinToString(" · "), color = pal.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(listOf(spot.sub, if (spot.by.has("dl")) tr("{size} used", "size" to bytes(core, lib.down.used)) else "", if (spot.by.has("dl")) both(n - lib.down.shelf.films, lib.down.shelf.films) else if (spot.kind == "songs" && !spot.by.has("video")) songs(n) else "%,d".format(I18n.locale(), n)).filter { it.isNotEmpty() }.joinToString(" · "), color = pal.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (spot.songs && !spot.by.has("video") && n > 0) {
             if (lib.ready && !spot.by.has("dl")) GetAll(core, lib, spot, n, show.length)
             AppSecondary(tr("Shuffle")) { lib.play(spot.query(), mix = true) }
@@ -280,8 +282,10 @@ private fun Search(q: String, hint: String, focus: FocusManager = LocalFocusMana
 // A song's cover, or a sign for it. Asked for when it's first seen.
 @Composable
 private fun Cover(lib: Library, id: String, sign: ImageVector, size: Dp, big: Boolean = false, modifier: Modifier = Modifier) {
+    val v by lib.core.version.collectAsState() // it comes later than its row, which stays the same
+    @Suppress("UNUSED_EXPRESSION") v
     val pic = if (id.isEmpty()) null else lib.pics.get(id, big) ?: if (big) lib.pics.get(id) else null
-    LaunchedEffect(id, big) { lib.pics.want(id, big) }
+    LaunchedEffect(id, big, lib.ready) { lib.pics.want(id, big) }
     Box(modifier.then(if (size > 0.dp) Modifier.size(size) else Modifier).clip(RoundedCornerShape(if (big) 24.dp else 9.dp)).background(pal.chip), contentAlignment = Alignment.Center) {
         if (pic != null) Image(remember(pic) { pic.asImageBitmap() }, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         else Icon(sign, null, tint = pal.muted, modifier = Modifier.size(if (big) 72.dp else 20.dp))
@@ -293,6 +297,7 @@ private fun Cover(lib: Library, id: String, sign: ImageVector, size: Dp, big: Bo
 private fun SongRow(core: Core, lib: Library, s: Library.Song, playing: Boolean, inAlbum: Boolean, onPlay: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var lists by remember { mutableStateOf(false) }
+    var film by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(12.dp)).combinedClickable(onLongClick = { menu = true }, onClick = onPlay).padding(start = 6.dp).alpha(if (s.on && !s.bad) 1f else 0.5f),
         verticalAlignment = Alignment.CenterVertically,
@@ -314,14 +319,58 @@ private fun SongRow(core: Core, lib: Library, s: Library.Song, playing: Boolean,
                 DropdownMenuItem({ Text(tr("Add to the queue")) }, { add(false) })
                 if (lib.ready) DropdownMenuItem({ Text(tr("Add to a playlist")) }, { menu = false; lists = true })
                 if (s.id in lib.down || lib.down.coming(s.id)) DropdownMenuItem({ Text(tr("Remove the download")) }, { menu = false; lib.down.remove(listOf(s.id)) })
-                else if (lib.ready && !s.film && !s.bad) DropdownMenuItem({ Text(tr("Download")) }, { menu = false; lib.down.take(listOf(s.id)) { _, e -> if (e != null) lib.said(e) } })
+                else if (lib.ready && s.film && !s.bad) DropdownMenuItem({ Text(tr("Download")) }, { menu = false; film = true })
+                else if (lib.ready && !s.bad) DropdownMenuItem({ Text(tr("Download")) }, { menu = false; lib.down.take(listOf(s.id)) { _, e -> if (e != null) lib.said(e) } })
             }
         }
     }
     if (lists) ToPlaylist(lib, s) { lists = false }
+    if (film) GetFilm(core, lib, s) { film = false }
 }
 
 private fun bytes(core: Core, n: Long) = android.text.format.Formatter.formatShortFileSize(core.ctx, n)
+
+private fun both(songs: Int, films: Int) = listOf(if (songs > 0 || films == 0) songs(songs) else "", if (films == 1) tr("1 video") else if (films > 1) tr("{count} videos", "count" to "%,d".format(I18n.locale(), films)) else "").filter { it.isNotEmpty() }.joinToString(", ")
+// What is on its way; the video that comes now by its name.
+private fun coming(lib: Library): String {
+    val (songs, films) = lib.down.waitingNames(); val now = films.firstOrNull { it.optString("i") == lib.down.films.now }
+    return listOf(if (now != null) "${lib.songOf(now).title} ${(lib.down.films.part * 100).toInt()}%" else "", if (songs > 0 || films.size > (if (now != null) 1 else 0)) both(songs, films.size - if (now != null) 1 else 0) else "").filter { it.isNotEmpty() }.joinToString(", ")
+}
+
+// A video onto this phone: as it is, or smaller; and in which language, when only one can come along.
+@Composable
+private fun GetFilm(core: Core, lib: Library, s: Library.Song, onDone: () -> Unit) {
+    var info by remember { mutableStateOf<JSONObject?>(null) }
+    var size by remember { mutableStateOf(0L) }
+    var why by remember { mutableStateOf("") }
+    var small by remember { mutableStateOf<Boolean?>(null) }
+    var audio by remember { mutableIntStateOf(0) }
+    LaunchedEffect(s.id) {
+        lib.ask("film", "id" to s.id, ms = 45_000) { d, e -> info = d as? JSONObject; info?.let { audio = it.optInt("first"); if (small == null) small = !LibraryFilm.plays(it, audio) || (it.optBoolean("tools") && lib.down.used + size > lib.down.limit * 1_000_000_000L) }; if (info == null) why = e ?: "?" }
+        lib.ask("read", "id" to s.id, "at" to 0, "most" to 1000) { d, _ -> size = (d as? JSONObject)?.optLong("size") ?: 0; if (small == false && info?.optBoolean("tools") == true && lib.down.used + size > lib.down.limit * 1_000_000_000L) small = true }
+    }
+    val o = info; val plays = o != null && LibraryFilm.plays(o, audio); val tools = o?.optBoolean("tools") == true
+    val tracks = o?.let { LibraryFilm.tracks(it, "audio") }.orEmpty()
+    @Composable fun way(name: String, about: String, on: Boolean, pick: () -> Unit) = Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(if (on) pal.accentSoft else pal.chip).clickable(onClick = pick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, color = pal.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); Text(about, color = pal.muted, fontSize = 14.sp)
+    }
+    AlertDialog(onDone, containerColor = pal.card, title = { Text(tr("Download {name}", "name" to s.title), color = pal.text, maxLines = 2, overflow = TextOverflow.Ellipsis) }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            if (why.isNotEmpty()) Text(why, color = pal.bad)
+            else if (o == null) Text("…", color = pal.muted)
+            else {
+                if (plays) way(tr("As it is"), if (size > 0) bytes(core, size) else "", small == false) { small = false }
+                // Made by the computer: worth it when it's smaller, needed when the phone can't play it.
+                val about = LibraryFilmLoad.about(o, size); val tall = o.optJSONObject("raw")?.optInt("h") ?: 0
+                if (tools && (!plays || size == 0L || about < size * 0.8)) way(if (tall > 720 || tall == 0) tr("Smaller (720p)") else if (plays) tr("Smaller") else tr("Converted"), if (about > 0) "~" + bytes(core, about) else "", small == true) { small = true }
+                if (!plays && !tools) Text(tr("The computer that has it needs ffmpeg for this."), color = pal.bad, modifier = Modifier.padding(top = 8.dp))
+                if (small == true && tracks.size > 1) { Text(tr("Language"), color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp)); for ((i, t) in tracks.withIndex()) way(t.name, "", audio == i) { audio = i } }
+                Text(tr("{size} used", "size" to "${bytes(core, lib.down.used)} / ${lib.down.limit} GB"), color = pal.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 14.dp))
+            }
+        }
+    }, confirmButton = { TextButton({ onDone(); lib.lib("rows", JSONArray(listOf(s.id))) { d, e -> val r = (d as? JSONArray)?.optJSONObject(0); if (r == null) lib.said(e ?: "?") else lib.down.takeFilm(r, small == true, audio) } }, enabled = o != null && (plays || tools)) { Text(tr("Download"), color = if (o != null && (plays || tools)) pal.accent else pal.faint) } },
+        dismissButton = { TextButton(onDone) { Text(tr("Cancel"), color = pal.muted) } })
+}
 
 // One of a few numbers.
 @Composable
@@ -339,12 +388,14 @@ private fun Keep(core: Core, lib: Library, s: Library.Song) {
     val v by core.version.collectAsState() // the song stays the same while its download goes on
     @Suppress("UNUSED_EXPRESSION") v
     var menu by remember(s.id) { mutableStateOf(false) }
+    var film by remember(s.id) { mutableStateOf(false) }
+    if (film) GetFilm(core, lib, s) { film = false }
     val here = s.id in lib.down; val coming = lib.down.coming(s.id)
     Box {
         when {
             here -> Sign(LibIco.kept, tr("Downloaded"), pal.accent) { menu = true }
             coming -> Sign(LibIco.get, tr("Downloading"), pal.faint) { menu = true }
-            else -> Sign(LibIco.get, tr("Download"), pal.text, on = lib.ready && !s.bad) { lib.down.take(listOf(s.id)) { _, e -> if (e != null) lib.said(e) } }
+            else -> Sign(LibIco.get, tr("Download"), pal.text, on = lib.ready && !s.bad) { if (s.film) film = true else lib.down.take(listOf(s.id)) { _, e -> if (e != null) lib.said(e) } }
         }
         DropdownMenu(menu && (here || coming), { menu = false }) { DropdownMenuItem({ Text(tr("Remove the download")) }, { menu = false; lib.down.remove(listOf(s.id)) }) }
     }
@@ -470,7 +521,7 @@ private fun ColumnScope.Controls(core: Core, lib: Library, p: Library.Player) {
             Text(s?.title ?: tr("Nothing playing"), color = pal.text, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(p.note.ifEmpty { listOf(s?.who.orEmpty(), s?.album.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ") }, color = if (p.note.isEmpty()) pal.muted else pal.bad, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (s != null && !s.film) Keep(core, lib, s)
+        if (s != null) Keep(core, lib, s)
     }
 
     var now by remember { mutableDoubleStateOf(p.pos) }

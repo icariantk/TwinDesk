@@ -17,17 +17,19 @@ class LibraryShelf {
     }
 
     private class Entry(val row: JSONObject) {
+        val film = row.optInt("v") == 1
         val id: String = row.optString("i")
         val title = norm(row.optString("t")); val artist = norm(row.optString("a"))
         val who = norm(row.optString("A").ifEmpty { row.optString("a") }); val album = norm(row.optString("b")); val genre = norm(row.optString("g"))
         val key: String = row.optString("al"); val year = row.optInt("y"); val disc = row.optInt("d"); val track = row.optInt("n")
-        val all = " $title $artist $who $album $genre ${if (year > 0) year else ""} "
+        val all = " $title $artist $who $album $genre ${norm(row.optString("sh"))} ${if (year > 0) year else ""} "
     }
     class Playlist(val id: String, val name: String, val ids: List<String>)
 
     private val songs = LinkedHashMap<String, Entry>()
     val lists = LinkedHashMap<String, Playlist>()
     val size: Int get() = songs.size
+    val films: Int get() = songs.values.count { it.film }
     val ids: Set<String> get() = songs.keys
     operator fun contains(id: String) = songs.containsKey(id)
     fun row(id: String): JSONObject? = songs[id]?.row
@@ -36,16 +38,18 @@ class LibraryShelf {
 
     private fun find(o: JSONObject): List<Entry> {
         val by = o.optJSONObject("by") ?: JSONObject()
-        if (by.has("video") || by.has("in")) return emptyList()
+        if (by.has("in")) return emptyList()
+        val what = if (by.has("video")) true else if (by.has("dl") || by.has("list")) null else false // songs, unless videos were asked for or it's a place with both
         val words = norm(o.optString("q")).split(' ').filter { it.isNotEmpty() }
         val from: Collection<Entry> = if (by.has("list")) lists[by.optString("list")]?.ids.orEmpty().mapNotNull { songs[it] } else songs.values
         val l = from.filter { x ->
-            (!by.has("artist") || x.who == by.optString("artist") || x.artist == by.optString("artist")) && (!by.has("album") || x.key == by.optString("album")) &&
+            (what == null || x.film == what) && (!by.has("artist") || x.who == by.optString("artist") || x.artist == by.optString("artist")) && (!by.has("album") || x.key == by.optString("album")) &&
                 (!by.has("genre") || x.genre == by.optString("genre")) && (!by.has("year") || x.year == by.optInt("year")) && words.all { it in x.all }
         }
         val inAlbum = compareBy<Entry>({ it.disc }, { it.track }, { it.title })
         return when {
             by.has("list") -> l
+            what == true && words.isEmpty() -> l.sortedWith(compareBy({ norm(it.row.optString("sh")) }, { it.row.optInt("sn") }, { it.row.optInt("en") }, { it.title }))
             by.has("album") -> l.sortedWith(inAlbum)
             by.has("artist") -> l.sortedWith(compareBy<Entry> { it.album }.then(inAlbum))
             words.isNotEmpty() -> { // the best first: in the title or the artist's name, from their beginning

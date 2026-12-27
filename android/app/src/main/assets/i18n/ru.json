@@ -1824,5 +1824,12 @@
   "Those are here already.": "Они уже здесь.",
   "“{song}” couldn’t be downloaded.": "Не удалось загрузить «{song}».",
   "Subtitles": "Субтитры",
-  "Converted while you watch": "Преобразуется во время просмотра"
+  "Converted while you watch": "Преобразуется во время просмотра",
+  "1 video": "1 видео",
+  "{count} videos": "Видео: {count}",
+  "As it is": "Как есть",
+  "Smaller (720p)": "Меньше (720p)",
+  "The computer that has it needs ffmpeg for this.": "Компьютеру, на котором оно хранится, нужен ffmpeg.",
+  "Smaller": "Меньше",
+  "Converted": "Преобразованное"
 }

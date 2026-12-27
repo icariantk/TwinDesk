@@ -35,6 +35,11 @@ class LibraryShelfTest {
         assertEquals(listOf("2001", "1992"), shelf.groups(o().put("kind", "year")).said("name")); assertEquals(listOf("El Silencio"), shelf.groups(o("silen").put("kind", "album")).said("name")); assertEquals(id(1), shelf.groups(o("silen").put("kind", "album")).getJSONArray("rows").getJSONObject(0).getString("c"))
         assertEquals(0, shelf.groups(o().put("kind", "toString")).getInt("total"))
     }
+    @Test fun videos() {
+        shelf.put(s(8, "Capítulo", "", "", 0).put("v", 1).put("sh", "Mi Serie").put("sn", 1).put("en", 2)); shelf.put(s(7, "Avatar", "", "", 0, 2025).put("v", 1)); assertEquals(2, shelf.films)
+        assertEquals("songs are songs", 5, shelf.list(o()).getInt("total")); assertEquals(listOf("Avatar", "Capítulo"), shelf.list(o("", "video" to 1)).said()); assertEquals("both", 7, shelf.list(o("", "dl" to 1)).getInt("total"))
+        assertEquals(listOf("Capítulo"), shelf.list(o("serie", "video" to 1)).said()); assertEquals(2, shelf.ids(o("", "video" to 1)).ids().size); assertEquals(2, shelf.groups(o().put("kind", "year")).getInt("total"))
+    }
     @Test fun played() {
         val l = shelf.ids(o().put("from", id(1)).put("pos", 3)); assertEquals(3, l.getInt("at")); assertEquals(5, l.ids().size)
         assertEquals("a wrong place: found by its name", 3, shelf.ids(o().put("from", id(1)).put("pos", 0)).getInt("at"))
