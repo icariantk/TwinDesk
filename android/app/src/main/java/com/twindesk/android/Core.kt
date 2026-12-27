@@ -127,6 +127,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val shots = Screenshots(this) // screenshots both ways, onto the other clipboard
     val nowPlaying = NowPlaying(this) // what plays here, for the computer's media controls
     val rezume = Rezume(this) // ReZume: go on with what's in use on the other device (off until turned on)
+    val library = Library(this) // the music and videos of every computer (the Mesh Library plugin there)
     val drop = Drop(this) // Drop: one conversation with every device (shared/drop.js)
     val unlock = Unlock(this) // Biometric unlock: this phone's fingerprint unlocks a Full KVM computer (off until turned on)
     val mesh = MeshMgr(this) // the whole mesh's computers on Overview (shared/mesh-view.js, read only): asks only while shown
@@ -147,12 +148,13 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // shown and its features hear nothing from the computer.
     val modulesAtStart: Set<String> = Modules.off(store)
     fun moduleOn(id: String) = id in Modules.FIXED || id !in modulesAtStart
-    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog, pcPerf, wakePc)
+    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, library, deck, tether, phoneNet, drop, unlock, debugLog, pcPerf, wakePc)
         .filter { f ->
             when (f) {
                 clip, fclip -> moduleOn("clipboard")
                 notifs -> moduleOn("notifications")
                 rezume -> moduleOn("rezume")
+                library -> moduleOn("library")
                 drop -> moduleOn("drop")
                 remote -> moduleOn("remote")
                 pcMedia, nowPlaying -> moduleOn("media")

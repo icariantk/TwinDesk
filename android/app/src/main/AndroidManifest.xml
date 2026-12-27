@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" /> <!-- the sound capture without wireless debugging (Sound.kt): Android asks it for any capture -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -270,6 +271,11 @@
             android:name=".TwinService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+        <!-- The library's music played on this phone, with the screen off too (LibraryPlayer.kt) -->
+        <service
+            android:name=".LibraryService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <!-- Connect with Android (Peer.kt, PeerScreen.kt, PeerUi.kt): this screen to another phone, its screen here, its Messages, Photos and Files -->
         <service
