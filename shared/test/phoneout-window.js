@@ -19,7 +19,15 @@ const path = require('path');
 const { fileURLToPath } = require('url');
 const P = require('../protocol.js');
 const { PhoneHub } = require('../phonehub.js');
+const Hooks = require('../app-hooks.js');
 const T = P.T;
+// Photos and Phone Files are plugins here: their window scripts load as in the app, and they ask the phone and hear its
+// answers through the plugin (here: straight). Dragging out and videos are the hub's, as long as those plugins run.
+const PLUGINS = JSON.stringify(['photos', 'phone-files'].map((id) => ({ id, ui: require(`../plugins/${id}/twindesk-plugin.json`).ui, page: false })));
+const ANSWERS = { photos: [T.MEDIA_LIST, T.MEDIA_THUMB, T.MEDIA_VIEW, T.MEDIA_DELETE, T.MEDIA_ALBUMS], 'phone-files': [T.FS_LIST, T.FS_DONE] };
+let run = true, theReceiver = null;
+Hooks.serve('phoneLink', { receiver: () => theReceiver });
+for (const h of ['phonePhotos', 'phoneFiles']) Hooks.provide(h, 'test', () => run);
 const ROOT = path.resolve(__dirname, '../..');
 const PLATFORM = process.env.TWINDESK_PLATFORM === 'linux' ? 'linux' : 'windows';
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'twindesk-phoneout-'));
@@ -66,7 +74,8 @@ async function page(mode, phoneOs) {
     }
   } });
   const receiver = { expectBackup: (b, to, on) => expected.set(b, { to, on }), stopBatch: (b) => expected.delete(b), progress: () => ({ got: 3, total: 10 }), recentOf: () => [] };
-  const hub = new PhoneHub({ server, getSettings: () => settings, save() {}, backup: { file: path.join(temp, 'none.json'), receiver: () => receiver } });
+  const hub = new PhoneHub({ server, getSettings: () => settings, save() {} });
+  theReceiver = receiver;
   const saved = path.join(temp, 'Saved.txt');
   fs.writeFileSync(saved, 'hello');
   const recent = [{ name: 'Saved.txt', path: saved, at: 5, ok: true, from: 'ph' }, { name: 'lost', path: '', at: 4, ok: false }];
@@ -76,7 +85,7 @@ async function page(mode, phoneOs) {
     clipboard: { ...settings.clipboard, history: [] }, camera: { on: false }, vcam: {}, pcScreen: { ...settings.pcScreen, mode: 'off', monitors: [], extendPx: [1920, 1080], mac: { accept: false }, vdd: { checked: true, installed: true } }, pcApps: {}, apps: { list: [] },
     terminal: { ...settings.terminal, server: {} }, files: { ...settings.files, received: '/tmp', recent, smb: {}, incoming: {}, drag: {}, clip: {} }, notifs: { ...settings.notifs, history: [], apps: [] },
     phone: { nearby: [{ ...conn, connected: true }], connected: { ...conn, rttMs: 4 }, assets: 1, settings: settings.phone, info: { battery: 65 }, bridge: { state: 'off', windows: [] }, ctl: { can: {} }, top: [] },
-    setup: { missing: [], show: false }, net: { ...settings.net, radio: 'on' }, web: { cfg: { ...settings.web }, devices: [] }, hub: hub.view, about: { app: { name: 'TwinDesk', version: '1' }, pc: {} }, updates: {},
+    setup: { missing: [], show: false }, net: { ...settings.net, radio: 'on' }, web: { cfg: { ...settings.web }, devices: [] }, hub: hub.view, plugins: { list: ['photos', 'phone-files', 'files'].map((id) => ({ id, name: id, running: true, enabled: true })), state: { photos: { shareSheet: false }, 'phone-files': { upload: true } } }, about: { app: { name: 'TwinDesk', version: '1' }, pc: {} }, updates: {},
   });
   const win = new BrowserWindow({ show: false, width: 1100, height: 850, webPreferences: { preload: path.join(dir, 'preload-app.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, offscreen: true, backgroundThrottling: false } });
   win.webContents.on('console-message', ({ message }) => { if (/Uncaught|render .*:|build .*:|hub .*:|Refused to|violates/.test(message) && !/remote method 'soundSpeakers'/.test(message)) errors.push(`${mode}: ${message}`); });
@@ -85,6 +94,8 @@ async function page(mode, phoneOs) {
   hub.on('change', push);
   hub.on('data', (m) => win.webContents.send('hub', m));
   hub.on('drag', (d) => win.webContents.startDrag(d));
+  for (const [id, list] of Object.entries(ANSWERS)) for (const t of list) server.on(`t:${t}`, (m) => win.isDestroyed() || win.webContents.send('plugin-event', { id, m }));
+  ipcMain.handle('plugin', (_e, a) => { if (a && a.do === 'call' && a.op === 'ask') server.sendToClient(a.args); return { ok: true, value: true }; });
   require(path.join(dir, 'ipc.js'))({
     settings, buildState: build, save() {}, push, onLanguage() {}, phone: { assetsView: () => ({}) }, phoneViews: {}, fileRecv: { recent },
     link: { peerOs: 'win' }, peerApps: { refresh() {} }, apps: { refresh() {} }, hub: Object.assign(() => hub, { bus: { onPeer() {}, on() {} } }), phoneHub: () => hub,
@@ -96,7 +107,7 @@ async function page(mode, phoneOs) {
   const press = async (sel) => { const p = await at(sel); mouse('mouseMove', p, false); mouse('mouseDown', p); await delay(30); for (const d of [4, 9, 15]) { mouse('mouseMove', { x: p.x + d, y: p.y }); await delay(20); } return p; };
   const names = (d) => (d.files || [d.file]).map((f) => path.basename(f));
   try {
-    await win.loadFile(path.join(dir, 'app.html'), { query: { language: 'en' } });
+    await win.loadFile(path.join(dir, 'app.html'), { query: { language: 'en', plugins: PLUGINS } });
     await until(() => read('!!UI.state'), 'the window');
     hub.started();
     const files = phoneOs === 'ios' ? { perm: 'ok', one: true } : { perm: 'ok', one: true, folders: true };
@@ -187,8 +198,9 @@ async function page(mode, phoneOs) {
     }
     mouse('mouseUp', p, false);
     await delay(60);
-    await hub.upload('', [drags[4].file]); // dropped back on the page
-    assert.ok(!asked.some((m) => m.t === T.FS_EXPECT), 'not sent back to the phone');
+    // The plugin off: nothing is fetched for its page.
+    run = false; const before = asked.length; hub.act({ do: 'out', a: 'drag', what: 'media', items: [{ id: 'i9', name: 'x.jpg', size: 1, at: 1 }] }); await delay(60);
+    assert.strictEqual(asked.length, before, 'its plugin is off'); run = true;
 
     // ---- Files › Recent ----
     win.webContents.send('go', 'files');
@@ -216,6 +228,13 @@ async function page(mode, phoneOs) {
 }
 
 app.whenReady().then(async () => {
+  if (!process.env.ONLY) { // each mode in a TwinDesk of its own
+    for (const ONLY of ['one', 'mesh']) {
+      const code = await new Promise((r) => require('child_process').spawn(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, ONLY } }).on('exit', r));
+      if (code) return app.exit(1);
+    }
+    return app.exit(0);
+  }
   if (process.env.ONLY !== 'mesh') await page(PLATFORM, 'android');
   if (process.env.ONLY !== 'one') await page(path.posix.join(PLATFORM, 'mesh'), 'ios');
   assert.deepStrictEqual(errors, []);
