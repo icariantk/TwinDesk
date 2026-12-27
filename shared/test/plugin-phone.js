@@ -119,6 +119,10 @@ exports.activate = (c) => {
   sent.length = 0; host.allow('board', 'ph', 'always');
   assert.strictEqual(got('pages')[0][1].pages.length, 1);
 
+  // a phone that says hello (it changed from Wi-Fi to the cable) hears what is on here; a computer isn't answered
+  sent.length = 0; for (const from of ['ph', 'pc']) bus.emit(M.T.HI, { t: M.T.HI, v: 1, pl: {} }, from);
+  assert.deepStrictEqual(sent.filter(([, m]) => m.t === M.T.HI).map(([to]) => to), ['ph']);
+
   // back after it was away; off
   up = ['pc']; peerEv.emit('closed', 'ph');
   up = ['pc', 'ph']; sent.length = 0; peerEv.emit('welcome', 'ph');

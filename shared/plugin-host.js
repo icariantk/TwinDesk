@@ -302,6 +302,9 @@ class PluginHost {
       this.peerStates.set(from, ps);
     } else this.peerStates.delete(from); // an older TwinDesk: no states
     this._peersChanged();
+    // A phone says it at each new session, also when it went from Wi-Fi to the cable, which is no new device here: it
+    // forgot what this computer has. (Computers aren't answered: they would answer each other for ever.)
+    if (this.net && ['android', 'ios'].includes(this.net.info(from).os)) this._sayHi(from);
   }
 
   // ---- devices and plugins: what works with which (shared/plugin-pairs.js) ----
