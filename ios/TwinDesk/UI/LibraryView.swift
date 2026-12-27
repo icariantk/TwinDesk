@@ -1,0 +1,502 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// The Library page (Library.swift), as Android's: search, songs, artists, albums, playlists, videos, folders, genres and
+// years of every computer; what plays at the foot, and over the page its player: the computer it plays on, its queue.
+import SwiftUI
+
+// One place in the library: what it lists, and how it's asked for.
+struct LibrarySpot: Equatable {
+    var tab: LibraryTab
+    var kind: String // songs, artist, album, genre, year, folders, lists
+    var title = "", sub = ""
+    var by: JSON = [:]
+    var dev = "", at = ""
+    static func == (a: LibrarySpot, b: LibrarySpot) -> Bool { a.tab == b.tab && a.kind == b.kind && a.title == b.title && a.sub == b.sub && a.dev == b.dev && a.at == b.at && NSDictionary(dictionary: a.by).isEqual(to: b.by) }
+
+    var films: Bool { by["video"] != nil }
+    var songs: Bool { kind == "songs" || (kind == "folders" && !dev.isEmpty) }
+    // The songs in it, as the computer finds them.
+    func query(_ q: String) -> JSON {
+        let place: JSON = kind == "folders" && !dev.isEmpty ? ["in": [dev, at]] : by
+        return ["q": q, "by": place]
+    }
+}
+
+enum LibraryTab: String, CaseIterable, Identifiable {
+    case songs, artist, album, lists, films, folders, genre, year
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .songs: return tr("Songs")
+        case .artist: return tr("Artists")
+        case .album: return tr("Albums")
+        case .lists: return tr("Playlists")
+        case .films: return tr("Videos")
+        case .folders: return tr("Folders")
+        case .genre: return tr("Genres")
+        case .year: return tr("Years")
+        }
+    }
+    var spot: LibrarySpot { self == .films ? LibrarySpot(tab: self, kind: "songs", title: title, by: ["video": 1]) : LibrarySpot(tab: self, kind: rawValue, title: title) }
+}
+
+private func songCount(_ n: Int) -> String { n == 1 ? tr("1 song") : tr("{count} songs", ["count": n.formatted(.number.locale(Locale(identifier: I18n.shared.lang)))]) }
+
+// What a spot shows: page after page, as it's scrolled.
+final class LibraryRows: ObservableObject {
+    static let page = 100
+    @Published private(set) var total = -1
+    @Published private(set) var why = ""
+    @Published private var pages: [Int: [JSON]] = [:]
+    private var asked = Set<Int>()
+    private var run = 0
+    private var spot = LibraryTab.songs.spot, q = ""
+    private var lib: Library { Core.shared.library }
+
+    // Another place, other words, or the library changed: what was there stays until the new comes.
+    func show(_ s: LibrarySpot, _ words: String, again: Bool) {
+        if !again { total = -1; pages = [:] }
+        run += 1; asked = []; why = ""; spot = s; q = words
+        need(0)
+    }
+    func at(_ i: Int) -> JSON? { let p = pages[i / Self.page] ?? []; return i % Self.page < p.count ? p[i % Self.page] : nil }
+    func need(_ n: Int) {
+        guard asked.insert(n).inserted else { return }
+        let mine = run
+        let first = n == 0
+        let got: (Any?, String?) -> Void = { [weak self] d, e in
+            guard let self = self, mine == self.run else { return }
+            guard let r = d as? JSON else { self.why = e ?? "?"; self.asked.remove(n); return }
+            if first { self.pages = [:] }
+            self.why = ""; self.pages[n] = r["rows"] as? [JSON] ?? []; self.total = r.int("total")
+        }
+        var o: JSON = ["q": q, "at": n * Self.page, "n": Self.page]
+        switch spot.kind {
+        case "artist", "album", "genre", "year":
+            o["kind"] = spot.kind; o["by"] = spot.by
+            lib.lib("groups", [o], got)
+        case "songs":
+            o["by"] = spot.by
+            lib.lib("list", [o], got)
+        case "folders": folders(mine)
+        default: whole(lib.lists.filter { q.isEmpty || $0.name.localizedCaseInsensitiveContains(q) }.map { ["id": $0.id, "name": $0.name, "n": $0.n] })
+        }
+    }
+    private func whole(_ l: [JSON]) {
+        pages = [:]
+        for k in 0..<max(1, (l.count + Self.page - 1) / Self.page) { pages[k] = Array(l.dropFirst(k * Self.page).prefix(Self.page)); asked.insert(k) }
+        total = l.count
+    }
+    private func folders(_ mine: Int) {
+        let s = spot, words = q
+        lib.lib("tree", [s.dev, s.at]) { [weak self] d, e in
+            guard let self = self, mine == self.run else { return }
+            guard let r = d as? JSON else { self.why = e ?? "?"; self.asked = []; return }
+            let dirs = (r["rows"] as? [JSON] ?? []).map { x -> JSON in var y = x; if s.dev.isEmpty { y["name"] = self.lib.name(of: x.str("dev", max: 200)) }; return y }
+                .filter { words.isEmpty || $0.str("name").localizedCaseInsensitiveContains(words) }
+            if s.dev.isEmpty { return self.whole(dirs) }
+            self.lib.lib("list", [["q": words, "at": 0, "n": 500, "by": ["in": [s.dev, s.at]]] as JSON]) { [weak self] d, _ in
+                guard let self = self, mine == self.run else { return }
+                self.whole(dirs + ((d as? JSON)?["rows"] as? [JSON] ?? []))
+            }
+        }
+    }
+}
+
+struct LibraryView: View {
+    @EnvironmentObject var core: Core
+    // Kept while the app runs: coming back to the page finds it as it was.
+    private final class Place: ObservableObject { static let shared = Place(); @Published var trail = [LibraryTab.songs.spot]; @Published var words = [""] }
+    @ObservedObject private var place = Place.shared
+    @StateObject private var rows = LibraryRows()
+    @State private var player = false
+    @State private var adding: Library.Song?
+
+    private var spot: LibrarySpot { place.trail.last ?? LibraryTab.songs.spot }
+    private var words: Binding<String> { Binding(get: { place.words.last ?? "" }, set: { if !place.words.isEmpty { place.words[place.words.count - 1] = $0 } }) }
+
+    var body: some View {
+        let _ = core.tick
+        let lib = core.library
+        Group {
+            if lib.ready { list(lib) } else {
+                PageScroll(title: tr("Library")) {
+                    if !core.connected { NeedsComputer(what: tr("Library")) }
+                    HStack(spacing: 14) {
+                        FeatureIcon(symbol: Page.library.icon, color: Page.library.color, size: 34)
+                        Text(!core.connected ? tr("The music and videos of all your computers.")
+                             : lib.old ? tr("Update the Mesh Library plugin on {name} to use it from this phone.", ["name": core.host?.name ?? tr("the computer")])
+                             : tr("Turn on the Mesh Library plugin on {name}, under Plugins.", ["name": core.host?.name ?? tr("the computer")]))
+                            .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .glassCard()
+                }
+            }
+        }
+        .onAppear { lib.page(true) }
+        .onDisappear { lib.page(false) }
+    }
+
+    private func list(_ lib: Library) -> some View {
+        let deep = place.trail.count > 1
+        return List {
+            head(lib)
+                .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            if rows.total == 0 || (rows.total < 0 && !rows.why.isEmpty) {
+                Text(!rows.why.isEmpty ? rows.why : words.wrappedValue.isEmpty ? tr("Nothing here yet") : tr("Nothing found"))
+                    .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 60)
+                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            } else if rows.total < 0 {
+                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 60).listRowSeparator(.hidden).listRowBackground(Color.clear)
+            }
+            ForEach(0..<max(0, rows.total), id: \.self) { i in
+                row(lib, i).listRowBackground(Color.clear).onAppear { rows.need(i / LibraryRows.page) }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.immediately)
+        .background(Backdrop())
+        .navigationTitle(deep ? spot.title : tr("Library"))
+        .navigationBarTitleDisplayMode(deep ? .inline : .large)
+        .navigationBarBackButtonHidden(deep)
+        .toolbar { if deep { ToolbarItem(placement: .navigationBarLeading) { Button(action: back) { Label(tr("Back"), systemImage: "chevron.backward") } } } }
+        .searchable(text: words, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Search"))
+        .autocorrectionDisabled()
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 8) {
+                if !lib.word.isEmpty { Text(lib.word).font(.footnote).padding(.horizontal, 14).padding(.vertical, 8).background(.regularMaterial, in: Capsule()) }
+                if let p = lib.player { LibraryNowBar(p: p) { player = true } }
+            }
+            .padding(.horizontal, 12).padding(.bottom, 8)
+        }
+        .onAppear { rows.show(spot, words.wrappedValue, again: rows.total >= 0) }
+        .onChange(of: place.trail) { _ in rows.show(spot, words.wrappedValue, again: false) }
+        .onChange(of: lib.rev) { _ in rows.show(spot, words.wrappedValue, again: true) }
+        // Typed: a moment later, not at every letter.
+        .task(id: words.wrappedValue) { let w = words.wrappedValue; try? await Task.sleep(nanoseconds: 250_000_000); if !Task.isCancelled, w != searched { searched = w; rows.show(spot, w, again: true) } }
+        .sheet(isPresented: $player) { LibraryPlayerView().environmentObject(core).presentationDetents([.large]) }
+        .sheet(item: Binding(get: { adding.map { Adding(song: $0) } }, set: { adding = $0?.song })) { a in LibraryAddTo(song: a.song).environmentObject(core).presentationDetents([.medium, .large]) }
+    }
+    @State private var searched = ""
+    private struct Adding: Identifiable { let song: Library.Song; var id: String { song.id } }
+
+    private func back() { place.trail.removeLast(); place.words.removeLast(); searched = words.wrappedValue }
+    private func go(_ s: LibrarySpot) { place.words.append(""); searched = ""; place.trail.append(s) }
+
+    @ViewBuilder private func head(_ lib: Library) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if place.trail.count == 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(LibraryTab.allCases) { t in
+                            let on = spot.tab == t
+                            Button { place.words = [words.wrappedValue]; place.trail = [t.spot] } label: {
+                                Text(t.title).font(.subheadline.weight(.medium)).padding(.horizontal, 14).padding(.vertical, 8)
+                                    .foregroundStyle(on ? Color.white : Color.primary)
+                                    .background(on ? AnyShapeStyle(TDColor.accent) : AnyShapeStyle(.quaternary), in: Capsule())
+                            }
+                            .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .padding(.horizontal, -16)
+            } else { // also while a search is open, when iOS shows no Back
+                Button(action: back) { Label(spot.title, systemImage: "chevron.backward").font(.headline).lineLimit(1) }.buttonStyle(.plain).foregroundStyle(TDColor.accent).accessibilityHint(tr("Back"))
+            }
+            if rows.total > 0 {
+                HStack(spacing: 10) {
+                    Text([spot.sub, spot.kind == "songs" && !spot.films ? songCount(rows.total) : rows.total.formatted()].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if spot.songs && !spot.films {
+                        Button(tr("Shuffle")) { lib.play(spot.query(words.wrappedValue), mix: true) }.buttonStyle(.bordered)
+                        Button(tr("Play")) { lib.play(spot.query(words.wrappedValue)) }.buttonStyle(.borderedProminent)
+                    }
+                }
+                .buttonBorderShape(.capsule).font(.subheadline)
+            }
+        }
+    }
+
+    @ViewBuilder private func row(_ lib: Library, _ i: Int) -> some View {
+        if let r = rows.at(i) {
+            if r["i"] != nil { song(lib, Library.Song(r), i) } else { group(lib, r) }
+        } else { Color.clear.frame(height: 48) }
+    }
+
+    private func song(_ lib: Library, _ s: Library.Song, _ i: Int) -> some View {
+        let now = lib.player?.id == s.id
+        return HStack(spacing: 12) {
+            Button {
+                if s.on && !s.bad { lib.play(spot.query(words.wrappedValue), from: s.id, at: spot.kind == "songs" ? i : nil) }
+                else { lib.said(s.bad ? tr("This file is damaged.") : tr("The computer that has it is off.")) }
+            } label: {
+                HStack(spacing: 12) {
+                    if spot.by["album"] != nil && !s.film { Text(s.track > 0 ? "\(s.track)" : "").font(.subheadline).foregroundStyle(.secondary).frame(width: 30) }
+                    else { LibraryCover(id: s.pic && s.on ? s.id : "", symbol: s.film ? "film" : "music.note", size: 46) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.title).foregroundStyle(now ? TDColor.accent : Color.primary).fontWeight(now ? .semibold : .regular).lineLimit(1)
+                        Text(s.who.isEmpty ? (s.film ? tr("Video") : tr("Unknown artist")) : s.who).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    if s.length > 0 { Text(Library.time(s.length)).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Menu {
+                Button { lib.add(s.id, next: true) } label: { Label(tr("Play next"), systemImage: "text.insert") }
+                Button { lib.add(s.id, next: false) } label: { Label(tr("Add to the queue"), systemImage: "text.append") }
+                Button { adding = s } label: { Label(tr("Add to a playlist"), systemImage: "music.note.list") }
+            } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 36, height: 44).contentShape(Rectangle()) }
+                .accessibilityLabel(tr("More"))
+        }
+        .opacity(s.on && !s.bad ? 1 : 0.5)
+    }
+
+    private func group(_ lib: Library, _ r: JSON) -> some View {
+        let name = r.str("name", max: 200), n = r.int("n"), kind = spot.kind
+        let sub: String
+        switch kind {
+        case "album": sub = [r.str("who", max: 200), r.int("y") > 0 ? "\(r.int("y"))" : "", songCount(n)].filter { !$0.isEmpty }.joined(separator: " · ")
+        case "folders", "lists": sub = n.formatted()
+        default: sub = songCount(n)
+        }
+        let sign = ["folders": spot.dev.isEmpty ? "desktopcomputer" : "folder", "lists": "music.note.list", "artist": "person"][kind] ?? "music.note"
+        return Button {
+            var s = LibrarySpot(tab: spot.tab, kind: "songs", title: name)
+            switch kind {
+            case "folders":
+                s.kind = "folders"
+                if spot.dev.isEmpty { s.dev = r.str("dev", max: 200) } else { s.dev = spot.dev; s.at = spot.at.isEmpty ? name : "\(spot.at)/\(name)" }
+            case "lists": s.by = ["list": r.str("id", max: 80)]
+            default:
+                s.by = [kind: r["k"] ?? ""]
+                if kind == "album" { s.sub = r.str("who", max: 200) }
+            }
+            go(s)
+        } label: {
+            HStack(spacing: 12) {
+                LibraryCover(id: r.str("c", max: 40), symbol: sign, size: 46)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).lineLimit(1)
+                    Text(sub).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// A song's cover, or a sign for it. Asked for when it's first seen.
+struct LibraryCover: View {
+    @EnvironmentObject var core: Core
+    let id: String, symbol: String
+    var size: CGFloat? = nil // nil: as big as there is room
+    var big = false
+
+    var body: some View {
+        let _ = core.tick
+        ZStack {
+            RoundedRectangle(cornerRadius: big ? 20 : 9).fill(.quaternary)
+            if !id.isEmpty, let i = core.library.picture(id, big: big) { Color.clear.overlay { Image(uiImage: i).resizable().scaledToFill() }.clipShape(RoundedRectangle(cornerRadius: big ? 20 : 9)) }
+            else { Image(systemName: symbol).font(big ? .system(size: 64) : .body).foregroundStyle(.secondary) }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+        .task(id: "\(id)\(core.library.ready)") { core.library.want(id, big: big) }
+    }
+}
+
+// What plays, at the page's foot.
+private struct LibraryNowBar: View {
+    @EnvironmentObject var core: Core
+    let p: Library.Player
+    let onOpen: () -> Void
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onOpen) {
+                HStack(spacing: 12) {
+                    LibraryCover(id: p.song?.pic == true ? p.song!.id : "", symbol: p.song?.film == true ? "film" : "music.note", size: 42)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(p.song?.title ?? tr("Nothing playing")).font(.subheadline.weight(.medium)).lineLimit(1)
+                        Text([p.name, p.song?.who ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityHint(tr("Open the player"))
+            Button { core.library.ctl("toggle") } label: { Image(systemName: p.playing ? "pause.fill" : "play.fill").font(.title3).frame(width: 40, height: 44) }
+                .accessibilityLabel(p.playing ? tr("Pause") : tr("Play")).disabled(p.id.isEmpty)
+            Button { core.library.ctl("next") } label: { Image(systemName: "forward.fill").frame(width: 36, height: 44) }
+                .accessibilityLabel(tr("Next")).disabled(p.id.isEmpty)
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, 8).padding(.trailing, 6).padding(.vertical, 6)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+private struct LibraryPlayerView: View {
+    @EnvironmentObject var core: Core
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var tall
+    @State private var queue = false
+    @State private var held: Double? // while the finger is on it
+    @State private var volume: Double?
+    @State private var to: Library.Player?
+
+    var body: some View {
+        let _ = core.tick
+        let lib = core.library
+        NavigationStack {
+            Group {
+                if let p = lib.player {
+                    if tall == .compact { HStack(spacing: 24) { showing(p); ScrollView { controls(p) } } } // held sideways: the picture beside the buttons
+                    else { VStack(spacing: 18) { showing(p); controls(p) } }
+                } else { Text(tr("Nothing playing")).foregroundStyle(.secondary) }
+            }
+            .padding(.horizontal, 24).padding(.bottom, 16)
+            .frame(maxWidth: 620)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) { Button { dismiss() } label: { Image(systemName: "chevron.down") }.accessibilityLabel(tr("Back")) }
+                ToolbarItem(placement: .principal) { playOn(lib) }
+                ToolbarItem(placement: .navigationBarTrailing) { Button { queue.toggle() } label: { Image(systemName: "list.bullet").foregroundStyle(queue ? TDColor.accent : Color.primary) }.accessibilityLabel(tr("Queue")) }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            // Another one picked while something plays: move it, or only control that one.
+            .confirmationDialog(to.map { tr("Play on {name}", ["name": $0.name]) } ?? "", isPresented: Binding(get: { to != nil }, set: { if !$0 { to = nil } }), titleVisibility: .visible, presenting: to) { x in
+                Button(tr("Move it")) { lib.move(to: x.dev) }
+                Button(tr("Leave it there")) { lib.pick(x.dev) }
+                Button(tr("Cancel"), role: .cancel) {}
+            } message: { _ in Text(tr("“{song}” is playing on {name}.", ["song": lib.player?.song?.title ?? "", "name": lib.player?.name ?? ""])) }
+        }
+    }
+
+    private func playOn(_ lib: Library) -> some View {
+        Menu {
+            ForEach(lib.players, id: \.dev) { x in
+                Button {
+                    guard let p = lib.player, x.dev != p.dev else { return }
+                    if p.playing { to = x } else { lib.pick(x.dev) }
+                } label: {
+                    if x.dev == lib.player?.dev { Label(x.name, systemImage: "checkmark") } else if x.playing { Label(x.name, systemImage: "speaker.wave.2") } else { Text(x.name) }
+                }
+            }
+        } label: { Label(lib.player?.name ?? "", systemImage: "desktopcomputer").labelStyle(.titleAndIcon).font(.subheadline.weight(.medium)).lineLimit(1) }
+            .accessibilityLabel(tr("Play on"))
+            .accessibilityValue(lib.player?.name ?? "")
+    }
+
+    @ViewBuilder private func showing(_ p: Library.Player) -> some View {
+        if queue { LibraryQueue(p: p) }
+        else {
+            LibraryCover(id: p.song?.pic == true ? p.song!.id : "", symbol: p.song?.film == true ? "film" : "music.note", big: true)
+                .aspectRatio(p.song?.film == true ? 16 / 9 : 1, contentMode: .fit).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func controls(_ p: Library.Player) -> some View {
+        let lib = core.library, has = !p.id.isEmpty
+        return VStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(p.song?.title ?? tr("Nothing playing")).font(.title3.bold()).lineLimit(1)
+                Text(p.note.isEmpty ? [p.song?.who ?? "", p.song?.album ?? ""].filter { !$0.isEmpty }.joined(separator: " · ") : p.note)
+                    .font(.subheadline).foregroundStyle(p.note.isEmpty ? Color.secondary : TDColor.bad).lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                let len = max(1, p.length), now = held ?? min(p.pos, len)
+                VStack(spacing: 2) {
+                    Slider(value: Binding(get: { now }, set: { held = $0 }), in: 0...len) { on in if !on, let h = held { lib.ctl("seek", ["to": h]); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { held = nil } } }
+                        .disabled(!has || p.length <= 0)
+                    HStack { Text(Library.time(now)); Spacer(); Text(p.length > 0 ? Library.time(p.length) : "") }.font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+            HStack {
+                sign("shuffle", tr("Shuffle"), .body, p.mix) { lib.ctl("mix", ["on": !p.mix]) }
+                Spacer()
+                sign("backward.fill", tr("Previous"), .title2) { lib.ctl("prev") }
+                Spacer()
+                sign(p.playing ? "pause.circle.fill" : "play.circle.fill", p.playing ? tr("Pause") : tr("Play"), .system(size: 68), true) { lib.ctl("toggle") }
+                Spacer()
+                sign("forward.fill", tr("Next"), .title2) { lib.ctl("next") }
+                Spacer()
+                sign(p.rep == "one" ? "repeat.1" : "repeat", p.rep == "all" ? tr("Repeating all") : p.rep == "one" ? tr("Repeating this song") : tr("Repeat"), .body, p.rep != "off") { lib.ctl("rep", ["how": ["off": "all", "all": "one"][p.rep] ?? "off"]) }
+            }
+            .disabled(!has)
+            HStack(spacing: 10) {
+                Image(systemName: "speaker.fill").foregroundStyle(.secondary)
+                Slider(value: Binding(get: { volume ?? Double(p.volume) }, set: { volume = $0 }), in: 0...100) { on in if !on, let v = volume { lib.ctl("vol", ["to": Int(v.rounded())]); DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { volume = nil } } }
+                    .accessibilityLabel(tr("Volume"))
+                Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary)
+            }
+            if !lib.word.isEmpty { Text(lib.word).font(.footnote).foregroundStyle(.secondary) }
+        }
+    }
+    private func sign(_ symbol: String, _ label: String, _ font: Font, _ on: Bool = false, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) { Image(systemName: symbol).font(font).foregroundStyle(on ? TDColor.accent : Color.primary).frame(minWidth: 44, minHeight: 44) }.buttonStyle(.plain).accessibilityLabel(label)
+    }
+}
+
+private struct LibraryQueue: View {
+    @EnvironmentObject var core: Core
+    let p: Library.Player
+    @State private var from = 0
+    @State private var rows: [JSON] = []
+    var body: some View {
+        List {
+            ForEach(Array(rows.enumerated()), id: \.offset) { k, r in
+                let s = Library.Song(r), at = from + k
+                Button { if at != p.index { core.library.ctl("go", ["to": at]) } } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(s.title).foregroundStyle(at == p.index ? TDColor.accent : Color.primary).fontWeight(at == p.index ? .semibold : .regular).lineLimit(1)
+                            Text(s.who).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        if s.length > 0 { Text(Library.time(s.length)).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).listRowBackground(Color.clear)
+            }
+        }
+        .listStyle(.plain).scrollContentBackground(.hidden)
+        .task(id: "\(p.dev) \(p.queue) \(p.index) \(p.count)") {
+            let at = max(0, p.index - 2)
+            core.library.ask("queue", ["dev": p.dev, "at": at]) { d, _ in if let d = d as? JSON { rows = d["rows"] as? [JSON] ?? []; from = d.int("at") } }
+        }
+    }
+}
+
+private struct LibraryAddTo: View {
+    @EnvironmentObject var core: Core
+    @Environment(\.dismiss) private var dismiss
+    let song: Library.Song
+    @State private var name = ""
+    var body: some View {
+        let lib = core.library
+        let done: (Any?, String?) -> Void = { _, e in lib.said(e ?? tr("Added to the playlist")); dismiss() }
+        NavigationStack {
+            List {
+                Section {
+                    HStack {
+                        TextField(tr("New playlist"), text: $name)
+                        Button(tr("Create")) { lib.lib("listNew", [String(name.trimmingCharacters(in: .whitespaces).prefix(100)), [song.id]], done) }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+                if !lib.lists.isEmpty {
+                    Section { ForEach(lib.lists) { l in Button { lib.lib("listAdd", [l.id, [song.id]], done) } label: { HStack { Text(l.name).foregroundStyle(.primary); Spacer(); Text(l.n.formatted()).foregroundStyle(.secondary) } } } }
+                }
+            }
+            .navigationTitle(tr("Add to a playlist")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } } }
+        }
+    }
+}
