@@ -1371,5 +1371,12 @@
   "Try again": "නැවත උත්සාහ කරන්න",
   "Converted while you watch": "නරඹන අතරතුර පරිවර්තනය වේ",
   "Subtitles": "උපසිරැසි",
-  "None": "කිසිවක් නැත"
+  "None": "කිසිවක් නැත",
+  "1 video": "වීඩියෝ 1",
+  "{count} videos": "වීඩියෝ {count}",
+  "As it is": "ඇති පරිදිම",
+  "Smaller (720p)": "කුඩා (720p)",
+  "Smaller": "කුඩා",
+  "Converted": "පරිවර්තනය කළ",
+  "The computer that has it needs ffmpeg for this.": "එය ඇති පරිගණකයට මේ සඳහා ffmpeg අවශ්‍යයි."
 }

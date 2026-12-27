@@ -1371,5 +1371,12 @@
   "Try again": "重試",
   "Converted while you watch": "邊看邊轉換",
   "Subtitles": "字幕",
-  "None": "無"
+  "None": "無",
+  "1 video": "1 部影片",
+  "{count} videos": "{count} 部影片",
+  "As it is": "原樣",
+  "Smaller (720p)": "較小 (720p)",
+  "Smaller": "較小",
+  "Converted": "已轉換",
+  "The computer that has it needs ffmpeg for this.": "存有它的電腦需要 ffmpeg。"
 }

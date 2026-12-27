@@ -1371,5 +1371,12 @@
   "Try again": "Tekrar dene",
   "Converted while you watch": "İzlerken dönüştürülüyor",
   "Subtitles": "Altyazılar",
-  "None": "Yok"
+  "None": "Yok",
+  "1 video": "1 video",
+  "{count} videos": "{count} video",
+  "As it is": "Olduğu gibi",
+  "Smaller (720p)": "Daha küçük (720p)",
+  "Smaller": "Daha küçük",
+  "Converted": "Dönüştürülmüş",
+  "The computer that has it needs ffmpeg for this.": "Dosyanın bulunduğu bilgisayarda bunun için ffmpeg gerekir."
 }

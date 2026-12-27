@@ -45,6 +45,7 @@ final class LibraryFilm {
     private var tries = 0, run = 0
     private var closed = false, finished = false
     private var cues: LibraryCues?
+    private let here: Bool // downloaded: nothing is asked of a computer
 
     static let hevc = VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)
     private static let files = ["mp4": "public.mpeg-4", "m4v": "com.apple.m4v-video", "mov": "com.apple.quicktime-movie", "3gp": "public.3gpp"] // what iOS' player opens
@@ -58,7 +59,7 @@ final class LibraryFilm {
         let picture = codec == "h264" ? ["yuv420p", "yuvj420p"].contains(pix) : codec == "hevc" ? hevc && ["yuv420p", "yuv420p10le"].contains(pix) : false
         return picture && (sound.isEmpty || sounds.contains(sound))
     }
-    private static func tracks(_ o: JSON, _ k: String) -> [Track] {
+    static func tracks(_ o: JSON, _ k: String) -> [Track] {
         (o[k] as? [JSON] ?? []).enumerated().map { i, x in
             let lang = x.str("lang", max: 12), said = lang.isEmpty ? "" : Locale(identifier: I18n.shared.lang).localizedString(forLanguageCode: lang)?.localizedCapitalized ?? lang
             let name = [said, x.str("title", max: 80)].filter { !$0.isEmpty }.joined(separator: " · ")
@@ -67,7 +68,17 @@ final class LibraryFilm {
     }
 
     init(_ core: Core, _ lib: Library, _ id: String, from: Double?, play: Bool, level: Float, _ on: Events) {
-        self.core = core; self.lib = lib; self.id = id; self.from = from; playing = play; self.level = level; self.on = on
+        self.core = core; self.lib = lib; self.id = id; self.from = from; playing = play; self.level = level; self.on = on; here = lib.down.has(id)
+        if here {
+            let u = lib.down.about(id), at = lib.down.shelf.row(id)?.num("at") ?? 0
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, !self.closed else { return }
+                guard let b = try? Data(contentsOf: u), var o = (try? JSONSerialization.jsonObject(with: b)) as? JSON else { return on.failed("") }
+                o["at"] = at
+                self.know(o)
+            }
+            return
+        }
         lib.ask("film", ["id": id], wait: 45) { [weak self] d, e in
             guard let self = self, !self.closed else { return }
             guard let o = d as? JSON else { return on.failed(e == "unknown" ? tr("Update the Mesh Library plugin on {name} to use it from this phone.", ["name": core.host?.name ?? ""]) : e ?? "") }
@@ -80,7 +91,7 @@ final class LibraryFilm {
         let a = o.str("aud", max: 12), s = o.str("sub", max: 12) // the languages chosen last, on any film
         audioAt = (a.isEmpty ? nil : audio.firstIndex { $0.lang == a }) ?? o.int("first")
         let was = from ?? o.num("at")
-        direct = Self.plays(o.obj("raw") ?? [:], audioAt)
+        direct = here || Self.plays(o.obj("raw") ?? [:], audioAt)
         NSLog("TwinDesk: film: %@ direct %d", String(describing: o["raw"] ?? ""), direct ? 1 : 0)
         start(was)
         if !s.isEmpty, s != "-", let t = subs.first(where: { $0.lang == s }) { subtitle(t.key) }
@@ -98,8 +109,10 @@ final class LibraryFilm {
         guard let o = info else { return }
         if direct {
             let raw = o.obj("raw") ?? [:]
-            let f = LibraryFilmFile(id, Self.files[raw.str("x", max: 10)] ?? "public.mpeg-4", lib, waits: { [weak self] in self?.waits() ?? "" })
-            put(FilmDirect(f, at: at, audio: audio.count > 1 ? audioAt : nil, of: audio.count,
+            let kept = here ? link(raw.str("x", max: 10)) : nil
+            if here, kept == nil { return on.failed("") }
+            let f = here ? nil : LibraryFilmFile(id, Self.files[raw.str("x", max: 10)] ?? "public.mpeg-4", lib, waits: { [weak self] in self?.waits() ?? "" })
+            put(FilmDirect(f, kept, at: at, audio: audio.count > 1 ? audioAt : nil, of: audio.count,
                 changed: { [weak self] in if still(), let s = self { if s.length <= 0, let d = s.engine as? FilmDirect { s.length = d.length }; if s.engine?.ready == true { s.tries = 0 }; s.on.changed() } },
                 ended: { [weak self] in if still() { self?.over() } },
                 broke: { [weak self] why in if still() { self?.broke(why) } }))
@@ -165,7 +178,7 @@ final class LibraryFilm {
         guard n != audioAt, audio.indices.contains(n), let o = info else { return }
         let at = pos
         audioAt = n
-        direct = Self.plays(o.obj("raw") ?? [:], n) && direct
+        direct = here || (Self.plays(o.obj("raw") ?? [:], n) && direct)
         if direct, let d = engine as? FilmDirect { d.sound(n) } else { start(at) }
         on.changed()
     }
@@ -173,16 +186,27 @@ final class LibraryFilm {
         sub = k; cues = nil
         on.changed()
         guard !k.isEmpty, let o = info else { return }
+        if here { cues = (o.obj("texts")?[k] as? String).map(LibraryCues.init); return }
         lib.ask("sub", ["from": o.str("from", max: 80), "id": id, "k": k], wait: 120) { [weak self] d, e in
             guard let self = self, !self.closed, self.sub == k else { return }
-            guard let z = Data(base64Encoded: (d as? JSON)?["z"] as? String ?? ""), z.count > 18 else { return self.lib.said(e ?? "?") }
+            guard let z = (d as? JSON)?["z"] as? String, !z.isEmpty else { return self.lib.said(e ?? "?") }
             DispatchQueue.global(qos: .userInitiated).async {
-                // gzip as Node writes it: ten bytes, what's packed, eight bytes.
-                let t = (try? (Data(z.dropFirst(10).dropLast(8)) as NSData).decompressed(using: .zlib)) as Data?
-                let c = LibraryCues(String(decoding: (t ?? Data()).prefix(5_000_000), as: UTF8.self))
+                let c = LibraryCues(Self.unzip(z))
                 DispatchQueue.main.async { if !self.closed, self.sub == k { self.cues = c } }
             }
         }
+    }
+    // gzip as Node writes it, in base64: ten bytes, what's packed, eight bytes.
+    static func unzip(_ s: String) -> String {
+        guard let z = Data(base64Encoded: s), z.count > 18 else { return "" }
+        let t = (try? (Data(z.dropFirst(10).dropLast(8)) as NSData).decompressed(using: .zlib)) as Data?
+        return String(decoding: (t ?? Data()).prefix(5_000_000), as: UTF8.self)
+    }
+    // iOS tells a file's kind by its name: another name for the one that is kept.
+    private func link(_ x: String) -> URL? {
+        let fm = FileManager.default, to = fm.temporaryDirectory.appendingPathComponent("library-film." + (Self.files[x] == nil ? "mp4" : x))
+        try? fm.removeItem(at: to)
+        return (try? fm.linkItem(at: lib.down.file(id), to: to)).map { to }
     }
     // Back on the screen: what converts may have lost its place there.
     func back() { if let m = engine as? LibraryMade, m.lost { start(pos) } }
@@ -193,6 +217,7 @@ final class LibraryFilm {
     private func seen(_ at: Double) {
         guard info != nil, length > 0 else { return }
         noted = Date()
+        if here { lib.down.watched(id, at, length); if !lib.ready { return } }
         lib.ask("watched", ["id": id, "at": at, "len": length])
     }
     func close() {
@@ -220,7 +245,7 @@ final class FilmScreen: UIView {
 
 final class FilmDirect: FilmPlayer {
     private let player: AVPlayer, item: AVPlayerItem, asset: AVURLAsset
-    private let file: LibraryFilmFile
+    private let file: LibraryFilmFile? // nil: a file of this iPhone
     private let screen = AVPlayerLayer()
     private var watch: [NSKeyValueObservation] = [], ends: [NSObjectProtocol] = []
     private var at: Double, playing = false, open = false, stalled = false, closed = false
@@ -229,10 +254,10 @@ final class FilmDirect: FilmPlayer {
     private let sounds: Int
     private let changed: () -> Void, broke: (String) -> Void
 
-    init(_ f: LibraryFilmFile, at: Double, audio: Int?, of sounds: Int, changed: @escaping () -> Void, ended: @escaping () -> Void, broke: @escaping (String) -> Void) {
+    init(_ f: LibraryFilmFile?, _ kept: URL?, at: Double, audio: Int?, of sounds: Int, changed: @escaping () -> Void, ended: @escaping () -> Void, broke: @escaping (String) -> Void) {
         file = f; self.at = at; wanted = audio; self.sounds = sounds; self.changed = changed; self.broke = broke
-        asset = AVURLAsset(url: URL(string: "td-film://film/\(f.id)")!)
-        asset.resourceLoader.setDelegate(f, queue: .main)
+        asset = AVURLAsset(url: kept ?? URL(string: "td-film://film/\(f?.id ?? "")")!)
+        if let f = f { asset.resourceLoader.setDelegate(f, queue: .main) }
         item = AVPlayerItem(asset: asset)
         item.preferredForwardBufferDuration = 30
         player = AVPlayer(playerItem: item)
@@ -240,8 +265,8 @@ final class FilmDirect: FilmPlayer {
         player.preventsDisplaySleepDuringVideoPlayback = true
         screen.player = player
         screen.videoGravity = .resizeAspect
-        f.enough = { [weak self] in self.map { $0.ahead > 60 } ?? true }
-        f.broke = { [weak self] why in self?.fail(why) }
+        f?.enough = { [weak self] in self.map { $0.ahead > 60 } ?? true }
+        f?.broke = { [weak self] why in self?.fail(why) }
         watch = [
             item.observe(\.status) { [weak self] _, _ in DispatchQueue.main.async { self?.status() } },
             player.observe(\.timeControlStatus) { [weak self] p, _ in
@@ -307,7 +332,7 @@ final class FilmDirect: FilmPlayer {
         watch = []; for e in ends { NotificationCenter.default.removeObserver(e) }; ends = []
         player.pause(); player.replaceCurrentItem(with: nil); screen.player = nil
         screen.removeFromSuperlayer()
-        file.close()
+        file?.close()
     }
 }
 

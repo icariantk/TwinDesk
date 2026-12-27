@@ -1371,5 +1371,12 @@
   "Try again": "ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ",
   "Converted while you watch": "ਦੇਖਣ ਵੇਲੇ ਬਦਲਿਆ ਜਾ ਰਿਹਾ ਹੈ",
   "Subtitles": "ਉਪਸਿਰਲੇਖ",
-  "None": "ਕੋਈ ਨਹੀਂ"
+  "None": "ਕੋਈ ਨਹੀਂ",
+  "1 video": "1 ਵੀਡੀਓ",
+  "{count} videos": "{count} ਵੀਡੀਓ",
+  "As it is": "ਜਿਵੇਂ ਹੈ",
+  "Smaller (720p)": "ਛੋਟਾ (720p)",
+  "Smaller": "ਛੋਟਾ",
+  "Converted": "ਬਦਲਿਆ ਹੋਇਆ",
+  "The computer that has it needs ffmpeg for this.": "ਜਿਸ ਕੰਪਿਊਟਰ ਵਿੱਚ ਇਹ ਹੈ ਉਸਨੂੰ ਇਸ ਲਈ ffmpeg ਚਾਹੀਦਾ ਹੈ।"
 }
