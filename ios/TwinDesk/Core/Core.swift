@@ -36,6 +36,7 @@ final class Core: ObservableObject, LinkEvents {
     lazy var sound = PcSound(self)
     lazy var remote = Remote(self)
     lazy var media = PcMedia(self)
+    lazy var library = Library(self) // the music and videos of every computer (the Mesh Library plugin there)
     lazy var dev = DevCtl(self)
     lazy var smb = Smb(self)
     lazy var hub = Hub(self)
@@ -122,7 +123,7 @@ final class Core: ObservableObject, LinkEvents {
         discovery.onChange = { [unowned self] in self.refresh(); DispatchQueue.main.async { self.offBle(); self.ble.start() } }
         discovery.onInvite = { [unowned self] f in self.onInvite(f) }
         discovery.free = { [unowned self] in !self.link.connected && self.link.state != "connecting" && self.link.pair == nil && !self.peer.connected }
-        features = [sync, clip, notifs, signer, files, fclip, drive, info, capture, taskAlerts, mirror, pcApps, screen, sound, remote, media, dev, smb, hub, camera, usb, ble, shareIn, mic, deck, mesh, drop, unlock]
+        features = [sync, clip, notifs, signer, files, fclip, drive, info, capture, taskAlerts, mirror, pcApps, screen, sound, remote, media, library, dev, smb, hub, camera, usb, ble, shareIn, mic, deck, mesh, drop, unlock]
         link.bleRx = { [unowned self] in self.ble.lastDown }
     }
 
