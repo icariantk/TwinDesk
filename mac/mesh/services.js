@@ -33,6 +33,7 @@ const { Peer } = require('./peer');
 const { AudioSet } = require('./audioset');
 const store = require('./store');
 const P = require('../../shared/protocol.js');
+const Hooks = require('../../shared/app-hooks.js'); // an iPhone's call: the Calls plugin's window
 
 // hub: the mesh hub (hub.js) for the pooled features; mesh: the shared/mesh.js registry; selfName():
 // this Mac's name, sent with its notifications; consent: shared/consent.js, each device's own two-way switches.
@@ -227,6 +228,23 @@ function startServices({ server, getSettings, pushState, shown = () => true, onH
   for (const x of meshHub.sessions.list()) if (x.connected) appsUnit(x.id);
   const notifs = new Notifs({ bus: meshHub.bus, mesh, helper, getSettings: s, consent, saveSettings: () => store.saveSettings(s()), selfName });
   notifs.switchedOff = true; // until the Notifications plugin turns it on (Hooks 'notifs')
+  // An iPhone's own notifications, incoming calls, now-playing and battery over Bluetooth (ANCS, no app
+  // on the phone; shared/ancsmanager.js). The Mac has no central-role scan for phones, so the manager
+  // runs with a placeholder address and Ancs.swift finds an already-connected iPhone itself
+  // (retrieveConnectedPeripherals, no scanning). ancs.ready/closed give the real link state. Off by default.
+  const ancs = new (require('../../shared/ancsmanager.js').Ancs)({
+    helper, getSettings: s,
+    sinks: {
+      notif: (item) => notifs.showPhone(item, 'iPhone'),
+      call: () => ancsCalls.ring(),
+    },
+    onChange: pushState,
+    selfRetry: true, // Ancs.swift
+    save: (dev) => { const was = s().ancs.dev; if (was && was.addr === dev.addr && was.name === dev.name) return; s().ancs.dev = dev; store.saveSettings(s()); },
+  });
+  // Its calls in the call window: who, Answer and Decline (shared/ancscall.js).
+  const ancsCalls = new (require('../../shared/ancscall.js').AncsCalls)({ ancs, show: (h) => Hooks.call('iphoneCall', h), close: () => Hooks.call('iphoneCall', null) });
+  ancs.setDevice('00000000-0000-0000-0000-000000000000'); // placeholder: Ancs.swift self-discovers the iPhone
   // History › Keep history: the clipboard's and notifications' history kept, encrypted (shared/histkeeper.js).
   const history = new (require('../../shared/histkeeper.js').HistoryKeeper)({ dir: require('electron').app.getPath('userData'), clip: clipboard, notifs, changed: pushState });
   // Copy and paste files with the shortcuts, with every device (shared/fclip-mesh.js): a paste another
@@ -294,7 +312,7 @@ function startServices({ server, getSettings, pushState, shown = () => true, onH
       pcApps.applySettings();
     },
     ownSound,
-    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, drop, filesRelay, smb, apps, audio, audioPeer, pcView, pcApps, hub, fileSend, fileQueue, notifs, history, fileClip, appSend,
+    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, drop, filesRelay, smb, apps, audio, audioPeer, pcView, pcApps, hub, fileSend, fileQueue, notifs, history, fileClip, appSend, ancs,
     shutdown() {
       pcView.shutdown();
       pcApps.shutdown();

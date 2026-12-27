@@ -207,6 +207,7 @@ class PhoneHub extends EventEmitter {
         if (typeof r.callAudio === 'boolean') s.callAudio = r.callAudio; // Calls › Talk and listen here (the Calls plugin's sound)
         if (['auto', 'bt', 'link'].includes(r.callVia)) s.callVia = r.callVia; // Calls › Call sound through (the same)
         if (typeof r.callPause === 'boolean') s.callPause = r.callPause; // Calls › Pause what plays here (the Calls plugin, shared/plugins/calls/callpause.js)
+        if (typeof r.callRing === 'boolean') s.callRing = r.callRing; // Calls › Ring this computer (the Calls plugin's window)
         this.save();
         if (this.phone) this.policy();
         Hooks.emit('settings', 'hub');
@@ -221,7 +222,7 @@ class PhoneHub extends EventEmitter {
   get view() {
     const s = this.settings;
     return {
-      calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callPause: !!s.callPause, callVia: s.callVia || 'auto',
+      calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callRing: s.callRing !== false, callPause: !!s.callPause, callVia: s.callVia || 'auto',
       connected: !!this.phone, name: this.phone ? this.phone.name : '',
       supported: !!this.state, // the phone app answered (an older one doesn't know these)
       perm: this.state,

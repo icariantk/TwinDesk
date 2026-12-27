@@ -2,7 +2,7 @@
 // The small window for a phone call (the Calls plugin, ./main.js): who's calling with Answer and Decline, then the
 // time, Mute, End and where the sound is. Made when a call starts and closed a moment after it ends; never made
 // while Calls is off (the plugin isn't even loaded then).
-//   const w = callWin({electron, view() → {call, ended, muted, audio, phone}, act(r), open(tab), corner, language(),
+//   const w = callWin({electron, view() → {call, ended, muted, audio, phone, ring, ringOut}, act(r), open(tab), corner, language(),
 //                      quiet() → the call is one the phone's Do Not Disturb keeps silent: no window for it})
 //   w.update()    a call started, changed or ended, or its view changed
 //   w.close()     now
@@ -41,7 +41,7 @@ function callWin({ electron, view, act, open, corner = 'top', language = () => '
       ...place(), width: W, height: H, show: false, frame: false, resizable: false, minimizable: false, maximizable: false,
       fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, focusable: true, title: 'Call',
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#2a2a2c' : '#ffffff',
-      webPreferences: { preload: path.join(__dirname, 'preload-callpop.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+      webPreferences: { preload: path.join(__dirname, 'preload-callpop.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' }, // it rings (shared/callring.js)
     });
     win.setAlwaysOnTop(true, 'pop-up-menu');
     if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });

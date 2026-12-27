@@ -18,6 +18,7 @@
 //   phoneFiles() → true while the Phone Files plugin runs (hub.policy files: the phone offers its files)
 //   phoneTapped(what, …) → a phone window's tray took this answer, as it asked for it (shared/phonetray.js; there only while a
 //                     tray is open): the page that shares the phone's hub leaves it alone
+//   iphoneCall(h) an iPhone's call over Bluetooth (shared/ancscall.js) for the Calls plugin's window; null: over
 //   phoneCallNow() → the call going on (the Calls plugin's), or null: Multi-device keeps that phone while it lasts
 //   phoneBattery(what, …) → Notifications' battery and disconnect alerts hear the phones through the mains: ('begin', ctx),
 //                     ('end', ctx, quiet) (quiet: TwinDesk quitting, no disconnect alert), ('info', phone.info, ctx),
@@ -67,6 +68,7 @@
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
 //             Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.
+//   callsPlugin(on)     the Calls plugin turned on or off: the iPhone's call line with it (each main's ancsCalls)
 //   settings(section)   the app's settings changed there by something else (a pair's sync, a pair switch,
 //                       its own page's switch that a plugin's feature hangs on; 'drive': the folders shared
 //                       with devices, which Phone folders offers the phone again)

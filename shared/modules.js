@@ -22,7 +22,7 @@
     { id: 'multi', label: 'Multi-device', pages: ['multi'] },
   ];
   // Always there: not modules.
-  const FIXED = ['general', 'about', 'connection', 'overview', 'android-overview', 'ios-overview', 'phone', 'setup'];
+  const FIXED = ['general', 'about', 'connection', 'overview', 'android-overview', 'ios-overview', 'ancs-home', 'phone', 'setup'];
   // Page scripts (basenames) that only modules use: loaded when any of the modules is on.
   const SCRIPTS = {
     'kvm-geom.js': ['cursor'], 'kvm-map-ui.js': ['cursor'], 'cursor-portals.js': ['cursor'], 'ui-cursor-portals.js': ['cursor'], 'ui-cursor.js': ['cursor'], 'mesh-intro.js': ['cursor', 'multi'],

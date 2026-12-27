@@ -13,17 +13,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-3.5.1.apk"><img src=".github/assets/buttons/get-android.png" width="210" alt="Get it for Android"></a>
-  <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-TV-3.5.1.apk"><img src=".github/assets/buttons/get-androidtv.png" width="210" alt="Get it for Android TV"></a>
-  <a href="https://intradeus.github.io/http-protocol-redirector?r=altstore://source?url=https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/altstore.json"><img src=".github/assets/buttons/get-altstore.png" width="210" alt="Add to AltStore"></a>
-  <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-Setup-3.5.1.exe"><img src=".github/assets/buttons/get-windows.png" width="210" alt="Download for Windows"></a>
+  <a href="https://www.twindesk.org/download/#android"><img src=".github/assets/buttons/get-android.png" width="210" alt="Get it for Android"></a>
+  <a href="https://www.twindesk.org/download/#tv"><img src=".github/assets/buttons/get-androidtv.png" width="210" alt="Get it for Android TV"></a>
+  <a href="https://www.twindesk.org/download/#ios"><img src=".github/assets/buttons/get-altstore.png" width="210" alt="Add to AltStore"></a>
+  <a href="https://www.twindesk.org/download/#windows"><img src=".github/assets/buttons/get-windows.png" width="210" alt="Download for Windows"></a>
   <br>
-  <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-3.5.1-arm64.dmg"><img src=".github/assets/buttons/get-dmg.png" width="210" alt="Download for macOS (Apple silicon)"></a>
-  <a href="#homebrew"><img src=".github/assets/buttons/get-brew.png" width="210" alt="Install with Homebrew"></a>
-  <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-3.5.1-x86_64.AppImage"><img src=".github/assets/buttons/get-linux.png" width="210" alt="Download for Linux (AppImage)"></a>
+  <a href="https://www.twindesk.org/download/#mac"><img src=".github/assets/buttons/get-dmg.png" width="210" alt="Download for macOS (Apple silicon)"></a>
+  <a href="https://www.twindesk.org/download/#mac"><img src=".github/assets/buttons/get-brew.png" width="210" alt="Install with Homebrew"></a>
+  <a href="https://www.twindesk.org/download/#linux"><img src=".github/assets/buttons/get-linux.png" width="210" alt="Download for Linux (AppImage)"></a>
   <br>
-  <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-FullKVM-Setup-3.5.1.exe"><img src=".github/assets/buttons/get-windows-pro.png" width="210" alt="Download TwinDesk Pro for Windows"></a>
-  <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-FullKVM-3.5.1-x86_64.AppImage"><img src=".github/assets/buttons/get-linux-pro.png" width="210" alt="Download TwinDesk Pro for Linux (AppImage)"></a>
+  <a href="https://www.twindesk.org/download/#pro-windows"><img src=".github/assets/buttons/get-windows-pro.png" width="210" alt="Download TwinDesk Pro for Windows"></a>
+  <a href="https://www.twindesk.org/download/#pro-linux"><img src=".github/assets/buttons/get-linux-pro.png" width="210" alt="Download TwinDesk Pro for Linux (AppImage)"></a>
+  <br>
+  <a href="https://www.twindesk.org/guides/"><img src=".github/assets/buttons/get-guides.png" width="640" alt="Install and setup guides, every step with pictures"></a>
 </p>
 
 <p align="center">
@@ -1620,6 +1622,11 @@ make the standard and full APKs, the AppImage and .deb, the x64 and arm64 instal
 native lane, and the Arch package. Set the `ANDROID_KEYSTORE` secret to the key the Android app is
 signed with (`base64 -i ~/.android/debug.keystore`): the APKs then install over existing ones, and
 the Linux and Windows builds carry the full Android app.
+
+**Build Linux** with `full-kvm` and a release tag also builds the x86_64 Arch package
+(`twindesk-fullkvm-bin`) from the uploaded amd64 .deb. To build either Arch package again,
+run **Build AUR** with the same tag and edition. The package goes on the GitHub release,
+and the workflow artifact includes the PKGBUILD and .SRCINFO.
 
 **Build Windows** signs the installers through [SignPath](#code-signing): set the
 `SIGNPATH_API_TOKEN` secret to the SignPath CI user's API token and pick the signing policy

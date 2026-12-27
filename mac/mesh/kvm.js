@@ -15,6 +15,7 @@
 const { WheelScale } = require('../../shared/wheelscale.js');
 const { EventEmitter } = require('events');
 const P = require('../../shared/protocol.js');
+const { Silence } = require('../../shared/silence.js');
 const { CapsSync } = require('../../shared/capsync.js');
 const E = require('../../shared/kvm-edges.js');
 const blepipe = require('../../shared/blepipe.js');
@@ -51,6 +52,7 @@ class Kvm extends EventEmitter {
     });
     drop.dragIn.isDriven = () => this.mode === 'driven';
     this.mode = 'home';
+    this.silent = new Silence();
     this.route = 0;
     this.peerRoute = 0;
     this.selBack = null; // the device selected before a crossing selected the partner, until it accepts (#245)
@@ -616,13 +618,13 @@ class Kvm extends EventEmitter {
     this.config();
   }
 
-  // A device came up. A device that dialled us gets our cursor state (and our side of it).
+  // A device came up. A device that dialled us gets our cursor state for it (and our side of it).
   _onPeerUp(id) {
     const s = this.hub.sessions.get(id);
     if (s && s.hostUp && !s.linkUp) {
       const side = this._sideOf(id);
       if (side) this._send(id, { t: P.T.KVM_LAYOUT, pcSide: side });
-      this._send(id, { t: P.T.KVM_LINK, on: this.linked });
+      this._send(id, { t: P.T.KVM_LINK, on: this._linkedFor(id) });
     }
     this.config();
   }
@@ -655,6 +657,7 @@ class Kvm extends EventEmitter {
     const prev = this.mode;
     if (prev !== mode) console.log(`[kvm] ${prev} -> ${mode}${message ? ` (${message})` : ''}`);
     this.mode = mode;
+    this.silent.start(); // the silence watch counts from here
     if (prev === 'driving' && mode !== 'driving') this.lanes.drive.idle(); // the helper's lane: no more moves from the tap
     this.lanes.active(mode !== 'home'); // the partner's lane pinged more often
     // The partner link is busy while input is shared; idle at home.
@@ -685,7 +688,7 @@ class Kvm extends EventEmitter {
     if (this.mode === 'home') return;
     if (this.mode === 'driving') this.helper.send('keepalive');
     const s = this.partner ? this.hub.sessions.get(this.partner) : null;
-    if (!s || !s.connected || Date.now() - s.lastRx > (s.transport === 'ble' ? P.KVM_SILENCE_BLE_MS : P.KVM_SILENCE_MS)) {
+    if (!s || !s.connected || this.silent.ms(s.lastRx) > (s.transport === 'ble' ? P.KVM_SILENCE_BLE_MS : P.KVM_SILENCE_MS)) {
       const text = this._them('{them} stopped answering');
       if (this.mode === 'driving') this.goHome(text);
       else {
@@ -982,6 +985,7 @@ class Kvm extends EventEmitter {
     }
     this.partner = from;
     this.peerRoute = m.route;
+    this.wheel = null; // no partial lines or pixels from the previous crossing
     if (m.drag) console.log(`[drag] in: the PC crossed with a drag of ${m.drag.count} item(s)`);
     if (m.drag) this.drop.armDrag();
     this._setMode('driven', '');
@@ -1233,6 +1237,7 @@ class Kvm extends EventEmitter {
   // Rows 8b / 9b: stop being driven.
   _drivenHome(message) {
     if (this.mode !== 'driven') return;
+    this.wheel = null;
     this.drop.cancelDrag();
     this.drop.dragIn.cancel(); // before releaseAll: the held button must not drop the files
     this.helper.send('releaseAll');

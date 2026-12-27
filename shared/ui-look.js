@@ -165,7 +165,7 @@
     return e;
   };
   // The languages: the app's own list, each in its own words, in English, and its flag (Traditional Chinese has none).
-  UI.LANGS = [['en', 'English', 'English', '🇬🇧'], ['zh-CN', '简体中文', 'Chinese, Simplified', '🇨🇳'], ['zh-TW', '繁體中文', 'Chinese, Traditional', ''], ['ru', 'Русский', 'Russian', '🇷🇺'], ['tr', 'Türkçe', 'Turkish', '🇹🇷'], ['pt-BR', 'Português (Brasil)', 'Portuguese', '🇧🇷'], ['de', 'Deutsch', 'German', '🇩🇪'], ['es', 'Español', 'Spanish', '🇪🇸'], ['he', 'עברית', 'Hebrew', '🇮🇱'], ['pl', 'Polski', 'Polish', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', 'Punjabi', '🇮🇳'], ['it', 'Italiano', 'Italian', '🇮🇹'], ['uk', 'Українська', 'Ukrainian', '🇺🇦'], ['si', 'සිංහල', 'Sinhala', '🇱🇰'], ['id', 'Bahasa Indonesia', 'Indonesian', '🇮🇩'], ['fr', 'Français', 'French', '🇫🇷']];
+  UI.LANGS = [['en', 'English', 'English', '🇬🇧'], ['zh-CN', '简体中文', 'Chinese, Simplified', '🇨🇳'], ['zh-TW', '繁體中文', 'Chinese, Traditional', ''], ['ru', 'Русский', 'Russian', '🇷🇺'], ['tr', 'Türkçe', 'Turkish', '🇹🇷'], ['pt-BR', 'Português (Brasil)', 'Portuguese', '🇧🇷'], ['de', 'Deutsch', 'German', '🇩🇪'], ['es', 'Español', 'Spanish', '🇪🇸'], ['he', 'עברית', 'Hebrew', '🇮🇱'], ['pl', 'Polski', 'Polish', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', 'Punjabi', '🇮🇳'], ['it', 'Italiano', 'Italian', '🇮🇹'], ['uk', 'Українська', 'Ukrainian', '🇺🇦'], ['si', 'සිංහල', 'Sinhala', '🇱🇰'], ['id', 'Bahasa Indonesia', 'Indonesian', '🇮🇩'], ['fr', 'Français', 'French', '🇫🇷'], ['ar', 'العربية', 'Arabic', '🇪🇬']];
   UI.btnIcon = (b, name, text) => {
     if (b.dataset.ic !== name) {
       b.dataset.ic = name;
@@ -279,6 +279,14 @@
     ], onChange, t('Theme'));
     const row = UI.row(t('Theme'), t('System follows this computer’s light or dark setting'), [seg.el]);
     row.render = (v) => seg.set(v || 'system');
+    return row;
+  };
+
+  // The tray icon: in colour or plain.
+  UI.trayRow = (onChange) => {
+    const seg = UI.segmented([{ value: '', label: t('Colour') }, { value: 'plain', label: t('Plain') }], onChange);
+    const row = UI.row(t('Tray icon'), t('Plain is white, or black on a light taskbar'), [seg.el]);
+    row.render = (v) => seg.set(v || '');
     return row;
   };
 
