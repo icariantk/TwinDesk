@@ -1368,5 +1368,8 @@
   "This plugin is off on {name}.": "මෙම plugin එක {name} හි ක්‍රියාවිරහිතයි.",
   "This works while both devices are on Wi-Fi.": "උපාංග දෙකම Wi-Fi හි ඇති විට මෙය ක්‍රියා කරයි.",
   "{name} doesn’t allow this phone to use it.": "{name} මෙම දුරකථනයට එය භාවිතයට ඉඩ නොදේ.",
-  "Try again": "නැවත උත්සාහ කරන්න"
+  "Try again": "නැවත උත්සාහ කරන්න",
+  "Converted while you watch": "නරඹන අතරතුර පරිවර්තනය වේ",
+  "Subtitles": "උපසිරැසි",
+  "None": "කිසිවක් නැත"
 }

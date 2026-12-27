@@ -503,6 +503,12 @@ private struct LibraryPlayerView: View {
         else {
             LibraryCover(id: p.song?.pic == true ? p.song!.id : "", symbol: p.song?.film == true ? "film" : "music.note", big: true)
                 .aspectRatio(p.song?.film == true ? 16 / 9 : 1, contentMode: .fit).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay { // a video here: back to its own screen
+                    if p.dev == LibraryPlayer.dev, core.library.phone.film != nil {
+                        Button { core.library.phone.run(["do": "resume"]); FilmWindow.open() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.title2.weight(.semibold)).foregroundStyle(.white).padding(16).background(.black.opacity(0.55), in: Circle()) }
+                            .buttonStyle(.plain).accessibilityLabel(tr("Full screen"))
+                    }
+                }
         }
     }
 

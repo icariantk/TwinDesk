@@ -1368,5 +1368,8 @@
   "This plugin is off on {name}.": "此插件在 {name} 上已关闭。",
   "This works while both devices are on Wi-Fi.": "两台设备都连接 Wi-Fi 时才能使用。",
   "{name} doesn’t allow this phone to use it.": "{name} 不允许此手机使用它。",
-  "Try again": "重试"
+  "Try again": "重试",
+  "Converted while you watch": "边看边转换",
+  "Subtitles": "字幕",
+  "None": "无"
 }

@@ -1368,5 +1368,8 @@
   "This plugin is off on {name}.": "Ta wtyczka jest wyłączona na {name}.",
   "This works while both devices are on Wi-Fi.": "To działa, gdy oba urządzenia są w sieci Wi-Fi.",
   "{name} doesn’t allow this phone to use it.": "{name} nie pozwala temu telefonowi jej używać.",
-  "Try again": "Spróbuj ponownie"
+  "Try again": "Spróbuj ponownie",
+  "Converted while you watch": "Konwertowany podczas oglądania",
+  "Subtitles": "Napisy",
+  "None": "Brak"
 }

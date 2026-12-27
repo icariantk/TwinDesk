@@ -1368,5 +1368,8 @@
   "This plugin is off on {name}.": "ਇਹ ਪਲੱਗਇਨ {name} ’ਤੇ ਬੰਦ ਹੈ।",
   "This works while both devices are on Wi-Fi.": "ਇਹ ਉਦੋਂ ਕੰਮ ਕਰਦਾ ਹੈ ਜਦੋਂ ਦੋਵੇਂ ਡਿਵਾਈਸ Wi-Fi ’ਤੇ ਹੋਣ।",
   "{name} doesn’t allow this phone to use it.": "{name} ਇਸ ਫ਼ੋਨ ਨੂੰ ਇਹ ਵਰਤਣ ਨਹੀਂ ਦਿੰਦਾ।",
-  "Try again": "ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ"
+  "Try again": "ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ",
+  "Converted while you watch": "ਦੇਖਣ ਵੇਲੇ ਬਦਲਿਆ ਜਾ ਰਿਹਾ ਹੈ",
+  "Subtitles": "ਉਪਸਿਰਲੇਖ",
+  "None": "ਕੋਈ ਨਹੀਂ"
 }

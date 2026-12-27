@@ -1368,5 +1368,8 @@
   "This plugin is off on {name}.": "Dieses Plugin ist auf {name} aus.",
   "This works while both devices are on Wi-Fi.": "Das geht, wenn beide Geräte im WLAN sind.",
   "{name} doesn’t allow this phone to use it.": "{name} erlaubt diesem Smartphone nicht, es zu verwenden.",
-  "Try again": "Erneut versuchen"
+  "Try again": "Erneut versuchen",
+  "Converted while you watch": "Wird beim Ansehen umgewandelt",
+  "Subtitles": "Untertitel",
+  "None": "Keine"
 }
