@@ -491,34 +491,75 @@ private struct LibraryPlayerView: View {
     }
 }
 
+// The whole queue, opened at what plays; its songs come a hundred at a time, as they're reached.
 private struct LibraryQueueList: View {
-    @EnvironmentObject var core: Core
     let p: Library.Player
-    @State private var from = 0
-    @State private var rows: [JSON] = []
+    @StateObject private var rows = LibraryQueueRows()
     var body: some View {
-        List {
-            ForEach(Array(rows.enumerated()), id: \.offset) { k, r in
-                let s = Library.Song(r), at = from + k
-                Button { if at != p.index { core.library.ctl("go", ["to": at]) } } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(s.title).foregroundStyle(at == p.index ? TDColor.accent : Color.primary).fontWeight(at == p.index ? .semibold : .regular).lineLimit(1)
-                            Text(s.who).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer(minLength: 4)
-                        if s.length > 0 { Text(Library.time(s.length)).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
-                    }
-                    .contentShape(Rectangle())
+        LibraryQueueSongs(rows: rows, total: rows.total, stamp: rows.stamp, now: p.index).equatable().id(p.dev) // another player: from its own song
+            .task(id: "\(p.dev) \(p.queue) \(p.count)") { rows.show(p.dev, p.count, p.index) }
+    }
+}
+
+private final class LibraryQueueRows: ObservableObject {
+    static let page = 100
+    @Published private(set) var total = 0
+    @Published private(set) var stamp = 0 // another one when songs came
+    private var pages: [Int: [Library.Song]] = [:]
+    private var asked = Set<Int>()
+    private var dev = "", run = 0
+
+    // Another player, or its queue changed: what was there stays until the new comes.
+    func show(_ d: String, _ n: Int, _ at: Int) {
+        if d != dev { pages = [:] }
+        dev = d; run += 1; asked = []; total = n; stamp += 1
+        need(max(0, at) / Self.page)
+    }
+    func at(_ i: Int) -> Library.Song? { pages[i / Self.page].flatMap { $0.indices.contains(i % Self.page) ? $0[i % Self.page] : nil } }
+    func need(_ n: Int) {
+        guard n * Self.page < max(1, total), asked.insert(n).inserted else { return }
+        let mine = run
+        Core.shared.library.ask("queue", ["dev": dev, "at": n * Self.page]) { [weak self] d, _ in
+            guard let self = self, mine == self.run else { return }
+            guard let d = d as? JSON else { self.asked.remove(n); return }
+            self.pages[n] = (d["rows"] as? [JSON] ?? []).map(Library.Song.init)
+            if d["total"] != nil { self.total = d.int("total") }
+            self.stamp += 1
+        }
+    }
+}
+
+// Made again only when a song came or another one plays, not at each change of anything (as LibraryList).
+private struct LibraryQueueSongs: View, Equatable {
+    let rows: LibraryQueueRows
+    let total: Int, stamp: Int, now: Int
+    static func == (a: Self, b: Self) -> Bool { a.rows === b.rows && a.total == b.total && a.stamp == b.stamp && a.now == b.now }
+    var body: some View {
+        ScrollViewReader { to in
+            List {
+                ForEach(0..<max(0, total), id: \.self) { i in
+                    ZStack { row(i) }.listRowBackground(Color.clear).onAppear { rows.need(i / LibraryQueueRows.page) }
                 }
-                .buttonStyle(.plain).listRowBackground(Color.clear)
             }
+            .listStyle(.plain).scrollContentBackground(.hidden)
+            .onAppear { DispatchQueue.main.async { to.scrollTo(now, anchor: .center) } }
+            .onChange(of: now) { n in withAnimation { to.scrollTo(n, anchor: .center) } }
         }
-        .listStyle(.plain).scrollContentBackground(.hidden)
-        .task(id: "\(p.dev) \(p.queue) \(p.index) \(p.count)") {
-            let at = max(0, p.index - 2)
-            core.library.ask("queue", ["dev": p.dev, "at": at]) { d, _ in if let d = d as? JSON { rows = d["rows"] as? [JSON] ?? []; from = d.int("at") } }
+    }
+    private func row(_ i: Int) -> some View {
+        let s = rows.at(i), on = i == now
+        return Button { if !on { Core.shared.library.ctl("go", ["to": i]) } } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(s?.title ?? " ").foregroundStyle(on ? TDColor.accent : Color.primary).fontWeight(on ? .semibold : .regular).lineLimit(1)
+                    Text(s?.who ?? " ").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if let l = s?.length, l > 0 { Text(Library.time(l)).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
