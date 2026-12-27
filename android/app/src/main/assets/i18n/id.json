@@ -1807,5 +1807,21 @@
   "“{song}” couldn’t be played.": "“{song}” tidak dapat diputar.",
   "Waiting for the connection": "Menunggu koneksi",
   "The queue is full.": "Antrean penuh.",
-  "Another app is using the sound.": "Aplikasi lain sedang menggunakan suara."
+  "Another app is using the sound.": "Aplikasi lain sedang menggunakan suara.",
+  "Songs fetched ahead": "Lagu yang diambil lebih awal",
+  "The next ones in the queue, so a lost connection doesn’t stop the music.": "Lagu berikutnya di antrean, agar musik tidak berhenti saat koneksi terputus.",
+  "Limit for downloads": "Batas unduhan",
+  "{size} used": "{size} terpakai",
+  "Remove all downloads": "Hapus semua unduhan",
+  "The songs stay on your computers.": "Lagu tetap ada di komputer Anda.",
+  "Not connected: only what is on this phone.": "Tidak terhubung: hanya yang ada di ponsel ini.",
+  "On the way: {songs}": "Dalam perjalanan: {songs}",
+  "The limit for downloads is reached.": "Batas unduhan tercapai.",
+  "Downloaded": "Diunduh",
+  "Downloading": "Mengunduh",
+  "Remove the download": "Hapus unduhan",
+  "Download {songs}?": "Unduh {songs}?",
+  "About {size}.": "Sekitar {size}.",
+  "Those are here already.": "Semuanya sudah ada di sini.",
+  "“{song}” couldn’t be downloaded.": "“{song}” tidak dapat diunduh."
 }

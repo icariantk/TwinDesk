@@ -1807,5 +1807,21 @@
   "“{song}” couldn’t be played.": "无法播放“{song}”。",
   "Waiting for the connection": "正在等待连接",
   "The queue is full.": "队列已满。",
-  "Another app is using the sound.": "其他应用正在使用声音。"
+  "Another app is using the sound.": "其他应用正在使用声音。",
+  "Songs fetched ahead": "提前获取的歌曲",
+  "The next ones in the queue, so a lost connection doesn’t stop the music.": "队列中接下来的歌曲，断开连接时音乐也不会停。",
+  "Limit for downloads": "下载上限",
+  "{size} used": "已用 {size}",
+  "Remove all downloads": "移除所有下载",
+  "The songs stay on your computers.": "歌曲仍保留在您的电脑上。",
+  "Not connected: only what is on this phone.": "未连接：仅显示此手机上的内容。",
+  "On the way: {songs}": "正在传来：{songs}",
+  "The limit for downloads is reached.": "已达到下载上限。",
+  "Downloaded": "已下载",
+  "Downloading": "正在下载",
+  "Remove the download": "移除下载",
+  "Download {songs}?": "下载 {songs}？",
+  "About {size}.": "约 {size}。",
+  "Those are here already.": "这些已经在这里了。",
+  "“{song}” couldn’t be downloaded.": "无法下载“{song}”。"
 }

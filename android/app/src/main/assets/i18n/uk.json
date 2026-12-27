@@ -1807,5 +1807,21 @@
   "“{song}” couldn’t be played.": "Не вдалося відтворити «{song}».",
   "Waiting for the connection": "Очікування з’єднання",
   "The queue is full.": "Черга заповнена.",
-  "Another app is using the sound.": "Звук використовує інший застосунок."
+  "Another app is using the sound.": "Звук використовує інший застосунок.",
+  "Songs fetched ahead": "Пісні, що завантажуються заздалегідь",
+  "The next ones in the queue, so a lost connection doesn’t stop the music.": "Наступні в черзі, щоб музика не зупинилася без зв’язку.",
+  "Limit for downloads": "Ліміт завантажень",
+  "{size} used": "Зайнято: {size}",
+  "Remove all downloads": "Вилучити всі завантаження",
+  "The songs stay on your computers.": "Пісні залишаться на ваших комп’ютерах.",
+  "Not connected: only what is on this phone.": "Немає з’єднання: лише те, що є на цьому телефоні.",
+  "On the way: {songs}": "Завантажується: {songs}",
+  "The limit for downloads is reached.": "Досягнуто ліміту завантажень.",
+  "Downloaded": "Завантажено",
+  "Downloading": "Завантаження",
+  "Remove the download": "Вилучити завантаження",
+  "Download {songs}?": "Завантажити? {songs}",
+  "About {size}.": "Приблизно {size}.",
+  "Those are here already.": "Вони вже тут.",
+  "“{song}” couldn’t be downloaded.": "Не вдалося завантажити «{song}»."
 }

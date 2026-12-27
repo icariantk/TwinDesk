@@ -1807,5 +1807,21 @@
   "“{song}” couldn’t be played.": "לא ניתן היה לנגן את „{song}”.",
   "Waiting for the connection": "בהמתנה לחיבור",
   "The queue is full.": "התור מלא.",
-  "Another app is using the sound.": "אפליקציה אחרת משתמשת בצליל."
+  "Another app is using the sound.": "אפליקציה אחרת משתמשת בצליל.",
+  "Songs fetched ahead": "שירים שנטענים מראש",
+  "The next ones in the queue, so a lost connection doesn’t stop the music.": "הבאים בתור, כדי שהמוזיקה לא תיעצר כשהחיבור מתנתק.",
+  "Limit for downloads": "מגבלת הורדות",
+  "{size} used": "{size} בשימוש",
+  "Remove all downloads": "הסרת כל ההורדות",
+  "The songs stay on your computers.": "השירים נשארים במחשבים שלך.",
+  "Not connected: only what is on this phone.": "לא מחובר: רק מה שיש בטלפון הזה.",
+  "On the way: {songs}": "בדרך: {songs}",
+  "The limit for downloads is reached.": "הגעת למגבלת ההורדות.",
+  "Downloaded": "הורד",
+  "Downloading": "בהורדה",
+  "Remove the download": "הסרת ההורדה",
+  "Download {songs}?": "להוריד {songs}?",
+  "About {size}.": "בערך {size}.",
+  "Those are here already.": "הם כבר כאן.",
+  "“{song}” couldn’t be downloaded.": "לא ניתן היה להוריד את „{song}”."
 }

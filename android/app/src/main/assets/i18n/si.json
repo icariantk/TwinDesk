@@ -1807,5 +1807,21 @@
   "“{song}” couldn’t be played.": "“{song}” වාදනය කළ නොහැකි විය.",
   "Waiting for the connection": "සම්බන්ධතාවය බලාපොරොත්තුවෙන්",
   "The queue is full.": "පෝලිම පිරී ඇත.",
-  "Another app is using the sound.": "වෙනත් යෙදුමක් ශබ්දය භාවිතා කරයි."
+  "Another app is using the sound.": "වෙනත් යෙදුමක් ශබ්දය භාවිතා කරයි.",
+  "Songs fetched ahead": "කලින් ලබාගන්නා ගීත",
+  "The next ones in the queue, so a lost connection doesn’t stop the music.": "පෝලිමේ ඊළඟ ගීත, සම්බන්ධතාව බිඳුණත් සංගීතය නොනවතින පිණිස.",
+  "Limit for downloads": "බාගැනීම් සීමාව",
+  "{size} used": "{size} භාවිත කර ඇත",
+  "Remove all downloads": "සියලු බාගැනීම් ඉවත් කරන්න",
+  "The songs stay on your computers.": "ගීත ඔබේ පරිගණකවල පවතී.",
+  "Not connected: only what is on this phone.": "සම්බන්ධ වී නැත: මෙම දුරකථනයේ ඇති දේ පමණි.",
+  "On the way: {songs}": "එමින් පවතී: {songs}",
+  "The limit for downloads is reached.": "බාගැනීම් සීමාවට ළඟා විය.",
+  "Downloaded": "බාගත කළා",
+  "Downloading": "බාගත වෙමින්",
+  "Remove the download": "බාගැනීම ඉවත් කරන්න",
+  "Download {songs}?": "{songs} බාගන්නද?",
+  "About {size}.": "{size} පමණ.",
+  "Those are here already.": "ඒවා දැනටමත් මෙහි ඇත.",
+  "“{song}” couldn’t be downloaded.": "“{song}” බාගත කළ නොහැකි විය."
 }

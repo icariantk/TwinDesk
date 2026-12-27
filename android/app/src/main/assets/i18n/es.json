@@ -1807,5 +1807,21 @@
   "“{song}” couldn’t be played.": "No se pudo reproducir «{song}».",
   "Waiting for the connection": "Esperando la conexión",
   "The queue is full.": "La cola está llena.",
-  "Another app is using the sound.": "Otra app está usando el sonido."
+  "Another app is using the sound.": "Otra app está usando el sonido.",
+  "Songs fetched ahead": "Canciones preparadas por adelantado",
+  "The next ones in the queue, so a lost connection doesn’t stop the music.": "Las siguientes de la cola, para que perder la conexión no pare la música.",
+  "Limit for downloads": "Límite para descargas",
+  "{size} used": "{size} en uso",
+  "Remove all downloads": "Quitar todas las descargas",
+  "The songs stay on your computers.": "Las canciones siguen en tus ordenadores.",
+  "Not connected: only what is on this phone.": "Sin conexión: solo lo que hay en este teléfono.",
+  "On the way: {songs}": "En camino: {songs}",
+  "The limit for downloads is reached.": "Se alcanzó el límite para descargas.",
+  "Downloaded": "Descargada",
+  "Downloading": "Descargando",
+  "Remove the download": "Quitar la descarga",
+  "Download {songs}?": "¿Descargar {songs}?",
+  "About {size}.": "Unos {size}.",
+  "Those are here already.": "Esas ya están aquí.",
+  "“{song}” couldn’t be downloaded.": "No se pudo descargar «{song}»."
 }

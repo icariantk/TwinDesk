@@ -1807,5 +1807,21 @@
   "“{song}” couldn’t be played.": "“{song}” ਨਹੀਂ ਚਲਾਇਆ ਜਾ ਸਕਿਆ।",
   "Waiting for the connection": "ਕਨੈਕਸ਼ਨ ਦੀ ਉਡੀਕ",
   "The queue is full.": "ਕਤਾਰ ਭਰ ਗਈ ਹੈ।",
-  "Another app is using the sound.": "ਕੋਈ ਹੋਰ ਐਪ ਆਵਾਜ਼ ਵਰਤ ਰਹੀ ਹੈ।"
+  "Another app is using the sound.": "ਕੋਈ ਹੋਰ ਐਪ ਆਵਾਜ਼ ਵਰਤ ਰਹੀ ਹੈ।",
+  "Songs fetched ahead": "ਪਹਿਲਾਂ ਤੋਂ ਲਿਆਂਦੇ ਗੀਤ",
+  "The next ones in the queue, so a lost connection doesn’t stop the music.": "ਕਤਾਰ ਦੇ ਅਗਲੇ ਗੀਤ, ਤਾਂ ਜੋ ਕਨੈਕਸ਼ਨ ਟੁੱਟਣ 'ਤੇ ਸੰਗੀਤ ਨਾ ਰੁਕੇ।",
+  "Limit for downloads": "ਡਾਊਨਲੋਡਾਂ ਦੀ ਸੀਮਾ",
+  "{size} used": "{size} ਵਰਤਿਆ",
+  "Remove all downloads": "ਸਾਰੇ ਡਾਊਨਲੋਡ ਹਟਾਓ",
+  "The songs stay on your computers.": "ਗੀਤ ਤੁਹਾਡੇ ਕੰਪਿਊਟਰਾਂ 'ਤੇ ਰਹਿੰਦੇ ਹਨ।",
+  "Not connected: only what is on this phone.": "ਕਨੈਕਟ ਨਹੀਂ: ਸਿਰਫ਼ ਜੋ ਇਸ ਫ਼ੋਨ 'ਤੇ ਹੈ।",
+  "On the way: {songs}": "ਆ ਰਹੇ ਹਨ: {songs}",
+  "The limit for downloads is reached.": "ਡਾਊਨਲੋਡਾਂ ਦੀ ਸੀਮਾ ਪੂਰੀ ਹੋ ਗਈ ਹੈ।",
+  "Downloaded": "ਡਾਊਨਲੋਡ ਹੋਇਆ",
+  "Downloading": "ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ ਹੈ",
+  "Remove the download": "ਡਾਊਨਲੋਡ ਹਟਾਓ",
+  "Download {songs}?": "{songs} ਡਾਊਨਲੋਡ ਕਰਨੇ ਹਨ?",
+  "About {size}.": "ਲਗਭਗ {size}।",
+  "Those are here already.": "ਉਹ ਪਹਿਲਾਂ ਹੀ ਇੱਥੇ ਹਨ।",
+  "“{song}” couldn’t be downloaded.": "“{song}” ਡਾਊਨਲੋਡ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ।"
 }
