@@ -1803,7 +1803,6 @@
   "{count} songs": "{count} şarkı",
   "“{song}” is playing on {name}.": "“{song}”, {name} üzerinde çalıyor.",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Mobil verideyken bu telefon yalnızca zaten sahip olduklarını çalar. Bilgisayarları denetlemek yine mümkündür.",
-  "Videos play on a computer for now.": "Videolar şimdilik bir bilgisayarda oynatılır.",
   "“{song}” couldn’t be played.": "“{song}” çalınamadı.",
   "Waiting for the connection": "Bağlantı bekleniyor",
   "The queue is full.": "Sıra dolu.",
@@ -1823,5 +1822,7 @@
   "Download {songs}?": "{songs} indirilsin mi?",
   "About {size}.": "Yaklaşık {size}.",
   "Those are here already.": "Bunlar zaten burada.",
-  "“{song}” couldn’t be downloaded.": "“{song}” indirilemedi."
+  "“{song}” couldn’t be downloaded.": "“{song}” indirilemedi.",
+  "Subtitles": "Altyazılar",
+  "Converted while you watch": "İzlerken dönüştürülüyor"
 }

@@ -1803,7 +1803,6 @@
   "{count} songs": "{count} שירים",
   "“{song}” is playing on {name}.": "„{song}” מתנגן ב־{name}.",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "בנתונים סלולריים הטלפון מנגן רק את מה שכבר יש בו. השליטה במחשבים ממשיכה לעבוד.",
-  "Videos play on a computer for now.": "בינתיים סרטונים מתנגנים במחשב.",
   "“{song}” couldn’t be played.": "לא ניתן היה לנגן את „{song}”.",
   "Waiting for the connection": "בהמתנה לחיבור",
   "The queue is full.": "התור מלא.",
@@ -1823,5 +1822,7 @@
   "Download {songs}?": "להוריד {songs}?",
   "About {size}.": "בערך {size}.",
   "Those are here already.": "הם כבר כאן.",
-  "“{song}” couldn’t be downloaded.": "לא ניתן היה להוריד את „{song}”."
+  "“{song}” couldn’t be downloaded.": "לא ניתן היה להוריד את „{song}”.",
+  "Subtitles": "כתוביות",
+  "Converted while you watch": "מומר בזמן הצפייה"
 }

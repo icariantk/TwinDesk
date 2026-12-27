@@ -148,6 +148,18 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- A video of the library, played on this phone (LibraryFilm.kt) -->
+        <activity
+            android:name=".FilmActivity"
+            android:exported="false"
+            android:label="TwinDesk"
+            android:theme="@style/Theme.TwinDesk"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"
+            android:screenOrientation="sensorLandscape"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
+            android:launchMode="singleTask" />
+
         <activity
             android:name=".DeckActivity"
             android:exported="false"

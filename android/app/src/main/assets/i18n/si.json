@@ -1803,7 +1803,6 @@
   "{count} songs": "ගීත {count}",
   "“{song}” is playing on {name}.": "“{song}” {name} හි වාදනය වේ.",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "ජංගම දත්ත මත, මෙම දුරකථනය දැනටමත් ඇති දේ පමණක් වාදනය කරයි. පරිගණක පාලනය තවමත් ක්‍රියා කරයි.",
-  "Videos play on a computer for now.": "දැනට වීඩියෝ වාදනය වන්නේ පරිගණකයක ය.",
   "“{song}” couldn’t be played.": "“{song}” වාදනය කළ නොහැකි විය.",
   "Waiting for the connection": "සම්බන්ධතාවය බලාපොරොත්තුවෙන්",
   "The queue is full.": "පෝලිම පිරී ඇත.",
@@ -1823,5 +1822,7 @@
   "Download {songs}?": "{songs} බාගන්නද?",
   "About {size}.": "{size} පමණ.",
   "Those are here already.": "ඒවා දැනටමත් මෙහි ඇත.",
-  "“{song}” couldn’t be downloaded.": "“{song}” බාගත කළ නොහැකි විය."
+  "“{song}” couldn’t be downloaded.": "“{song}” බාගත කළ නොහැකි විය.",
+  "Subtitles": "උපසිරැසි",
+  "Converted while you watch": "නරඹන අතරතුර පරිවර්තනය වේ"
 }

@@ -1803,7 +1803,6 @@
   "{count} songs": "{count} 首歌曲",
   "“{song}” is playing on {name}.": "「{song}」正在 {name} 上播放。",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "使用行動數據時，這支手機只播放已有的內容。仍可控制電腦。",
-  "Videos play on a computer for now.": "目前影片在電腦上播放。",
   "“{song}” couldn’t be played.": "無法播放「{song}」。",
   "Waiting for the connection": "正在等待連線",
   "The queue is full.": "佇列已滿。",
@@ -1823,5 +1822,7 @@
   "Download {songs}?": "下載 {songs}？",
   "About {size}.": "約 {size}。",
   "Those are here already.": "這些已經在這裡了。",
-  "“{song}” couldn’t be downloaded.": "無法下載「{song}」。"
+  "“{song}” couldn’t be downloaded.": "無法下載「{song}」。",
+  "Subtitles": "字幕",
+  "Converted while you watch": "邊看邊轉換"
 }

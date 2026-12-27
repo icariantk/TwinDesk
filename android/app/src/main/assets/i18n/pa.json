@@ -1803,7 +1803,6 @@
   "{count} songs": "{count} ਗੀਤ",
   "“{song}” is playing on {name}.": "“{song}” {name} 'ਤੇ ਚੱਲ ਰਿਹਾ ਹੈ।",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "ਮੋਬਾਈਲ ਡਾਟਾ 'ਤੇ, ਇਹ ਫ਼ੋਨ ਸਿਰਫ਼ ਉਹੀ ਚਲਾਉਂਦਾ ਹੈ ਜੋ ਇਸ ਕੋਲ ਪਹਿਲਾਂ ਹੀ ਹੈ। ਕੰਪਿਊਟਰਾਂ ਨੂੰ ਕੰਟਰੋਲ ਕਰਨਾ ਫਿਰ ਵੀ ਕੰਮ ਕਰਦਾ ਹੈ।",
-  "Videos play on a computer for now.": "ਫਿਲਹਾਲ ਵੀਡੀਓ ਕੰਪਿਊਟਰ 'ਤੇ ਚੱਲਦੇ ਹਨ।",
   "“{song}” couldn’t be played.": "“{song}” ਨਹੀਂ ਚਲਾਇਆ ਜਾ ਸਕਿਆ।",
   "Waiting for the connection": "ਕਨੈਕਸ਼ਨ ਦੀ ਉਡੀਕ",
   "The queue is full.": "ਕਤਾਰ ਭਰ ਗਈ ਹੈ।",
@@ -1823,5 +1822,7 @@
   "Download {songs}?": "{songs} ਡਾਊਨਲੋਡ ਕਰਨੇ ਹਨ?",
   "About {size}.": "ਲਗਭਗ {size}।",
   "Those are here already.": "ਉਹ ਪਹਿਲਾਂ ਹੀ ਇੱਥੇ ਹਨ।",
-  "“{song}” couldn’t be downloaded.": "“{song}” ਡਾਊਨਲੋਡ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ।"
+  "“{song}” couldn’t be downloaded.": "“{song}” ਡਾਊਨਲੋਡ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ।",
+  "Subtitles": "ਉਪਸਿਰਲੇਖ",
+  "Converted while you watch": "ਦੇਖਣ ਵੇਲੇ ਬਦਲਿਆ ਜਾ ਰਿਹਾ ਹੈ"
 }
