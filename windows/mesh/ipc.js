@@ -29,11 +29,11 @@ function setupIpc(ctx) {
     if (!require('../../shared/i18n.js').savedLanguage(language)) return;
     change('ui', { language }, () => ctx.onLanguage());
   });
-  // General › Appearance: { style }, { theme }, { accent } ('' follows the system) and/or { themeAccent } (a theme's own), { backdrop } ('solid' or ''); local only.
+  // General › Appearance: { style }, { theme }, { accent } ('' follows the system) and/or { themeAccent } (a theme's own), { backdrop } ('solid' or ''), { tray } ('plain' or ''); local only.
   // {}: the plugins' themes changed (shared/plugin-host.js), so only the window is told.
   handle('setLook', (o) => {
     if (!o || typeof o !== 'object') return;
-    const p = Object.fromEntries(['style', 'theme', 'accent', 'themeAccent', 'backdrop'].filter((k) => typeof o[k] === 'string').map((k) => [k, o[k]]));
+    const p = Object.fromEntries(['style', 'theme', 'accent', 'themeAccent', 'backdrop', 'tray'].filter((k) => typeof o[k] === 'string').map((k) => [k, o[k]]));
     if (Object.keys(p).length) change('ui', p, () => ctx.onLook && ctx.onLook()); else ctx.push();
   });
   // Calls, Messages and Photos (shared/phonehub.js, loaded the first time it's used).
@@ -301,6 +301,18 @@ function setupIpc(ctx) {
     });
   });
   handle('muteNotifApp', (arg) => arg && typeof arg.app === 'string' && notifs.setMuted(arg.app.slice(0, 300), arg.muted === true));
+  // iPhone notifications/calls/now-playing/battery over Bluetooth (ANCS; shared/ancsmanager.js).
+  handle('setAncs', (partial) => change('ancs', require('../../shared/ancsmanager.js').merge(settings.ancs, partial), () => ctx.ancs?.applySettings()));
+  // Pairing the iPhone over Bluetooth from here (shared/ancsmanager.js bond): on {watch}, or off.
+  handle('ancsBond', (o) => {
+    if (!ctx.ancs) return;
+    if (!o) ctx.ancs.bondStop(ctx.tellBond);
+    else ctx.ancs.bond(ctx.deviceName(), { watch: o.watch === true, tell: ctx.tellBond });
+  });
+  handle('ancsScan', () => ctx.ancs?.scan()); // this PC's Bluetooth, and the iPhones paired with it
+  handle('ancsMedia', (m) => ctx.ancs?.mediaControl(String((m && m.a) || m || ''))); // Play/Pause/Next/Previous
+  handle('ancsCall', (m) => ctx.ancs?.callAction(m && m.uid, String((m && m.a) || ''))); // answer/end a ringing call
+  handle('ancsDo', (m) => (ctx.ancs ? ctx.ancs.act(m) : undefined)); // the iPhone's Calls and Messages pages (shared/ancsmanager.js act)
   // General › Received files (shared/received.js): chosen here only, never by the page itself.
   handle('chooseReceivedFolder', async () => {
     const win = BrowserWindow.getFocusedWindow();
@@ -355,6 +367,7 @@ function setupIpc(ctx) {
     if (partial && ('input' in partial || 'tvAdb' in partial || 'mirror' in partial || 'soundVia' in partial) && ctx.phone) for (const u of ctx.phone.all || []) u.bridge.modesChanged(); // ADB or Native (shared/phonemodes.js), every phone
     // Every phone's open windows move their controls (phones.js: a stack per phone).
     if (partial && 'controls' in partial && ctx.phone) for (const u of ctx.phone.all || []) if (u.views) u.views.applyControls();
+    if (partial && 'fingerUnlock' in partial && ctx.phone) for (const u of ctx.phone.all || []) if (u.bridge.finger) u.bridge.finger.changed();
     if (partial && ('enterSends' in partial || 'arrowSwipe' in partial) && ctx.phone) for (const u of ctx.phone.all || []) if (u.views) u.views.applyOpts();
   }));
   phone('phonePair', (arg) => arg && typeof arg === 'object' && ctx.phone.bridge.pair(arg.code, arg.where));

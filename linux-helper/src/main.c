@@ -56,7 +56,9 @@ static void lane_inject(double dx, double dy) {
 
 static void dispatch(const char *line) {
   capture_touch(); // any command resets the dead-man timer
+  if (ancs_handle(line)) return; // an iPhone's notifications and its pairing
   if (ble_handle(line)) return; // Bluetooth: ble.c's thread, both backends
+  if (pbap_handle(line)) return; // an iPhone's contacts and calls
   JObj *c = json_parse(line);
   if (!c) return;
   const char *cmd = jstr(c, "cmd", "");
@@ -253,6 +255,7 @@ static void dispatch(const char *line) {
 }
 
 static void quit(int code) {
+  ancs_shutdown();
   ble_shutdown();
   if (wl) {
     wl_shutdown();
@@ -260,6 +263,7 @@ static void quit(int code) {
   }
   capture_shutdown();
   inject_release_all();
+  keys_shutdown(dpy_in);
   XSync(dpy_ev, False);
   XSync(dpy_in, False);
   exit(code);

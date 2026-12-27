@@ -31,6 +31,11 @@ features moved into plugins, the Agent and Computer use. It has to go on working
      `shared/plugins/calls/`, `smsmanage.js` in `shared/plugins/messages/`; `shared/callwin.js` stays out;
    - upstream's window tests of such a feature: the plugins' window scripts and `plugins.state` put in, as
      `shared/test/calls-window.js` does;
+   - an iPhone over Bluetooth (`shared/ancs*.js`, each main's `ancs` and `ancsCalls`) is upstream's as it is, in the app itself;
+     only its call window is the Calls plugin's (hook `iphoneCall`, event `callsPlugin`), and its Calls and Messages pages
+     are in those plugins' `ui.js`, gone while they're off. The ring, `shared/callring.js`, stays in `shared/`;
+   - `shared/plugin-input.js`, `plugin-peer-files.js` and their tests are ours (upstream has them from us);
+   - texts upstream has in no language yet are listed in `shared/test/i18n-untranslated.json`;
    - stays out: `shared/plugins-app.js`, `plugins-window.js` and `.html`, `plugins-preload.js` (a second host and its window),
      and the Plugins entry above General (`UI.pluginsWindow` in `shared/ui-arrange.js`);
    - translations: entry by entry, upstream's wording where it changed or added one.

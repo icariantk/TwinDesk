@@ -37,7 +37,7 @@
 // }
 'use strict';
 
-const { lanType } = require('../../shared/lantype.js'); // Wi-Fi or Ethernet for Overview (#140)
+const { lanType, onPortsUpdated } = require('../../shared/lantype.js'); // Wi-Fi, Ethernet or Thunderbolt for Overview (#140)
 const FolderMenu = require('../../shared/foldermenu.js'); // the file manager's Share this folder
 const path = require('path');
 const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, systemPreferences, Notification, dialog, globalShortcut } = require('electron');
@@ -330,6 +330,7 @@ function publishState() {
     });
     if (svc) state.files = { ...settings.files, ...svc.drop.view, ...svc.fileSend.view, transfers: svc.fileQueue.view, clip: svc.fileClip.view };
     if (svc) state.notifs = { ...settings.notifs, ...svc.notifs.view };
+    if (svc && svc.ancs) state.ancs = svc.ancs.view(); // iPhone notifications/calls/now-playing/battery over Bluetooth
     state.history = svc && svc.history ? svc.history.view() : null; // Keep history (shared/histkeeper.js)
     if (settings) state.modules = require('../../shared/modules.js').view(settings.modules, modulesAtStart); // General › Modules
     state.remote = svc && svc.remotes && svc.remotes.view ? svc.remotes.view // Remote tab: the active phone's
@@ -824,7 +825,11 @@ app.whenReady().then(() => {
     canInvite: (d, wokeAt) => d.lastSeen >= wokeAt && !P.isPhoneOs(d.os)
       && pairing.list().some((p) => p.id === d.id && p.os === d.os),
   });
-  discovery.on('change', pushState);
+  discovery.on('change', () => {
+    pushState();
+    if (links) links.checkBetterAddresses();
+  });
+  onPortsUpdated(() => pushState());
   discovery.start();
   mesh = new Mesh({ selfId: id.macId });
   pairing = new Pairing(server, id);
@@ -1176,6 +1181,11 @@ app.whenReady().then(() => {
       const ph = new Phone({ server: scoped, raw: server, discovery, pairing });
       const bridge = new PhoneBridge({ server: scoped, phone: ph, getSettings: () => settings, clipboard: svc.clipboard, adb });
       ph.bridge = bridge;
+      // Touch ID unlocks the phone (shared/phonekey.js): off until turned on.
+      bridge.finger = new (require('../../shared/phonekey.js').PhoneKey)({
+        server: scoped, signer: require('../../shared/unlock-client.js').macSigner(svc.helper), settings: () => settings, save: () => store.saveSettings(settings), selfId: id.macId,
+        push: () => bridge.emit('change'),
+      });
       ph.wired = svc.wired;
       bridge.wired = svc.wired;
       // A drop on this phone's window goes to this phone, not to the selected device (#313).

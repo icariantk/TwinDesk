@@ -10,6 +10,7 @@
 const { WheelScale } = require('../shared/wheelscale.js');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const { Silence } = require('../shared/silence.js');
 const { CapsSync } = require('../shared/capsync.js');
 const blepipe = require('../shared/blepipe.js');
 const { KvmMoves } = require('../shared/kvm-moves.js');
@@ -43,6 +44,7 @@ class Kvm extends EventEmitter {
     });
     drop.dragIn.isDriven = () => this.mode === 'driven';
     this.mode = 'home';
+    this.silent = new Silence();
     this.route = 0;
     this.peerRoute = 0;
     this.message = '';
@@ -116,6 +118,9 @@ class Kvm extends EventEmitter {
     // Cursor sharing is remembered per pair: on connect take this pair's value, and the
     // host tells it so both computers agree; after that kvm.link keeps them in step.
     server.on('client', (ctx) => {
+      if (this.mode === 'driven') this._drivenHome('');
+      this.peerRoute = 0;
+      this.wheel = null;
       this.lastName = ctx.name;
       // So a session that is "connected but the keyboard is dead" can be told from a healthy one in the log (#337).
       console.log(`[kvm] ${ctx.name} connected: ${this.mode}, cursor sharing ${this.linked ? 'on' : 'off'}${this.locked ? ', locked' : ''}`);
@@ -454,6 +459,7 @@ class Kvm extends EventEmitter {
     const prev = this.mode;
     if (process.env.TWINDESK_DEBUG_KVM && prev !== mode) console.log(`[kvm] ${prev} -> ${mode}${message ? ` (${message})` : ''}`);
     this.mode = mode;
+    this.silent.start(); // the silence watch counts from here
     require('../shared/quiet.js').hold('kvm', mode !== 'home'); // input shared either way: the session pings every second (#143)
     if (mode === 'home') { clearInterval(this.ticker); this.ticker = null; this.portalReturn = null; }
     else if (!this.ticker) this.ticker = setInterval(() => this._tick(), 250);
@@ -484,7 +490,7 @@ class Kvm extends EventEmitter {
     if (this.mode === 'home') return;
     if (this.mode === 'driving') this.helper.send('keepalive');
     const c = this.server.current;
-    if (!c || Date.now() - c.lastRx > (c.transport === 'ble' ? P.KVM_SILENCE_BLE_MS : P.KVM_SILENCE_MS)) {
+    if (!c || this.silent.ms(c.lastRx) > (c.transport === 'ble' ? P.KVM_SILENCE_BLE_MS : P.KVM_SILENCE_MS)) {
       if (this.mode === 'driving') this.goHome(this._them('{them} stopped answering'));
       else {
         if (c) this.server.sendToClient({ t: P.T.KVM_HOME, route: this.peerRoute }); // the link may only have hiccupped: tell the driver too, or it goes on driving a computer that let go (only the emergency keys bring it back)
@@ -745,6 +751,7 @@ class Kvm extends EventEmitter {
       this.keys.reset();
     }
     this.peerRoute = m.route;
+    this.wheel = null; // no partial lines or pixels from the previous crossing
     if (m.drag) console.log(`[drag] in: the PC crossed with a drag of ${m.drag.count} item(s)`);
     if (m.drag) this.drop.armDrag();
     this._setMode('driven', '');
@@ -945,6 +952,7 @@ class Kvm extends EventEmitter {
   _drivenHome(message) {
     if (this.mode !== 'driven') return;
     this.heldMove = null;
+    this.wheel = null;
     this.drop.cancelDrag();
     this.drop.dragIn.cancel(); // before releaseAll: the held button must not drop the files
     this.helper.send('releaseAll');

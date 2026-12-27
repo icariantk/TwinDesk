@@ -29,11 +29,11 @@ function setupIpc(ctx) {
     if (!require('../shared/i18n.js').savedLanguage(language)) return;
     change('ui', { language }, () => ctx.onLanguage());
   });
-  // General › Appearance: { style }, { theme }, { accent } ('' follows the system) and/or { themeAccent } (a theme's own), { backdrop } ('solid' or ''); local only.
+  // General › Appearance: { style }, { theme }, { accent } ('' follows the system) and/or { themeAccent } (a theme's own), { backdrop } ('solid' or ''), { tray } ('plain' or ''); local only.
   // {}: the plugins' themes changed (shared/plugin-host.js), so only the window is told.
   handle('setLook', (o) => {
     if (!o || typeof o !== 'object') return;
-    const p = Object.fromEntries(['style', 'theme', 'accent', 'themeAccent', 'backdrop'].filter((k) => typeof o[k] === 'string').map((k) => [k, o[k]]));
+    const p = Object.fromEntries(['style', 'theme', 'accent', 'themeAccent', 'backdrop', 'tray'].filter((k) => typeof o[k] === 'string').map((k) => [k, o[k]]));
     if (Object.keys(p).length) change('ui', p, () => ctx.onLook && ctx.onLook()); else ctx.push();
   });
   // Calls, Messages and Photos (shared/phonehub.js, loaded the first time it's used).
@@ -294,6 +294,22 @@ function setupIpc(ctx) {
     });
   });
   handle('muteNotifApp', (arg) => arg && typeof arg.app === 'string' && notifs.setMuted(arg.app.slice(0, 300), arg.muted === true));
+  // iPhone notifications/calls/now-playing/battery over Bluetooth (ANCS; ancsmanager.js).
+  handle('setAncs', (partial) => change('ancs', require('../shared/ancsmanager.js').merge(settings.ancs, partial), () => { if (ctx.ancs) ctx.ancs.applySettings(); }));
+  // Pairing the iPhone over Bluetooth from here (shared/ancsmanager.js bond): on {watch}, or off.
+  handle('ancsBond', (o) => {
+    if (!ctx.ancs) return;
+    if (!o) ctx.ancs.bondStop(ctx.tellBond);
+    else ctx.ancs.bond(ctx.deviceName(), { watch: o.watch === true, tell: ctx.tellBond });
+  });
+  handle('iphoneBt', (op) => { // Set up for its messages and contacts (linux/iphonebt.js); 'ask': its switches show on the iPhone
+    if (op === 'ask') { kvm.helper.send('ancsAsk', {}); return undefined; }
+    return require('./iphonebt.js').act(op);
+  });
+  handle('ancsScan', () => { if (ctx.ancs) ctx.ancs.scan(); }); // this computer's Bluetooth, and the iPhones paired with it
+  handle('ancsMedia', (m) => { if (ctx.ancs) ctx.ancs.mediaControl(String((m && m.a) || m || '')); });
+  handle('ancsCall', (m) => { if (ctx.ancs) ctx.ancs.callAction(m && m.uid, String((m && m.a) || '')); });
+  handle('ancsDo', (m) => (ctx.ancs ? ctx.ancs.act(m) : undefined)); // the iPhone's Calls and Messages pages (shared/ancsmanager.js act)
   handle('cancelDrop', () => fileDrop.cancel());
   handle('pauseSend', (batch) => typeof batch === 'string' && fileDrop.pause(batch));
   handle('resumeSend', (id) => typeof id === 'string' && fileDrop.resume(id));

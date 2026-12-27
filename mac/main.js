@@ -323,6 +323,7 @@ function pushState() {
     state.plugins = plugins ? plugins.view() : null; // Plugins (shared/plugin-host.js)
     state.unlocker = unlocker && unlockerPlugin ? unlocker.state() : null; // Unlock other computers (shared/unlock-client.js), on Overview
     if (svc) state.notifs = { ...settings.notifs, ...svc.notifs.view };
+    if (svc && svc.ancs) state.ancs = svc.ancs.view(); // iPhone notifications/calls/now-playing/battery over Bluetooth
     state.history = svc && svc.history ? svc.history.view() : null; // Keep history (shared/histkeeper.js)
     state.chats = svc && svc.chats ? svc.chats.view() : null; // Messages' WhatsApp, Instagram… conversations
     if (svc) {
@@ -976,6 +977,11 @@ app.whenReady().then(() => {
   svc.phone.bridge.on('save', () => store.saveSettings(settings));
   // A phone on a USB cable: pairing, the session, screen and sound through it (no Wi-Fi needed).
   svc.wired = new Wired({ adb: svc.phone.bridge.adb, raw: server, peer, getId: () => id.macId, getName: () => id.macName });
+  // Touch ID unlocks the phone (shared/phonekey.js): off until turned on.
+  svc.phone.bridge.finger = new (require('../shared/phonekey.js').PhoneKey)({
+    server: peer, signer: require('../shared/unlock-client.js').macSigner(svc.helper), settings: () => settings, save: () => store.saveSettings(settings), selfId: id.macId,
+    push: () => svc.phone.bridge.emit('change'),
+  });
   // An iPhone's or iPad's session through its USB cable (iosnet.js: usbmuxd to the app's port): this
   // server, the WebRTC relay (wired.js) and the files engine, nothing else.
   {

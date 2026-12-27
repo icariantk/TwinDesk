@@ -162,4 +162,10 @@ contextBridge.exposeInMainWorld('macshare', {
   pathsOf: (files) => [...files].map((f) => webUtils.getPathForFile(f)).filter(Boolean), // dropped files → paths
   setNotifs: call('setNotifs'),
   muteNotifApp: call('muteNotifApp'),
+  setAncs: call('setAncs'), // iPhone notifications/calls/now-playing/battery over Bluetooth
+  ancsScan: call('ancsScan'),
+  ancsBond: call('ancsBond'),
+  ancsMedia: call('ancsMedia'),
+  ancsCall: call('ancsCall'),
+  ancsDo: call('ancsDo'),
 });

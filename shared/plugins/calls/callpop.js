@@ -98,8 +98,9 @@
   open.onclick = () => window.callpop.open();
   open.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); window.callpop.open(); } };
 
-  window.callpop.onState((s) => { st = s; render(); });
-  window.callpop.state().then((s) => { st = s; render(); });
+  const take = (s) => { st = s; window.CallRing.set(!!(s && s.ring), s && s.ringOut); render(); };
+  window.callpop.onState(take);
+  window.callpop.state().then(take);
   i18n.onChange(render);
   setInterval(() => st && st.call && st.call.state !== 'ringing' && render(), 1000); // the timer
 })();
