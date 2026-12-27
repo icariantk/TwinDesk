@@ -283,7 +283,7 @@ final class Core: ObservableObject, LinkEvents {
     // (Share Screen here, the computer's or a phone's screen watched here), the computer's sound
     // playing here, the camera, files, the microphone, the library's music.
     private var networkBusy: Bool {
-        mirror.sharing || mirror.starting || screen.viewing || sound.playing || camera.on || files.busy || drive.busy || mic.running || peer.screenOn || library.phone.on
+        mirror.sharing || mirror.starting || screen.viewing || sound.playing || camera.on || files.busy || drive.busy || mic.running || peer.screenOn || library.phone.busy
     }
 
     // Off screen (closed, in the background, locked) or out of focus: onto Bluetooth at once. The

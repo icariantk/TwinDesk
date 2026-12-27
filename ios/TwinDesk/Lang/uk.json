@@ -1336,5 +1336,20 @@
   "Another app is using the sound.": "Звук використовує інший застосунок.",
   "Songs fetched ahead": "Пісні, що завантажуються заздалегідь",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Через мобільний інтернет телефон грає лише те, що вже має. Керувати комп’ютерами й далі можна.",
-  "“{song}” couldn’t be played.": "Не вдалося відтворити «{song}»."
+  "“{song}” couldn’t be played.": "Не вдалося відтворити «{song}».",
+  "Downloads": "Завантаження",
+  "Downloaded": "Завантажено",
+  "Downloading": "Завантаження",
+  "Remove the download": "Вилучити завантаження",
+  "Remove all downloads": "Вилучити всі завантаження",
+  "The songs stay on your computers.": "Пісні залишаться на ваших комп’ютерах.",
+  "On the way: {songs}": "Завантажується: {songs}",
+  "The limit for downloads is reached.": "Досягнуто ліміту завантажень.",
+  "Limit for downloads": "Ліміт завантажень",
+  "{size} used": "Зайнято: {size}",
+  "Those are here already.": "Вони вже тут.",
+  "“{song}” couldn’t be downloaded.": "Не вдалося завантажити «{song}».",
+  "Not connected: only what is on this phone.": "Немає з’єднання: лише те, що є на цьому телефоні.",
+  "Download {songs}?": "Завантажити? {songs}",
+  "About {size}.": "Приблизно {size}."
 }

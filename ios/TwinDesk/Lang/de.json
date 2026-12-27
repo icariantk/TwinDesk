@@ -1336,5 +1336,20 @@
   "Another app is using the sound.": "Eine andere App verwendet gerade den Ton.",
   "Songs fetched ahead": "Im Voraus geladene Titel",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Mit mobilen Daten spielt dieses Handy nur, was es schon hat. Die Computer lassen sich weiter steuern.",
-  "“{song}” couldn’t be played.": "„{song}“ konnte nicht abgespielt werden."
+  "“{song}” couldn’t be played.": "„{song}“ konnte nicht abgespielt werden.",
+  "Downloads": "Downloads",
+  "Downloaded": "Heruntergeladen",
+  "Downloading": "Wird heruntergeladen",
+  "Remove the download": "Download entfernen",
+  "Remove all downloads": "Alle Downloads entfernen",
+  "The songs stay on your computers.": "Die Titel bleiben auf deinen Computern.",
+  "On the way: {songs}": "Unterwegs: {songs}",
+  "The limit for downloads is reached.": "Das Limit für Downloads ist erreicht.",
+  "Limit for downloads": "Limit für Downloads",
+  "{size} used": "{size} belegt",
+  "Those are here already.": "Die sind schon hier.",
+  "“{song}” couldn’t be downloaded.": "„{song}“ konnte nicht heruntergeladen werden.",
+  "Not connected: only what is on this phone.": "Nicht verbunden: nur was auf diesem Handy ist.",
+  "Download {songs}?": "{songs} herunterladen?",
+  "About {size}.": "Etwa {size}."
 }

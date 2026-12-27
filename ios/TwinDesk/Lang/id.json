@@ -1336,5 +1336,20 @@
   "Another app is using the sound.": "Aplikasi lain sedang menggunakan suara.",
   "Songs fetched ahead": "Lagu yang diambil lebih awal",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "Dengan data seluler, ponsel ini hanya memutar yang sudah dimilikinya. Komputer tetap bisa dikendalikan.",
-  "“{song}” couldn’t be played.": "“{song}” tidak dapat diputar."
+  "“{song}” couldn’t be played.": "“{song}” tidak dapat diputar.",
+  "Downloads": "Unduhan",
+  "Downloaded": "Diunduh",
+  "Downloading": "Mengunduh",
+  "Remove the download": "Hapus unduhan",
+  "Remove all downloads": "Hapus semua unduhan",
+  "The songs stay on your computers.": "Lagu tetap ada di komputer Anda.",
+  "On the way: {songs}": "Dalam perjalanan: {songs}",
+  "The limit for downloads is reached.": "Batas unduhan tercapai.",
+  "Limit for downloads": "Batas unduhan",
+  "{size} used": "{size} terpakai",
+  "Those are here already.": "Semuanya sudah ada di sini.",
+  "“{song}” couldn’t be downloaded.": "“{song}” tidak dapat diunduh.",
+  "Not connected: only what is on this phone.": "Tidak terhubung: hanya yang ada di ponsel ini.",
+  "Download {songs}?": "Unduh {songs}?",
+  "About {size}.": "Sekitar {size}."
 }

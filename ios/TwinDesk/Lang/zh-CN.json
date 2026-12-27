@@ -1336,5 +1336,20 @@
   "Another app is using the sound.": "其他应用正在使用声音。",
   "Songs fetched ahead": "提前获取的歌曲",
   "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "使用移动数据时，此手机只播放已有的内容。仍可控制电脑。",
-  "“{song}” couldn’t be played.": "无法播放“{song}”。"
+  "“{song}” couldn’t be played.": "无法播放“{song}”。",
+  "Downloads": "下载",
+  "Downloaded": "已下载",
+  "Downloading": "正在下载",
+  "Remove the download": "移除下载",
+  "Remove all downloads": "移除所有下载",
+  "The songs stay on your computers.": "歌曲仍保留在您的电脑上。",
+  "On the way: {songs}": "正在传来：{songs}",
+  "The limit for downloads is reached.": "已达到下载上限。",
+  "Limit for downloads": "下载上限",
+  "{size} used": "已用 {size}",
+  "Those are here already.": "这些已经在这里了。",
+  "“{song}” couldn’t be downloaded.": "无法下载“{song}”。",
+  "Not connected: only what is on this phone.": "未连接：仅显示此手机上的内容。",
+  "Download {songs}?": "下载 {songs}？",
+  "About {size}.": "约 {size}。"
 }

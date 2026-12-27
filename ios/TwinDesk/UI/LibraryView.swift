@@ -13,6 +13,7 @@ struct LibrarySpot: Equatable {
     static func == (a: LibrarySpot, b: LibrarySpot) -> Bool { a.tab == b.tab && a.kind == b.kind && a.title == b.title && a.sub == b.sub && a.dev == b.dev && a.at == b.at && NSDictionary(dictionary: a.by).isEqual(to: b.by) }
 
     var films: Bool { by["video"] != nil }
+    var kept: Bool { by["dl"] != nil }
     var songs: Bool { kind == "songs" || (kind == "folders" && !dev.isEmpty) }
     // The songs in it, as the computer finds them.
     func query(_ q: String) -> JSON {
@@ -22,7 +23,8 @@ struct LibrarySpot: Equatable {
 }
 
 enum LibraryTab: String, CaseIterable, Identifiable {
-    case songs, artist, album, lists, films, folders, genre, year
+    case songs, artist, album, lists, down, films, folders, genre, year
+    static let alone: [LibraryTab] = [.down, .artist, .album, .lists, .genre, .year] // without a computer: what is on this iPhone
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -30,13 +32,14 @@ enum LibraryTab: String, CaseIterable, Identifiable {
         case .artist: return tr("Artists")
         case .album: return tr("Albums")
         case .lists: return tr("Playlists")
+        case .down: return tr("Downloads")
         case .films: return tr("Videos")
         case .folders: return tr("Folders")
         case .genre: return tr("Genres")
         case .year: return tr("Years")
         }
     }
-    var spot: LibrarySpot { self == .films ? LibrarySpot(tab: self, kind: "songs", title: title, by: ["video": 1]) : LibrarySpot(tab: self, kind: rawValue, title: title) }
+    var spot: LibrarySpot { self == .films || self == .down ? LibrarySpot(tab: self, kind: "songs", title: title, by: [self == .down ? "dl" : "video": 1]) : LibrarySpot(tab: self, kind: rawValue, title: title) }
 }
 
 private func songCount(_ n: Int) -> String { n == 1 ? tr("1 song") : tr("{count} songs", ["count": n.formatted(.number.locale(Locale(identifier: I18n.shared.lang)))]) }
@@ -50,6 +53,7 @@ final class LibraryRows: ObservableObject {
     @Published private(set) var reached = LibraryRows.page * 3
     var shown: Int { min(total, reached) }
     @Published private(set) var why = ""
+    private(set) var length = 0.0 // of all of it, s
     @Published private var pages: [Int: [JSON]] = [:]
     private var asked = Set<Int>()
     private var run = 0
@@ -72,7 +76,7 @@ final class LibraryRows: ObservableObject {
             guard let self = self, mine == self.run else { return }
             guard let r = d as? JSON else { self.why = e ?? "?"; self.asked.remove(n); return }
             if first { self.pages = [:] }
-            self.why = ""; self.pages[n] = r["rows"] as? [JSON] ?? []; self.total = r.int("total")
+            self.why = ""; self.pages[n] = r["rows"] as? [JSON] ?? []; self.length = r.num("length"); self.total = r.int("total")
         }
         var o: JSON = ["q": q, "at": n * Self.page, "n": Self.page]
         switch spot.kind {
@@ -83,7 +87,7 @@ final class LibraryRows: ObservableObject {
             o["by"] = spot.by
             lib.lib("list", [o], got)
         case "folders": folders(mine)
-        default: whole(lib.lists.filter { q.isEmpty || $0.name.localizedCaseInsensitiveContains(q) }.map { ["id": $0.id, "name": $0.name, "n": $0.n] })
+        default: whole((lib.ready ? lib.lists : lib.down.shelf.lists.map { l in Library.Playlist(id: l.id, name: l.name, n: l.ids.filter(lib.down.has).count) }).filter { q.isEmpty || $0.name.localizedCaseInsensitiveContains(q) }.map { ["id": $0.id, "name": $0.name, "n": $0.n] })
         }
     }
     private func whole(_ l: [JSON]) {
@@ -123,7 +127,7 @@ struct LibraryView: View {
         let _ = core.tick
         let lib = core.library
         Group {
-            if lib.ready { list(lib) } else {
+            if lib.ready || lib.down.shelf.count > 0 { list(lib) } else {
                 PageScroll(title: tr("Library")) {
                     if !core.connected { NeedsComputer(what: tr("Library")) }
                     HStack(spacing: 14) {
@@ -139,13 +143,21 @@ struct LibraryView: View {
                 .sheet(isPresented: $player) { LibraryPlayerView().environmentObject(core).presentationDetents([.large]) }
             }
         }
-        .onAppear { lib.page(true) }
+        .onAppear { lib.page(true); settle(lib) }
+        .onChange(of: lib.ready) { _ in settle(lib) }
         .onDisappear { lib.page(false) }
+    }
+
+    private func tabs(_ lib: Library) -> [LibraryTab] { lib.ready ? LibraryTab.allCases : LibraryTab.alone }
+    // With no computer there are only the downloads.
+    private func settle(_ lib: Library) {
+        if let t = place.trail.first?.tab, !tabs(lib).contains(t) { place.words = [""]; place.trail = [LibraryTab.down.spot] } else if rows.total >= 0 { rows.show(spot, words.wrappedValue, again: true) }
     }
 
     private func list(_ lib: Library) -> some View {
         let deep = place.trail.count > 1
-        return LibraryList(spot: spot, words: rows.total == 0 ? words.wrappedValue : "", total: rows.total, shown: rows.shown, why: rows.why, deep: deep) { head } row: { i in
+        let own = lib.ready && !spot.kept ? -1 : lib.down.version // this iPhone's own list
+        return LibraryList(spot: spot, words: rows.total == 0 ? words.wrappedValue : "", total: rows.total, shown: rows.shown, why: rows.why, deep: deep, ready: lib.ready) { head } row: { i in
             LibraryRow(rows: rows, i: i, spot: spot, words: words, go: go, add: { adding = $0 })
         }
         .equatable()
@@ -161,6 +173,7 @@ struct LibraryView: View {
         .autocorrectionDisabled()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 8) {
+                if spot.kept, lib.down.waiting > 0 { coming(lib) }
                 if !lib.word.isEmpty { Text(lib.word).font(.footnote).padding(.horizontal, 14).padding(.vertical, 8).background(.regularMaterial, in: Capsule()) }
                 if let p = lib.player { LibraryNowBar(p: p) { player = true } }
             }
@@ -169,12 +182,37 @@ struct LibraryView: View {
         .onAppear { rows.show(spot, words.wrappedValue, again: rows.total >= 0) }
         .onChange(of: place.trail) { _ in rows.show(spot, words.wrappedValue, again: false) }
         .onChange(of: lib.rev) { _ in rows.show(spot, words.wrappedValue, again: true) }
+        .onChange(of: own) { _ in rows.show(spot, words.wrappedValue, again: true) }
         // Typed: a moment later, not at every letter.
         .task(id: words.wrappedValue) { let w = words.wrappedValue; try? await Task.sleep(nanoseconds: 250_000_000); if !Task.isCancelled, w != searched { searched = w; rows.show(spot, w, again: true) } }
         .sheet(isPresented: $player) { LibraryPlayerView().environmentObject(core).presentationDetents([.large]) }
+        // All that is shown, onto this iPhone.
+        .confirmationDialog(tr("Download {songs}?", ["songs": songCount(max(0, rows.total))]), isPresented: $getting, titleVisibility: .visible) {
+            Button(tr("Download")) { lib.down.add(spot.query(words.wrappedValue), spot.title) { n, e in lib.said(e ?? (n > 0 ? tr("On the way: {songs}", ["songs": songCount(n)]) : tr("Those are here already."))) } }
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: { // most are 192 kbit/s
+            Text([rows.length > 0 ? tr("About {size}.", ["size": librarySize(Int(rows.length * 24_000))]) : "", tr("{size} used", ["size": "\(librarySize(lib.down.used)) / \(lib.down.limit) GB"])].filter { !$0.isEmpty }.joined(separator: " "))
+        }
+        .confirmationDialog(tr("Remove all downloads"), isPresented: $sure, titleVisibility: .visible) {
+            Button(tr("Remove"), role: .destructive) { lib.down.removeAll() }
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: { Text(tr("The songs stay on your computers.")) }
         .sheet(item: Binding(get: { adding.map { Adding(song: $0) } }, set: { adding = $0?.song })) { a in LibraryAddTo(song: a.song).environmentObject(core).presentationDetents([.medium, .large]) }
     }
     @State private var searched = ""
+    @State private var getting = false
+    @State private var sure = false
+
+    // The songs on their way, and why they wait.
+    private func coming(_ lib: Library) -> some View {
+        let why = lib.down.full ? tr("The limit for downloads is reached.") : lib.phone.closedWhy
+        return HStack {
+            Text([tr("On the way: {songs}", ["songs": songCount(lib.down.waiting)]), why].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).lineLimit(2)
+            Spacer(minLength: 8)
+            Button(tr("Cancel")) { lib.down.cancel() }.font(.footnote.weight(.semibold))
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+    }
     private struct Adding: Identifiable { let song: Library.Song; var id: String { song.id } }
 
     // How this iPhone plays: what it may fetch, and how much before its turn.
@@ -184,6 +222,8 @@ struct LibraryView: View {
                 Toggle(tr("Only on Wi-Fi"), isOn: Binding(get: { lib.phone.wifiOnly }, set: { lib.phone.setWifiOnly($0) }))
             } footer: { Text(tr("On mobile data, this phone plays only what it already has. Controlling the computers still works.")) }
             Picker(tr("Songs fetched ahead"), selection: Binding(get: { lib.phone.aheadOf }, set: { lib.phone.setAhead($0) })) { ForEach(LibraryPlayer.aheads, id: \.self) { Text($0.formatted()).tag($0) } }.pickerStyle(.menu)
+            Picker(tr("Limit for downloads"), selection: Binding(get: { lib.down.limit }, set: { lib.down.setLimit($0) })) { ForEach(LibraryDownloads.limits, id: \.self) { Text("\($0) GB").tag($0) } }.pickerStyle(.menu)
+            if lib.down.shelf.count > 0 { Button(role: .destructive) { sure = true } label: { Label(tr("Remove all downloads"), systemImage: "trash") } }
         } label: { Image(systemName: "ellipsis.circle") }
             .accessibilityLabel(tr("Settings"))
     }
@@ -197,7 +237,7 @@ struct LibraryView: View {
             if place.trail.count == 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(LibraryTab.allCases) { t in
+                        ForEach(tabs(lib)) { t in
                             let on = spot.tab == t
                             Button { place.words = [words.wrappedValue]; place.trail = [t.spot] } label: {
                                 Text(t.title).font(.subheadline.weight(.medium)).padding(.horizontal, 14).padding(.vertical, 8)
@@ -213,12 +253,14 @@ struct LibraryView: View {
             } else { // also while a search is open, when iOS shows no Back
                 Button(action: back) { Label(spot.title, systemImage: "chevron.backward").font(.headline).lineLimit(1) }.buttonStyle(.plain).foregroundStyle(TDColor.accent).accessibilityHint(tr("Back"))
             }
+            if !lib.ready { Text(tr("Not connected: only what is on this phone.")).font(.footnote).foregroundStyle(.secondary) }
             if rows.total > 0 {
                 HStack(spacing: 10) {
-                    Text([spot.sub, spot.kind == "songs" && !spot.films ? songCount(rows.total) : rows.total.formatted()].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text([spot.sub, spot.kept ? tr("{size} used", ["size": librarySize(lib.down.used)]) : "", spot.kind == "songs" && !spot.films ? songCount(rows.total) : rows.total.formatted()].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     Spacer(minLength: 0)
                     if spot.songs && !spot.films {
+                        if lib.ready && !spot.kept { Button { getting = true } label: { Image(systemName: "arrow.down.circle").font(.title3).frame(width: 40, height: 40).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(TDColor.accent).accessibilityLabel(tr("Download")) }
                         Button(tr("Shuffle")) { lib.play(spot.query(words.wrappedValue), mix: true) }.buttonStyle(.bordered)
                         Button(tr("Play")) { lib.play(spot.query(words.wrappedValue)) }.buttonStyle(.borderedProminent)
                     }
@@ -232,10 +274,10 @@ struct LibraryView: View {
 // The list itself. Its rows are thousands: gone through again at each change of anything (Core.tick) they held the whole app up
 // for a second. So it's made again only when what it lists is another; what changes in a row, the row sees itself (LibraryRow).
 private struct LibraryList<Head: View, Row: View>: View, Equatable {
-    let spot: LibrarySpot, words: String, total: Int, shown: Int, why: String, deep: Bool
+    let spot: LibrarySpot, words: String, total: Int, shown: Int, why: String, deep: Bool, ready: Bool
     let head: () -> Head
     let row: (Int) -> Row
-    static func == (a: Self, b: Self) -> Bool { a.spot == b.spot && a.words == b.words && a.total == b.total && a.shown == b.shown && a.why == b.why && a.deep == b.deep }
+    static func == (a: Self, b: Self) -> Bool { a.spot == b.spot && a.words == b.words && a.total == b.total && a.shown == b.shown && a.why == b.why && a.deep == b.deep && a.ready == b.ready }
     var body: some View {
         List {
             head()
@@ -286,12 +328,15 @@ private struct LibraryRow: View {
                         Text(s.who.isEmpty ? (s.film ? tr("Video") : tr("Unknown artist")) : s.who).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 4)
+                    if lib.down.has(s.id) { Image(systemName: "arrow.down.circle.fill").font(.footnote).foregroundStyle(TDColor.accent).accessibilityLabel(tr("Downloaded")) }
+                    else if lib.down.coming(s.id) { Image(systemName: "arrow.down.circle.dotted").font(.footnote).foregroundStyle(.secondary).accessibilityLabel(tr("Downloading")) }
                     if s.length > 0 { Text(Library.time(s.length)).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             Menu {
+                LibraryKeep(song: s)
                 Button { lib.add(s.id, next: true) } label: { Label(tr("Play next"), systemImage: "text.insert") }
                 Button { lib.add(s.id, next: false) } label: { Label(tr("Add to the queue"), systemImage: "text.append") }
                 Button { add(s) } label: { Label(tr("Add to a playlist"), systemImage: "music.note.list") }
@@ -337,6 +382,18 @@ private struct LibraryRow: View {
         .buttonStyle(.plain)
     }
 }
+
+// A song onto this iPhone, or off it: in a menu.
+private struct LibraryKeep: View {
+    let song: Library.Song
+    var body: some View {
+        let lib = Core.shared.library
+        if lib.down.has(song.id) || lib.down.coming(song.id) { Button(role: .destructive) { lib.down.remove([song.id]) } label: { Label(tr("Remove the download"), systemImage: "trash") } }
+        else if lib.ready, !song.film, !song.bad { Button { lib.down.take([song.id]) { _, e in if let e = e { lib.said(e) } } } label: { Label(tr("Download"), systemImage: "arrow.down.circle") } }
+    }
+}
+
+private func librarySize(_ n: Int) -> String { ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file) }
 
 // A song's cover, or a sign for it. Asked for when it's first seen.
 struct LibraryCover: View {
@@ -452,11 +509,21 @@ private struct LibraryPlayerView: View {
         let lib = core.library, has = !p.id.isEmpty
         return VStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(p.song?.title ?? tr("Nothing playing")).font(.title3.bold()).lineLimit(1)
+                Text(p.song?.title ?? tr("Nothing playing")).font(.title3.bold()).lineLimit(1).padding(.trailing, 48)
                 Text(p.note.isEmpty ? [p.song?.who ?? "", p.song?.album ?? ""].filter { !$0.isEmpty }.joined(separator: " · ") : p.note)
                     .font(.subheadline).foregroundStyle(p.note.isEmpty ? Color.secondary : TDColor.bad).lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .topTrailing) { // what plays, wherever it does, kept on this iPhone
+                if let s = p.song, !s.film, !s.bad {
+                    let here = lib.down.has(s.id), coming = lib.down.coming(s.id)
+                    Menu { LibraryKeep(song: s) } label: {
+                        Image(systemName: here ? "arrow.down.circle.fill" : coming ? "arrow.down.circle.dotted" : "arrow.down.circle").font(.title2).foregroundStyle(here ? TDColor.accent : Color.secondary).frame(width: 44, height: 44).contentShape(Rectangle())
+                    } primaryAction: { if !here && !coming { lib.down.take([s.id]) { _, e in if let e = e { lib.said(e) } } } }
+                        .disabled(!lib.ready && !here && !coming)
+                        .accessibilityLabel(here ? tr("Downloaded") : coming ? tr("Downloading") : tr("Download"))
+                }
+            }
             TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                 let len = max(1, p.length), now = held ?? min(p.pos, len)
                 VStack(spacing: 2) {
