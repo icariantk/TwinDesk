@@ -1,9 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Mesh Library (the plugin on the computers), as android/…/Library.kt: the music and videos of every computer, seen and
 // controlled from here. The computer this iPhone is connected to answers for all of them (its plugin's lib/phones.js):
-// what there is, what plays where, and what to play. The page is LibraryView.swift. Everything here is on the main thread.
+// what there is, what plays where, and what to play. The page is LibraryView.swift. This iPhone is a player too
+// (LibraryPlayer.swift). Everything here is on the main thread.
 //   plugin.hi {v, pl: {"mesh-library": version}} both ways: whether the computer has it on, and that we take its messages
-//   plugin {p, op, d, q} asks · plugin {p, r: q, d | e} answers · plugin {p, op: "players", d} what changed
+//   plugin {p, op, d, q} asks · plugin {p, r: q, d | e} answers · plugin {p, op: "players", d} what changed ·
+//   the computer asks this iPhone's player: ctl, queue, all
 import Foundation
 import UIKit
 
@@ -46,7 +48,9 @@ final class Library: Feature {
     private(set) var version = "" // the plugin's on the computer; "": off, or not there
     var ready: Bool { core.connected && Self.atLeast(version, Self.first) }
     var old: Bool { !version.isEmpty && !Self.atLeast(version, Self.first) }
-    private(set) var players: [Player] = []
+    private var others: [Player] = [] // the computers
+    private(set) lazy var phone = LibraryPlayer(core, self)
+    var players: [Player] { phone.there ? others + [phone.view] : others }
     private(set) var lists: [Playlist] = []
     private(set) var devices: [String: String] = [:]
     private(set) var rev = 0 // another one when something in the library changed
@@ -75,6 +79,7 @@ final class Library: Feature {
     // The computer controlled: the one picked; else one that plays, else the one we're connected to.
     private var picked: String { core.store.string("library.dev", "") }
     var player: Player? { players.first { $0.dev == picked } ?? players.first { $0.playing } ?? players.first { $0.dev == me } ?? players.first }
+    func phoneChanged() { core.changed() }
     func pick(_ dev: String) { core.store.setString("library.dev", dev); core.changed() }
     func name(of dev: String) -> String { players.first { $0.dev == dev }?.name ?? devices[dev] ?? tr("Another computer") }
 
@@ -89,6 +94,7 @@ final class Library: Feature {
     func ask(_ op: String, _ args: JSON = [:], wait: TimeInterval = 20, _ done: @escaping (Any?, String?) -> Void = { _, _ in }) {
         var d = args
         d["op"] = op
+        if d.str("dev", max: 200) == LibraryPlayer.dev { return phone.answer(op, d, done) }
         seq += 1
         let q = seq
         guard core.connected, core.send(msg("plugin", ["p": Self.plugin, "op": "page", "d": d, "q": q])) else { return done(nil, tr("Not connected")) }
@@ -119,7 +125,21 @@ final class Library: Feature {
     }
     func move(to dev: String) {
         guard let p = player, p.dev != dev else { return }
-        ask("move", ["from": p.dev, "to": dev]) { [weak self] _, e in if let e = e { self?.said(e) } else { self?.pick(dev) } }
+        let went: (Any?, String?) -> Void = { [weak self] _, e in if let e = e { self?.said(e) } else { self?.pick(dev) } }
+        let here = LibraryPlayer.dev
+        if p.dev != here && dev != here { return ask("move", ["from": p.dev, "to": dev], went) }
+        // From or to this iPhone: it does its own part. What plays on one goes on on the other, from the same moment.
+        ask("all", ["dev": p.dev]) { [weak self] d, e in
+            guard let self = self, let o = d as? JSON else { return went(nil, e ?? "?") }
+            var a: JSON = ["dev": dev, "do": "play", "ids": o["ids"] ?? [], "at": o.int("at"), "pos": o.num("pos"), "paused": !o.bool("playing"), "mix": o.bool("mix")]
+            if let r = o["order"] as? [Int] { a["order"] = r }
+            self.ask("ctl", a) { _, no in
+                if no != nil { return went(nil, no) }
+                self.ask("ctl", ["dev": p.dev, "do": "pause"])
+                self.ask("went", ["from": p.dev, "to": dev])
+                went(nil, nil)
+            }
+        }
     }
 
     private var wordAt = Date.distantPast
@@ -137,16 +157,17 @@ final class Library: Feature {
     // ---- the connection ----
 
     override func onWelcome(_ host: Computer, _ m: JSON) {
-        DispatchQueue.main.async { self.reset(); self.core.send(msg("plugin.hi", ["v": 1, "pl": [Self.plugin: Self.first]])) }
+        DispatchQueue.main.async { _ = self.phone; self.reset(); self.core.send(msg("plugin.hi", ["v": 1, "pl": [Self.plugin: Self.first]])) }
     }
     override func onClosed() { DispatchQueue.main.async { self.reset(); self.core.changed() } }
     private func reset() {
-        version = ""; players = []; lists = []; movedSeen = nil
+        version = ""; others = []; lists = []; movedSeen = nil
         timer?.invalidate(); timer = nil
         let l = asks.values
         asks = [:]
         for done in l { done(nil, tr("Not connected")) }
         none = []; line = []; busy = 0
+        phone.disconnected()
     }
 
     override func onMessage(_ t: String, _ m: JSON) -> Bool {
@@ -164,7 +185,7 @@ final class Library: Feature {
     private func heard(_ v: String) {
         guard v != version else { return }
         version = v
-        if v.isEmpty { players = [] } else { look() }
+        if v.isEmpty { others = [] } else { look(); phone.connected() }
         core.changed()
     }
     private func take(_ m: JSON) {
@@ -174,7 +195,15 @@ final class Library: Feature {
         } else if m.str("op") == "players" {
             if let d = m.obj("d") { see(d) }
         } else if m.has("q") {
-            core.send(msg("plugin", ["p": Self.plugin, "r": m["q"] ?? 0, "e": "unknown"])) // it plays nothing itself
+            let a = m.obj("d") ?? [:]
+            var r: JSON = ["p": Self.plugin, "r": m["q"] ?? 0]
+            switch m.str("op", max: 20) {
+            case "ctl": if let e = phone.run(a) { r["e"] = e } else { r["d"] = ["ok": 1] }
+            case "queue": r["d"] = phone.part(a.int("at"), a.int("n", 100))
+            case "all": r["d"] = phone.all()
+            default: r["e"] = "unknown"
+            }
+            core.send(msg("plugin", r))
         }
     }
 
@@ -189,7 +218,7 @@ final class Library: Feature {
     private func see(_ d: JSON) {
         me = d.str("me", max: 200)
         let was = player
-        players = (d["players"] as? [JSON] ?? []).map(Player.init)
+        others = (d["players"] as? [JSON] ?? []).map(Player.init)
         if let s = d.obj("sum") {
             rev = s.int("rev")
             lists = (s["lists"] as? [JSON] ?? []).map { Playlist(id: $0.str("id", max: 80), name: $0.str("name", max: 100), n: $0.int("n")) }
@@ -231,7 +260,7 @@ final class Library: Feature {
                     DispatchQueue.global(qos: .userInitiated).async {
                         let img = Data(base64Encoded: b).flatMap(UIImage.init(data:)).map { $0.preparingForDisplay() ?? $0 }
                         DispatchQueue.main.async {
-                            if let i = img { self.kept.setObject(i, forKey: self.key(id, big) as NSString, cost: Int(i.size.width * i.size.height * i.scale * i.scale) * 4); self.core.changed() }
+                            if let i = img { self.kept.setObject(i, forKey: self.key(id, big) as NSString, cost: Int(i.size.width * i.size.height * i.scale * i.scale) * 4); if big { self.phone.show() }; self.core.changed() }
                             else { self.none.insert(self.key(id, big)) }
                         }
                     }

@@ -1329,5 +1329,12 @@
   "Back Tap works. {result}": "轻点背面可以使用。{result}",
   "Now double-tap the back, near the camera": "现在轻点两下背面靠近相机的位置",
   "Copy a test line": "复制一行测试文字",
-  "Sent with a double-tap from my {device}": "从我的 {device} 轻点两下发送"
+  "Sent with a double-tap from my {device}": "从我的 {device} 轻点两下发送",
+  "This phone": "这台手机",
+  "Waiting for the connection": "正在等待连接",
+  "The queue is full.": "队列已满。",
+  "Another app is using the sound.": "其他应用正在使用声音。",
+  "Songs fetched ahead": "提前获取的歌曲",
+  "On mobile data, this phone plays only what it already has. Controlling the computers still works.": "使用移动数据时，此手机只播放已有的内容。仍可控制电脑。",
+  "“{song}” couldn’t be played.": "无法播放“{song}”。"
 }
