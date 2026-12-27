@@ -1351,5 +1351,22 @@
   "“{song}” couldn’t be downloaded.": "“{song}” indirilemedi.",
   "Not connected: only what is on this phone.": "Bağlı değil: yalnızca bu telefondakiler.",
   "Download {songs}?": "{songs} indirilsin mi?",
-  "About {size}.": "Yaklaşık {size}."
+  "About {size}.": "Yaklaşık {size}.",
+  "Photos to {name}": "{name} için fotoğraflar",
+  "Allow photos to choose them on this page": "Bu sayfada seçmek için fotoğraflara izin verin",
+  "Hold a photo and flick it off any side of the screen. Tap to choose several": "Bir fotoğrafı basılı tutun ve ekranın herhangi bir kenarından dışarı fırlatın. Birkaç tane seçmek için dokunun",
+  "Open gallery": "Galeriyi aç",
+  "Or flick it off any side of the screen": "Ya da ekranın herhangi bir kenarından dışarı fırlatın",
+  "Photo": "Fotoğraf",
+  "Plugins": "Eklentiler",
+  "From the plugins on {name}. They run there.": "{name} üzerindeki eklentilerden. Orada çalışırlar.",
+  "It couldn’t be opened. Try again.": "Açılamadı. Tekrar deneyin.",
+  "It opens while this phone and {name} are on Wi-Fi.": "Bu telefon ve {name} Wi-Fi’deyken açılır.",
+  "They open while this phone and {name} are on Wi-Fi.": "Bu telefon ve {name} Wi-Fi’deyken açılırlar.",
+  "Opening {name}…": "{name} açılıyor…",
+  "The computer didn’t answer.": "Bilgisayar yanıt vermedi.",
+  "This plugin is off on {name}.": "Bu eklenti {name} üzerinde kapalı.",
+  "This works while both devices are on Wi-Fi.": "Bu, iki cihaz da Wi-Fi’deyken çalışır.",
+  "{name} doesn’t allow this phone to use it.": "{name} bu telefonun onu kullanmasına izin vermiyor.",
+  "Try again": "Tekrar dene"
 }

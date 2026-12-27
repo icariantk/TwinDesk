@@ -80,7 +80,7 @@ const USE_MS = 30000; // a device that used a remote tool this recently is using
 const NOTE_MS = 5 * 60e3; // a device that starts using a plugin after this long: a notification here
 const BIN = Symbol('bin'); // ctx.bin()'s answers
 // The capabilities services.v2() builds, and their names in ctx.
-const V2 = { actions: 'actions', events: 'events', phone: 'phone', control: 'control', confirm: 'confirm', shortcuts: 'shortcuts', window: 'window', phonewindow: 'phoneWindow', crossing: 'crossing', computer: 'computer', screen: 'screen' };
+const V2 = { actions: 'actions', events: 'events', phone: 'phone', control: 'control', confirm: 'confirm', shortcuts: 'shortcuts', window: 'window', phonewindow: 'phoneWindow', crossing: 'crossing', flick: 'flick', computer: 'computer', screen: 'screen' };
 const HOST = '$plugins'; // the host's own messages (no plugin's id starts with $): a plugin sent through the mesh
 const SHARE_FILES = 300; // files of a plugin sent through the mesh, at most (and M.MAX_BIN bytes)
 
@@ -205,6 +205,7 @@ class PluginHost {
     this.trails = new Map(); // plugin id -> its last log lines (ctx.plugins: why one being made failed)
     // The running ones, as shared/plugin-windows.js looks for them.
     this.live = { get: (id) => { const p = this.plugins.get(id); return p && p.live ? { m: p.m, dir: p.dir, stream: p.live.stream } : undefined; } };
+    this.phones = null; // plugins' pages on phones (shared/plugin-phone.js, upstream's), once a plugin has one
     this.onUi = null; // (id): something a plugin shows in the window changed (ctx.ui, on, off)
     this.onLooks = null; // the themes of the plugins that are on changed
     this.shop = null; // the plugin store (shared/plugin-shop.js), from start()
@@ -231,12 +232,14 @@ class PluginHost {
     this.mesh = !!o.hub;
     this.net.on(M.T.HI, (m, from) => this._hi(m, from));
     this.net.on(M.T.MSG, (m, from) => this._msg(m, from));
-    this.net.onUp((id) => { this._sayHi(id); this._devicesChanged(id, true); });
+    this.net.on(M.T.PHONE, (m, from) => { if (this.phones) this.phones.message(m, from); });
+    this.net.onUp((id) => { this._sayHi(id); if (this.phones) this.phones.tell(id); this._devicesChanged(id, true); });
     this.net.onDown((id) => {
       this._devicesChanged(id, false);
       this.peerStates.delete(id);
       this.takers.delete(id);
       this.files.gone(id);
+      if (this.phones) this.phones.gone(id);
       if (!this.peers.delete(id)) return;
       this._peersChanged();
     });
@@ -245,6 +248,7 @@ class PluginHost {
     // Devices already connected (a main that starts its links before the plugins, as the Mac's Multi-device
     // one does): the plugins hear of them now, not at the next one that comes or goes.
     for (const id of this.net.ids()) this._devicesChanged(id, true);
+    if (this.phones) this.phones.tell();
   }
 
   // The plugins on with 'peer' or remote tools, as the other devices are told.
@@ -718,6 +722,7 @@ class PluginHost {
       this._ends(p);
       this._accessEnds(p);
       this.may.start(p);
+      if (p.m.phone) this.phones.tell();
       this._ui(p.m.id);
       return true;
     } catch (e) {
@@ -757,6 +762,7 @@ class PluginHost {
     p.live = null;
     live.off = true;
     this.files.stopped(p.m.id);
+    if (this.phones) this.phones.stopped(p.m.id);
     clearTimeout(live.ends);
     clearTimeout(live.accessEnds);
     this.may.stop(live);
@@ -1018,6 +1024,7 @@ class PluginHost {
         },
       };
     }
+    if (p.m.phone) ctx.phonePage = this._phones().api(id, { m: p.m, dir: p.dir, p });
     if (this.services.v2) {
       const h = {
         id, m: p.m, dir: p.dir, net: () => this.net || this.soon, alive: () => p.live === live, call: (op, args) => this.call(id, op, args),
@@ -1133,7 +1140,17 @@ class PluginHost {
 
   // ---- which computers' own copy gets through to a plugin here (ctx.peer) ----
 
-  _talks(p) { return p.fit.granted.includes('peer'); }
+  _peerful(p) { return p.fit.granted.includes('peer'); }
+  _talks(p) { return this._peerful(p) || !!p.m.phone; } // or with its page on a phone
+
+  // Its page on a phone (ctx.phonePage).
+  _phones() {
+    if (!this.phones) {
+      const { PluginPhone } = require('./plugin-phone.js');
+      this.phones = new PluginPhone({ net: () => this.net, log: (...a) => this.log(...a), may: (id, dev) => this._mayUse(id, dev), refused: (l, dev) => this._noted(l.m.id, dev), fits: (m) => this._fits(m), safe: (l, fn, ...a) => this._safe(l.p, fn, ...a) });
+    }
+    return this.phones;
+  }
 
   _access(id) { return this.cfg.access[id] || {}; }
 
@@ -1161,12 +1178,13 @@ class PluginHost {
     this.log(`[plugins] ${id}: ${this._nameOf(dev)} ${{ always: 'allowed', hour: 'allowed for an hour', no: 'not allowed' }[how]}`);
     p.live.refused.delete(dev);
     if (had && how === 'no') this._peerRevoked(p, dev);
+    if (this.phones) this.phones.tell();
     this._accessEnds(p);
     this.push();
     return true;
   }
 
-  _peerRevoked(p, dev) { this.files.revoked(p.m.id, dev); if (p.live) for (const fn of p.live.onPeerRevoke) this._safe(p, fn, dev); }
+  _peerRevoked(p, dev) { this.files.revoked(p.m.id, dev); if (this.phones) this.phones.revoked(p.m.id, dev); if (p.live) for (const fn of p.live.onPeerRevoke) this._safe(p, fn, dev); }
 
   // The next hour to end: the plugin hears it then, not at that computer's next question.
   _accessEnds(p) {
@@ -1191,7 +1209,7 @@ class PluginHost {
   _accessView(p) {
     if (p.m.bundled || !p.live || !this._talks(p)) return null;
     const all = this._access(p.m.id);
-    const here = (this.net ? this.net.ids() : []).map((dev) => ({ dev, ...this.net.info(dev) })).filter((d) => !d.os || M.PLATFORMS.includes(d.os));
+    const here = (this.net ? this.net.ids() : []).map((dev) => ({ dev, ...this.net.info(dev) })).filter((d) => (this._peerful(p) && (!d.os || M.PLATFORMS.includes(d.os))) || (p.m.phone && (d.os === 'android' || d.os === 'ios')));
     const away = Object.keys(all).filter((dev) => !here.some((d) => d.dev === dev)).map((dev) => ({ dev, name: all[dev].name, away: true }));
     return [...here, ...away].map((d) => {
       const a = Object.hasOwn(all, d.dev) ? all[d.dev] : null;

@@ -156,6 +156,7 @@ let dbg = null; // Debug (shared/debug-start.js): this computer's tools and the 
 let localApi = null; // General › Local API (shared/localapi.js), with Debug's calls
 let meshLayoutApi = null; // GET/POST /v1/layout (shared/mesh-layout-api.js)
 let layoutWatch = null; // multi.json hot-reload (shared/multi-layout-watch.js)
+let flick = null; // the animation of files over an edge (shared/flick.js)
 let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves), made when first opened
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let layoutSync = null; // layout-sync.js: where every paired device sits; the kvm's edges come from it
@@ -463,6 +464,10 @@ function start() {
   layoutWatch.start();
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) require('electron').screen.on(ev, () => layoutSync.displaysChanged());
   kvm = new Kvm({ hub, layoutSync, helper, clip, fileDrop, fileRecv, dragRecv, settings, save: saveSettings, onChange: onKvmChange });
+  // Flick (shared/flick.js, docs/flick.md): the animation where files leave or come in over an edge. It only listens until then.
+  flick = new (require('../../shared/flick.js').Flick)({ dragging: () => dragRecv.dragging, settings: () => settings, hub, takes: (id) => consent.get(id, 'files', 'in'), language: () => i18n.locale, why: () => (process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland' ? 'Wayland doesn’t let an app draw at the edge of the screen' : helper.composited === false ? 'This desktop can’t draw see-through windows' : '') });
+  kvm.onFlick = (e) => flick.cross(e);
+  kvm.onStrip = (m) => flick.strip(m, (side, at) => kvm.flickTo(side, at), (paths, to) => { const u = fileDrop.unit(to); if (u) u.send(paths); });
   const shadow = new MeshShadow({ hub, kvm: () => kvm, sound: () => sound, mic: () => mic, settings: () => settings }).start(); // the graph beside today's routing, logs only (docs/mesh-graph.md, step 1)
   dbg = startDebug({ // Debug: any device of the mesh, from here or the code agent's MCP server (docs/debug.md)
     // The Android phones connected here: Debug answers for them (shared/phone-debug.js).
@@ -875,7 +880,7 @@ function start() {
     show: () => goTab('files'),
     open: (f) => require('electron').shell.openPath(f),
   });
-  const ipc = setupIpc({ showFileShelf, iosScreen: (pid) => {
+  const ipc = setupIpc({ showFileShelf, flick: () => flick, iosScreen: (pid) => {
     const k = hub.mesh.known().find((x) => x.id === pid);
     console.log(`[relay] show ${pid}: ${JSON.stringify((ios && ios.cableFor(pid)) || (android && android.cableFor(pid)) || null)}`);
     return !!(phone && phone.first.views.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone')));
@@ -932,7 +937,7 @@ function start() {
   });
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
   plugins = require('../../shared/plugin-host.js').start({
-    deps: () => ({ mesh: hub, settings, t, goTab, discovery, notifs, devctl, kvm, helper, actions: ipc.calls, phones: phone, fileRecv, files: fileDrop, api: localApi && localApi.actions, hub: loadHub, shelf: showFileShelf, phoneCtx: (pid) => phoneLink.ctxOf(pid), clipboard: () => require('../wlclip').clipboard(), flash: () => require('../edgeflash') }), // for the plugins written for the store (shared/plugin-services.js)
+    deps: () => ({ mesh: hub, flick, settings, t, goTab, discovery, notifs, devctl, kvm, helper, actions: ipc.calls, phones: phone, fileRecv, files: fileDrop, api: localApi && localApi.actions, hub: loadHub, shelf: showFileShelf, phoneCtx: (pid) => phoneLink.ctxOf(pid), clipboard: () => require('../wlclip').clipboard(), flash: () => require('../edgeflash') }), // for the plugins written for the store (shared/plugin-services.js)
     updates: () => settings.updates.auto !== false, system: 'linux', push: pushState, helper: () => helper, driven: () => !!kvm && kvm.mode === 'driven' && !kvm.sub, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, settingsChange: (section, partial) => { if (partial && !applySettings(settings, section, partial)) return false; saveSettings(); pushState(); return true; }, language: () => i18n.locale, t, id: () => device.id, name: () => device.name, address: () => ownAddresses()[0], hub, pairs: { get: (id, f, dir) => consent.get(id, f, dir), on: (fn) => { consent.on('change', fn); return () => consent.off('change', fn); } } }, () => mainWin); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
   // Phone unlock (shared/plugins/phone-unlock): settings.fullkvm.phonePlugin says whether it runs, for the unlock host
   // here (fullkvm/manager.js) and the login screen's, which reads a copy of these settings (shared/fullkvm/headless.js):
@@ -1321,6 +1326,8 @@ function loadHub() {
   });
   phoneHub.on('asked', () => { if (fileRecv) fileRecv.askedSends(); }); // its files come back as a Send (#239)
   phoneHub.on('change', pushState);
+  phoneHub.on('data', (m) => mainWin && !mainWin.isDestroyed() && mainWin.webContents.send('hub', m)); // how a drag out or a video goes
+  phoneHub.on('drag', (d) => mainWin && !mainWin.isDestroyed() && mainWin.webContents.startDrag(d)); // out of Photos or Phone Files (shared/phoneout.js)
   hub.on('change', () => hubLink.refresh()); // a phone selected
   if (hubLink.current) phoneHub.started();
   return phoneHub;

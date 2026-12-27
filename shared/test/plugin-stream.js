@@ -98,7 +98,7 @@ async function inWindow() {
   w.close(); host.stopAll();
 }
 
-const end = (code) => { fs.rmSync(tmp, { recursive: true, force: true }); if (process.versions.electron) require('electron').app.exit(code); else process.exitCode = code; };
+const end = (code) => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) { /* Windows: still in use */ } if (process.versions.electron) require('electron').app.exit(code); else process.exitCode = code; };
 if (process.versions.electron) {
   const { app } = require('electron');
   require('../plugin-frame.js').register();

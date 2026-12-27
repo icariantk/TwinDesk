@@ -31,6 +31,17 @@ isn't in use. For a bug report, attach the log: **Open log folder** in the tray 
 - **One UI (Samsung), wireless debugging.** The pairing code changes when you leave the dialog. Type
   it while the dialog is still open (#32).
 
+## Bluetooth pairing
+
+- **Nothing appears nearby.** Bluetooth on on both devices, **Bluetooth with phones** /
+  **Bluetooth with computers** on (General › Network and Bluetooth), TwinDesk open on both, same
+  version on both, and the devices near each other. The in-app **Bluetooth setup guide** (same
+  page) has the steps; the switches above it say when Bluetooth is off or not allowed.
+- **Permission refused.** Allow TwinDesk's Bluetooth permission in system settings (Mac:
+  Privacy & Security › Bluetooth; Android: Nearby devices), then reopen TwinDesk.
+- **Pairing keeps failing.** Start again on both devices, and confirm only when both show the same 6-digit code.
+- **Linux in Multi-device** joins other computers over the network only. Phones still connect over Bluetooth.
+
 ## Mouse and keyboard
 
 - **Mac: nothing moves.** Grant **Accessibility** and **Input Monitoring** in System Settings ›

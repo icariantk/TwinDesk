@@ -229,6 +229,8 @@ function normalize(s) {
       mountFrom: Array.isArray(files.mountFrom) ? files.mountFrom.filter((x) => typeof x === 'string').slice(0, 32) : 'all', // Multi-device: whose shared folders connect here (shared/smb-mesh.js)
       acceptFromMac: bool(files.acceptFromMac, false), // files dragged from the Mac across the edge
       edgeDrag: bool(files.edgeDrag, false), // drag files/folders across the screen edge, both ways (drag.policy)
+      flickThrow: bool(files.flickThrow, false), // files thrown at the border of a device the mouse isn't shared with go to it (shared/flick.js)
+      flick: files.flick === 'none' ? 'none' : 'glow', // the animation where files leave or come in over an edge (shared/flick.js)
       // Copy and paste files with two global shortcuts (fclip.js)
       shortcuts: bool(files.shortcuts, false),
       copyKeys: accel(files.copyKeys, 'Control+Alt+C'),
@@ -297,8 +299,8 @@ function normalize(s) {
       enterAll: bool(ph.enterAll, false), // Enter sends in every app, through the phone's Accessibility (#359)
       uhid: bool(ph.uhid, false), // Type as a hardware keyboard (shared/uhidkbd.js)
       arrowSwipe: bool(ph.arrowSwipe, false),
-      hopWake: bool(ph.hopWake, true), // the cursor gets to the phone: its screen on, and its PIN pad when locked (shared/phonewake.js)
       fingerUnlock: bool(ph.fingerUnlock, false), // Windows Hello unlocks the phone (shared/phonekey.js)
+      hopWake: bool(ph.hopWake, true), // the cursor gets to the phone: its screen on, and its PIN pad when locked (shared/phonewake.js)
       hover: bool(ph.hover, true), // the mouse hovers over the phone (#330); off: only presses and drags reach it
       // Mirroring over wireless debugging: past adbd straight over the Wi-Fi (scrcpy.js), and the
       // encoder's low-latency profile.

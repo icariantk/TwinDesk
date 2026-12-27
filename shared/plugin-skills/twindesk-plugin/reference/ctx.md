@@ -67,6 +67,7 @@ capabilities*; `shared/test/fixtures/plugins/full` uses every one.
 | `window` | `ctx.window`: windows of its own (html in its folder) |
 | `phonewindow` | `ctx.phoneWindow`: a layer over a phone's window |
 | `crossing` | `ctx.crossing`: how the pointer looks as it crosses |
+| `flick` | `ctx.flick`: the animation of files dragged or flicked to another device |
 
 Always there too: `ctx.ui` (`page`, `card`, `general`, `refresh`: the places its manifest's `contributes` names),
 `ctx.receivedFolder()`, `ctx.pickFiles({folders: true})`, `ctx.peer.allowed(device)` and `ctx.peer.onRevoke(fn)`.

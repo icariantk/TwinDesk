@@ -22,7 +22,10 @@
 // Internet over USB and the phone's internet here are the Phone internet plugin's; shared folders with the phone,
 // the Phone folders plugin's. They hear the switches as the app's 'settings' event for 'hub'.
 //
-// Events: 'change' (view); 'unasked' (a Save's exception goes: a new session, Stop, the phone's Forget). A main
+// Dragging out of Photos and Phone Files, and playing a video, are shared/phoneout.js's, loaded with the first (each
+// only while its plugin runs).
+// Events: 'drag' (what the window's native drag takes: webContents.startDrag); 'data' (how a drag or a video goes, for
+// the window: UI.hubOn); 'change' (view); 'unasked' (a Save's exception goes: a new session, Stop, the phone's Forget). A main
 // emits 'asked' on it for a plugin's Save (phoneLink.asked), which shared/asked-send.js and the file receivers hear.
 'use strict';
 
@@ -66,6 +69,8 @@ class PhoneHub extends EventEmitter {
     Object.assign(this, { server, getSettings, save });
     this.state = null; // hub.state: the phone's permissions (null: no phone, or one too old to know these)
     this.taps = new Taps(this); // the phone windows' trays
+    this.out = null; // items dragged off the pages, videos played (shared/phoneout.js)
+    this.backupOpts = { receiver: () => this.receiver() }; // as shared/phoneout.js asks for it
     this.told = new WeakMap(); // an answer → whether a tray took it (it's asked by its page's plugin and by this)
 
     server.on('client', (ctx) => isPhone(ctx) && this.started());
@@ -88,7 +93,7 @@ class PhoneHub extends EventEmitter {
           mms: !!(m.messages && m.messages.mms), // sends pictures and group texts
         },
         media: { perm: perm(m.media), remove: !!(m.media && m.media.remove), backup: !!(m.media && m.media.backup) }, // remove: takes media.delete; backup: media.index, media.has, media.backup
-        files: { perm: perm(m.files), one: !!(m.files && m.files.one) }, // one: fs.save takes a batch (one file, quietly)
+        files: { perm: perm(m.files), one: !!(m.files && m.files.one), folders: !!(m.files && m.files.folders) }, // one: fs.save takes a batch (one file, quietly); folders: or one folder
         bt: {
           allowed: bt.allowed !== false, radio: bt.radio !== false, name: str(bt.name, 100), bonded: bt.bonded === true ? true : bt.bonded === false ? false : null,
           le: !!bt.le, bonding: !!bt.bonding, forget: !!bt.forget, // le: paired over Bluetooth LE only (no calls' sound through it)
@@ -147,6 +152,7 @@ class PhoneHub extends EventEmitter {
   // A phone's session started (or this was loaded while one is connected).
   started() {
     this.emit('unasked'); // a new connection does not keep the previous Save
+    if (this.out) this.out.reset();
     this.state = null;
     this.asked = new Set(); // a new session may ask again (see _askMissing)
     this.policy();
@@ -155,6 +161,7 @@ class PhoneHub extends EventEmitter {
 
   stopped() {
     this.emit('unasked'); // Stop: the Save's files may no longer arrive on this session
+    if (this.out) this.out.reset();
     this.state = null;
     this.asked = new Set(); // a new session may ask again (see _askMissing)
     this.emit('change');
@@ -192,6 +199,7 @@ class PhoneHub extends EventEmitter {
   // ---- from the window ----
 
   // {do: 'set', what, on} | {do: 'opt', callAudio?, callVia?, callPause?} | {do: 'ask', what}
+  // | {do: 'out', a: 'drag'|'up'|'play'|'open'|'stop', …}: an item dragged out, a video played (shared/phoneout.js)
   act(r) {
     if (!r || typeof r !== 'object') return;
     const s = this.settings;
@@ -215,6 +223,13 @@ class PhoneHub extends EventEmitter {
       case 'ask':
         if (WHAT.includes(r.what) || r.what === 'bt') this.server.sendToClient({ t: T.HUB_ASK, what: r.what });
         return;
+      case 'out':
+        if (['drag', 'play', 'open'].includes(r.a) && !this.runs(r.what === 'files' ? 'files' : 'media')) return; // its plugin is off
+        if (!this.out) {
+          if (!['drag', 'play', 'open'].includes(r.a) || !this.phone) return;
+          this.out = require('./phoneout.js').create(this);
+        }
+        return this.out.act(r);
       default:
     }
   }
@@ -229,5 +244,12 @@ class PhoneHub extends EventEmitter {
     };
   }
 }
+
+// A path on the phone, relative to its shared storage: no '..', no empty or odd segments (shared/phoneout.js).
+PhoneHub.phonePath = (v) => {
+  if (typeof v !== 'string' || v.length > 1000) return null;
+  const parts = v.split('/').filter((p) => p !== '' && p !== '.');
+  return parts.some((p) => p === '..' || /[\u0000-\u001f]/.test(p)) ? null : parts.join('/');
+};
 
 module.exports = { PhoneHub };

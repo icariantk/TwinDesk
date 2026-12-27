@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The windows plugins have (docs/plugins.md), all in one sandbox: only files of the plugin's own folder load, nothing
-// from the network, no permissions, a session of its own, and only plugin-page-preload.js between it and its plugin.
+// from the network but what its plugin streams to it (shared/plugin-stream.js), no permissions but full screen, a session of its own, and only plugin-page-preload.js between it and its plugin.
 //   openPage(id)               manifest page.html, in a window of its own
 //   view(id, page, rect)       a contributed page's html inside the main window's page, at rect (null: hidden)
 //   open(id, o)                ctx.window.open() → {send, on, close, show, hide, place, clickThrough, drag}
@@ -138,6 +138,14 @@ class PluginWindows {
     this.views.delete(key);
     try { if (!v.win.isDestroyed()) v.win.contentView.removeChildView(v.view); } catch (_) { /* the window went first */ }
     if (!v.view.webContents.isDestroyed()) v.view.webContents.close();
+  }
+
+  // ---- ctx.flick ----
+
+  // A plugin's scene for Flick's own window (shared/flick-window.js): what it loads, in the plugin's sandbox. null: it's off.
+  scene(id, html) {
+    const live = this._live(id);
+    return live && insidePath(html, /\.html$/) ? { webPreferences: this._prefs(id, live.dir), file: path.join(live.dir, ...html.split('/')) } : null;
   }
 
   // ---- ctx.window ----

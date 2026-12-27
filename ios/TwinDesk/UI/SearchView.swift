@@ -30,7 +30,7 @@ enum NavOrder {
         if fixed.contains(p) || !Modules.isOn(p, Core.shared.store) { return false }
         let mine = Core.shared.ancs.known && !Device.isPad // Phone and Messages: this iPhone's, once a computer has them
         if kind == "computer" { return mine || p != .messages && p != .phone }
-        if kind == none { return (mine || p != .messages && p != .phone) && p != .deck }
+        if kind == none { return (mine || p != .messages && p != .phone) && p != .deck && p != .plugins }
         let peer = Core.shared.peer
         if kind == now { return peerShows(p, peer) }
         let caps: Set<String> = kind == "tv" ? ["tv", "trackpad"] : Peer.defaultCaps(kind)
@@ -99,7 +99,7 @@ extension Page {
     // Shown now: with a phone, only what it and this one can do; Messages only then; the Deck while offered.
     func shown(_ core: Core) -> Bool {
         Modules.isOn(self, core.store) && // General › Modules (ActivityView.swift)
-            (core.peerMode ? peerShows(self, core.peer) : (self != .messages && self != .phone || core.ancs.known && !Device.isPad) && (self != .deck || core.deck.offered))
+            (core.peerMode ? peerShows(self, core.peer) : (self != .messages && self != .phone || core.ancs.known && !Device.isPad) && (self != .deck || core.deck.offered) && (self != .plugins || !core.pluginPages.pages.isEmpty))
     }
 }
 
@@ -248,6 +248,10 @@ enum SearchMatch {
         guard let first = devs.first else { return "" }
         if devs.count == 1 { return first.1 ? (first.0 == "p" ? "c2p" : "p2c") : (first.0 == "p" ? "p2c" : "c2p") }
         if !devs.contains(where: { $0.0 != first.0 }) { return "" }
+        // The one after to/on/onto… is where it goes ("audio to phone from pc"), wherever it comes.
+        if let dest = devs.first(where: { x in x.1 && devs.contains(where: { $0.0 != x.0 }) }) {
+            return dest.0 == "p" ? "c2p" : "p2c"
+        }
         return first.0 == "c" ? "c2p" : "p2c"
     }
 

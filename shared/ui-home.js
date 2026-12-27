@@ -50,6 +50,27 @@
     row.update = (s) => sw.set(!!(s.net && s.net.autoPhone));
     return row;
   };
+  // How to connect over Bluetooth, under the Bluetooth switches (General, #768). Their rows say when Bluetooth is off or not allowed.
+  UI.bluetoothGuideRow = () => {
+    const steps = () => [
+      tr('Turn on Bluetooth on both devices and keep them close to each other.'),
+      tr('Turn on “{phones}” or “{computers}” above. On another computer, turn it on there too.', { phones: tr('Bluetooth with phones'), computers: tr('Bluetooth with computers') }),
+      tr('Open TwinDesk on both and allow Bluetooth if it asks. On Android, that is Nearby devices.'),
+      tr('Choose the other device under “{nearby}” on Home. Don’t pair it in the system’s Bluetooth settings.', { nearby: tr('Nearby devices') }),
+      tr('Check that both show the same 6-digit code, and confirm. From then on they connect by themselves.'),
+    ].map((x, i) => `${i + 1}. ${x}`).concat(tr('It isn’t there? Update TwinDesk on both devices, then open it again.')).join('\n');
+    let open = false;
+    const btn = UI.button(tr('Show'), () => { open = !open; paint(); }, 'small');
+    const row = UI.row(tr('Bluetooth setup guide'), '', [btn]);
+    const paint = () => {
+      btn.textContent = open ? tr('Hide') : tr('Show');
+      btn.setAttribute('aria-expanded', String(open));
+      row.setHint(open ? steps() : tr('Connect without a network, step by step'));
+      if (row.hint) row.hint.style.whiteSpace = 'pre-line';
+    };
+    paint();
+    return row;
+  };
   let opened = false; // the first time Home shows at start: Connection instead, if that's the choice
 
   // Pieces: a card (a title, an optional line, its rows), a row that opens something, a device row.

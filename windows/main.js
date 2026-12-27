@@ -189,6 +189,7 @@ let phoneServer = null; // the phones' session (PhoneLink), for features loaded 
 let fileDrop = null;
 let fileQueue = null; // File Sharing › Transfers (shared/transfers.js)
 let localApi = null; // General › Local API (shared/localapi.js), made with fileDrop
+let flick = null; // the animation of files over an edge (shared/flick.js)
 let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves), made when first opened
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let smb = null;
@@ -301,7 +302,7 @@ function start() {
   require('../shared/drive-wake.js').driveWake((t, fn) => link.on(t, fn), () => drive, () => (FilesGate.on ? loadDrive() : null)); // a computer's shared folder offered here (while Files runs)
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
   plugins = require('../shared/plugin-host.js').start({
-    deps: () => ({ settings, t, goTab, discovery, notifs, devctl, kvm, helper, actions: ipc.calls, phone, views: phoneViews, fileRecv, files: fileDrop, api: localApi && localApi.actions, hub: loadHub, shelf: showFileShelf }), // for the plugins written for the store (shared/plugin-services.js)
+    deps: () => ({ flick, settings, t, goTab, discovery, notifs, devctl, kvm, helper, actions: ipc.calls, phone, views: phoneViews, fileRecv, files: fileDrop, api: localApi && localApi.actions, hub: loadHub, shelf: showFileShelf }), // for the plugins written for the store (shared/plugin-services.js)
     updates: () => settings.updates.auto !== false, system: 'win', push: pushState, helper: () => helper, driven: () => !!kvm && kvm.mode === 'driven' && !kvm.sub, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, settingsChange: (section, partial) => { if (partial && !applySettings(settings, section, partial)) return false; saveSettings(); pushState(); return true; }, language: () => i18n.locale, t, id: () => device.id, name: () => device.name, address: () => ownAddresses()[0], link }, () => mainWin); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
   // Phone unlock (shared/plugins/phone-unlock): settings.fullkvm.phonePlugin says whether it runs, for the unlock host
   // here (fullkvm/manager.js) and the login screen's, which reads a copy of these settings (shared/fullkvm/headless.js):
@@ -439,6 +440,11 @@ function start() {
   fileQueue = transfers.list(fileDrop, () => [fileRecv]);
   const dragRecv = new DragRecv({ link, helper, settings, isDriven: () => kvm && kvm.mode === 'driven', onChange: pushState });
   kvm = new Kvm({ link, helper, clip, fileDrop, fileRecv, dragRecv, settings, save: saveSettings, onChange: onKvmChange });
+  // Flick (shared/flick.js, docs/flick.md): the animation where files leave or come in over an edge. It only listens until then.
+  flick = new (require('../shared/flick.js').Flick)({ dragging: () => dragRecv.dragging, settings: () => settings, link, language: () => i18n.locale });
+  flick.still = async (b) => (await helper.request('screenStill', require('electron').screen.dipToScreenRect(null, b), 400)).image || ''; // for ours to bend (Still.cs)
+  kvm.onFlick = (e) => flick.cross(e);
+  kvm.onStrip = (m) => flick.strip(m, (side, at) => kvm.flickTo(side, at), (paths) => fileDrop.send(paths));
   kvm.laneReady.then(laneGo);
   require('../shared/applog.js').linkStats(() => kvm.linkSample()); // the link's line in the log every 30 s
   hud = new Hud(() => settings);
@@ -618,6 +624,7 @@ function start() {
   const ipc = setupIpc({
     ownSound: () => ownSound, // This device's extra speakers (own-sound.js)
     showFileShelf, // File Shelf (shared/file-shelf.js)
+    flick: () => flick,
     unlocker: () => unlocker,
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     scanDocument: () => !!phonePhoto && phonePhoto.scan(),
@@ -884,17 +891,17 @@ function startPhone(server, pairing) {
   pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && pl.sendToClient({ t: 'phone.mac', hotkey: P.hotkeyName(settings.keys.hotkey || P.HOTKEY_WIN, 'win') }));
   phone.bridge = new PhoneBridge({ server: pl, phone, getSettings: () => settings, clipboard: clip });
   phone.bridge.on('save', saveSettings);
-  // A phone on a USB cable: pairing, the session, screen and sound through it (no Wi-Fi needed).
-  wired = new Wired({ adb: phone.bridge.adb, raw: server, peer: pl, getId: () => device.id, getName: () => device.name });
-  pairing.isWired = (nonce) => wired.knows(nonce) || qrKnows(nonce); // the cable, or Connection's QR code (Allow only)
-  pairing.isQr = qrKnows;
-  pairing.consumeQr = () => { qrPair = null; }; // a QR pairing that went through: the link is single-use
   // Touch ID or Windows Hello unlocks the phone (shared/phonekey.js): off until turned on. Windows' prompt may want a PIN
   // or a click, so the pointer comes back for it.
   phone.bridge.finger = new (require('../shared/phonekey.js').PhoneKey)({
     server: pl, signer: require('../shared/unlock-client.js').helloSigner(helper), settings: () => settings, save: saveSettings, selfId: device.id,
     push: () => phone.bridge.emit('change'), onPrompt: () => phone.bridge.kvm && phone.bridge._goHome(),
   });
+  // A phone on a USB cable: pairing, the session, screen and sound through it (no Wi-Fi needed).
+  wired = new Wired({ adb: phone.bridge.adb, raw: server, peer: pl, getId: () => device.id, getName: () => device.name });
+  pairing.isWired = (nonce) => wired.knows(nonce) || qrKnows(nonce); // the cable, or Connection's QR code (Allow only)
+  pairing.isQr = qrKnows;
+  pairing.consumeQr = () => { qrPair = null; }; // a QR pairing that went through: the link is single-use
   wired.on('change', pushState);
   phone.bridge.wired = wired;
   phone.wired = wired;
@@ -1142,6 +1149,8 @@ function loadHub() {
   });
   hub.on('asked', () => { if (fileRecv) fileRecv.askedSends(); }); // its files come back as a Send (#239)
   hub.on('change', pushState);
+  hub.on('data', (m) => mainWin && !mainWin.isDestroyed() && mainWin.webContents.send('hub', m)); // how a drag out or a video goes
+  hub.on('drag', (d) => mainWin && !mainWin.isDestroyed() && mainWin.webContents.startDrag(d)); // out of Photos or Phone Files (shared/phoneout.js)
   if (phoneLink.current && P.isPhoneOs(phoneLink.current.os)) hub.started();
   return hub;
 }
@@ -1888,16 +1897,17 @@ function whenLoaded(w, fn) {
 // for itself, Windows takes the one its scaling needs). Its menu by kind (shared/traymenu.js); only
 // connecting while nothing is connected.
 // Plain (General › Appearance): white on a dark taskbar, black on a light one.
+const { hasConnection, trayIconFile } = require('./tray-status.js');
 let trayLight = false;
+let trayConnected = false;
 let trayFile = '';
-const trayIcon = () => {
-  trayFile = settings.ui.tray !== 'plain' ? 'tray.ico' : trayLight ? 'tray-black.ico' : 'tray-white.ico';
-  return nativeImage.createFromPath(path.join(__dirname, 'assets', trayFile));
-};
 function applyTray() {
-  const was = trayFile;
-  const img = trayIcon();
-  if (tray && was !== trayFile) tray.setImage(img);
+  const file = trayIconFile(settings.ui.tray, trayLight, trayConnected);
+  if (tray && file === trayFile) return;
+  trayFile = file;
+  const img = nativeImage.createFromPath(path.join(__dirname, 'assets', trayFile));
+  if (tray) tray.setImage(img);
+  return img;
 }
 
 // The taskbar follows "Windows mode" (SystemUsesLightTheme), not the apps' light/dark.
@@ -1909,7 +1919,7 @@ function checkTaskbar() {
 }
 
 function createTray() {
-  tray = new Tray(trayIcon());
+  tray = new Tray(applyTray());
   tray.setToolTip('TwinDesk');
   tray.on('click', showMain);
   checkTaskbar();
@@ -1918,6 +1928,8 @@ function createTray() {
 
 function updateTray(s = buildState()) {
   if (!tray) return;
+  trayConnected = hasConnection(s);
+  applyTray();
   const connected = s.link.state === 'connected';
   const name = connected && s.peer ? s.peer.name : '';
   const k = settings.kvm;
