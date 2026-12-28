@@ -49,4 +49,25 @@ for (const lang of ['en', 'es', 'de', 'pt-BR', 'ru', 'tr', 'he', 'zh-CN']) {
   const cat = require(`../lang/${lang}.js`);
   for (const k of ['This computer', 'Devices', 'Scroll left', 'Scroll right']) assert.ok(typeof cat[k] === 'string' && cat[k], `${lang}: ${k}`);
 }
+
+// A phone nearby connects when its tile is clicked, also with its screen on a cable of the mesh (the tile opened the screen
+// while its line said Click to connect); that screen has a button of its own. One that can't connect still opens its screen.
+for (const f of ['linux/mesh/app.js', 'windows/mesh/app.js', 'mac/mesh/ui-start.js']) {
+  const src = read(f);
+  const body = src.slice(src.indexOf('  function pick(t) {'), src.indexOf("    if (t.action !== 'select') return;"));
+  const did = [];
+  const api = { iosScreen: (id) => did.push('screen ' + id), connectPhone: (id) => did.push('connect ' + id) };
+  const pick = new Function('api', `let connectWant = null;\n${body}}\nreturn pick;`)(api);
+  pick({ id: 'i', action: 'connect', cable: 'i' });
+  pick({ id: 'j', action: 'connect' });
+  pick({ id: 'k', action: 'none', cable: 'k' });
+  pick({ id: 'l', action: 'none' });
+  assert.deepStrictEqual(did, ['connect i', 'connect j', 'screen k'], `${f}: what a click does`);
+  assert.ok(/(\w+)\.cable && \1\.action === 'connect' && window\.DevBar\) DevBar\.screenOn\(b, \(\) => api\.iosScreen\(\1\.cable\)\)/.test(src), `${f}: the screen's own button`);
+  assert.ok(/\.forget, \w+\.cable\]\)/.test(src), `${f}: drawn again when the cable comes or goes`);
+}
+for (const lang of fs.readdirSync(path.join(root, 'shared/lang')).filter((x) => x.endsWith('.js') && x !== 'pick.js')) {
+  const cat = require(`../lang/${lang}`);
+  if (cat && cat['Nearby · Click to connect']) assert.ok(cat['Show Phone Screen'], `${lang}: Show Phone Screen`);
+}
 console.log('ui-devbar: ok');
