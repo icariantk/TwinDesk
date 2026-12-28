@@ -240,10 +240,10 @@ function setupIpc(ctx) {
   handle('setMacApps', (partial) => change('macApps', partial, () => peerApps.apply()));
   handle('ownApps', () => (pcApps && pcApps.ownApps ? pcApps.ownApps() : [])); // Apps › Apps it can open (shared/plugins/phone-apps/ui-share.js)
   handle('setPcApps', (partial) => change('pcApps', partial, () => { pcApps.apply(); pcApps.input.release(); if (peerApps) peerApps.apply(); }));
-  handle('flickPreview', (arriving) => (ctx.flick ? ctx.flick().preview(arriving === true) : ''));
+  handle('flickPreview', (arriving, drag) => (ctx.flick && ctx.flick() ? ctx.flick().preview(arriving === true, drag === true) : ''));
   handle('setFiles', (partial) => {
     // shareOn/shareFolder only change through share()/unshare()
-    const p = partial && typeof partial === 'object' ? { dropToMac: partial.dropToMac, mountMac: partial.mountMac, acceptFromMac: partial.acceptFromMac, edgeDrag: partial.edgeDrag, flick: partial.flick, flickThrow: typeof partial.flickThrow === 'boolean' ? partial.flickThrow : undefined,
+    const p = partial && typeof partial === 'object' ? { dropToMac: partial.dropToMac, mountMac: partial.mountMac, acceptFromMac: partial.acceptFromMac, edgeDrag: partial.edgeDrag, flick: partial.flick, dragShow: typeof partial.dragShow === 'boolean' ? partial.dragShow : undefined, dragStyle: partial.dragStyle, flickThrow: typeof partial.flickThrow === 'boolean' ? partial.flickThrow : undefined, flickOpen: typeof partial.flickOpen === 'boolean' ? partial.flickOpen : undefined,
       shortcuts: partial.shortcuts, copyKeys: partial.copyKeys, pasteKeys: partial.pasteKeys, outboxHours: [0, 1, 24, 168].includes(partial.outboxHours) ? partial.outboxHours : undefined, clipReceived: typeof partial.clipReceived === 'boolean' ? partial.clipReceived : undefined,
       // Show shared folders from (Multi-device): 'all' or the device ids picked
       mountFrom: partial.mountFrom === 'all' ? 'all' : Array.isArray(partial.mountFrom) ? partial.mountFrom.filter((x) => typeof x === 'string').slice(0, 32) : undefined , shelf: typeof partial.shelf === 'boolean' ? partial.shelf : undefined } : {};
@@ -360,7 +360,7 @@ function setupIpc(ctx) {
   phone('disconnectPhone', () => { ctx.proximityLock?.cancel(); return ctx.phone.disconnect(); });
   handle('setPhone', (partial) => change('phone', partial, () => {
     if (partial && 'input' in partial && ctx.phone) ctx.phone.bridge.tellVia();
-    if (partial && ('input' in partial || 'mirror' in partial || 'soundVia' in partial) && ctx.phone) for (const u of ctx.phone.all || []) u.bridge.modesChanged(); // ADB or Native (shared/phonemodes.js), every phone
+    if (partial && ('input' in partial || 'mirror' in partial || 'soundVia' in partial || 'adbHold' in partial) && ctx.phone) for (const u of ctx.phone.all || []) u.bridge.modesChanged(); // ADB or Native (shared/phonemodes.js), every phone
     if (partial && ('enterSends' in partial || 'arrowSwipe' in partial) && ctx.phoneViews) ctx.phoneViews.applyOpts();
   }));
   phone('phonePair', (arg) => arg && typeof arg === 'object' && ctx.phone.bridge.pair(arg.code, arg.where));

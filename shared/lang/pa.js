@@ -3,6 +3,8 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["pa"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Allow this device to open apps": "ਇਸ ਡਿਵਾਈਸ ਨੂੰ ਐਪਾਂ ਖੋਲ੍ਹਣ ਦਿਓ",
+  "Opens this computer’s apps there, each in a window of its own. Needs control.": "ਇਸ ਕੰਪਿਊਟਰ ਦੀਆਂ ਐਪਾਂ ਉੱਥੇ ਖੋਲ੍ਹਦਾ ਹੈ, ਹਰੇਕ ਆਪਣੀ ਵਿੰਡੋ ਵਿੱਚ। ਕੰਟਰੋਲ ਲੋੜੀਂਦਾ ਹੈ।",
   "Key presets": "ਕੁੰਜੀ ਪ੍ਰੀਸੈੱਟ",
   "Customize modifier keys, shortcuts and actions": "ਮੋਡੀਫਾਇਰ ਕੁੰਜੀਆਂ, ਸ਼ਾਰਟਕੱਟ ਅਤੇ ਕਾਰਵਾਈਆਂ ਆਪਣੇ ਮੁਤਾਬਕ ਬਣਾਓ",
   "Left {key}": "ਖੱਬਾ {key}",
@@ -4865,7 +4867,7 @@
   "Sending": "ਭੇਜਣਾ",
   "Receiving": "ਪ੍ਰਾਪਤ ਕਰਨਾ",
   "From your phone": "ਤੁਹਾਡੇ ਫ਼ੋਨ ਤੋਂ",
-  "In TwinDesk on the phone, open Files, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.": "ਫ਼ੋਨ ਉੱਤੇ TwinDesk ਵਿੱਚ ਫਾਈਲਾਂ ਖੋਲ੍ਹੋ, ਇੱਕ ਫ਼ੋਟੋ ਦਬਾ ਕੇ ਰੱਖੋ ਅਤੇ ਇਸਨੂੰ ਸਕ੍ਰੀਨ ਦੇ ਕਿਸੇ ਵੀ ਪਾਸੇ ਤੋਂ ਬਾਹਰ ਸੁੱਟੋ। ਇੱਥੇ ਇਹ ਉਲਟ ਪਾਸੇ ਤੋਂ ਆਉਂਦੀ ਹੈ।",
+  "Flick": "Flick",
   "Flick (file drags)": "Flick (ਫਾਈਲਾਂ ਖਿੱਚਣਾ)",
   "Animation is off": "ਐਨੀਮੇਸ਼ਨ ਬੰਦ ਹੈ",
   "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures": "ਫਾਈਲਾਂ ਨੂੰ ਕਿਸੇ ਹੋਰ ਡੀਵਾਈਸ ਉੱਤੇ ਖਿੱਚਣ ਜਾਂ ਸੁੱਟਣ ਵੇਲੇ ਦਿਖਦੀ ਐਨੀਮੇਸ਼ਨ ਬਦਲਣਾ, ਉਹਨਾਂ ਦੇ ਨਾਂਵਾਂ ਅਤੇ ਛੋਟੀਆਂ ਤਸਵੀਰਾਂ ਨਾਲ",
@@ -5027,4 +5029,18 @@
   "It’s paired. TwinDesk reads its notifications from here on.": "ਇਹ ਪੇਅਰ ਹੈ। ਹੁਣ ਤੋਂ TwinDesk ਇਸਦੇ ਨੋਟੀਫਿਕੇਸ਼ਨ ਪੜ੍ਹਦਾ ਹੈ।",
   "Everything goes through the TwinDesk app.": "ਸਭ ਕੁਝ TwinDesk ਐਪ ਰਾਹੀਂ ਜਾਂਦਾ ਹੈ।",
   "It connects when the iPhone is near.": "ਜਦੋਂ iPhone ਨੇੜੇ ਹੁੰਦਾ ਹੈ ਤਾਂ ਇਹ ਕਨੈਕਟ ਹੁੰਦਾ ਹੈ।",
+  "Keep ADB connected": "ADB ਨੂੰ ਕਨੈਕਟ ਰੱਖੋ",
+  "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "ਬੰਦ: Wi-Fi ਰਾਹੀਂ, ADB ਇੱਕ ਮਿੰਟ ਨਾ ਵਰਤਣ ਤੋਂ ਬਾਅਦ ਡਿਸਕਨੈਕਟ ਹੁੰਦਾ ਹੈ ਅਤੇ ਲੋੜ ਪੈਣ ’ਤੇ ਮੁੜ ਕਨੈਕਟ ਹੁੰਦਾ ਹੈ। ਫ਼ੋਨ ’ਤੇ ਕਾਪੀ ਕੀਤਾ ਟੈਕਸਟ ਫਿਰ ਸਿਰਫ਼ ਉੱਥੇ ਦੇ TwinDesk ਤੋਂ ਆਉਂਦਾ ਹੈ।",
+  "Connect a device, then set where it sits on the {page} page.": "ਇੱਕ ਡਿਵਾਈਸ ਕਨੈਕਟ ਕਰੋ, ਫਿਰ {page} ਪੰਨੇ ਉੱਤੇ ਸੈੱਟ ਕਰੋ ਕਿ ਇਹ ਕਿੱਥੇ ਹੈ।",
+  "Throw at the edge where the device is. Change where it sits on the {page} page.": "ਉਸ ਕਿਨਾਰੇ ਵੱਲ ਸੁੱਟੋ ਜਿੱਥੇ ਡਿਵਾਈਸ ਹੈ। ਇਸਦੀ ਥਾਂ {page} ਪੰਨੇ ਉੱਤੇ ਬਦਲੋ।",
+  "Drag animation": "ਖਿੱਚਣ ਦੀ ਐਨੀਮੇਸ਼ਨ",
+  "Drop flicked files into what’s open": "ਸੁੱਟੀਆਂ ਫਾਈਲਾਂ ਨੂੰ ਖੁੱਲ੍ਹੀ ਥਾਂ ਵਿੱਚ ਛੱਡੋ",
+  "Edge only": "ਸਿਰਫ਼ ਕਿਨਾਰਾ",
+  "Flick animation": "Flick ਐਨੀਮੇਸ਼ਨ",
+  "In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.": "ਫ਼ੋਨ ਉੱਤੇ TwinDesk ਵਿੱਚ Flick ਖੋਲ੍ਹੋ ਅਤੇ ਇੱਕ ਫ਼ੋਟੋ ਨੂੰ ਸਕ੍ਰੀਨ ਦੇ ਕਿਸੇ ਵੀ ਪਾਸੇ ਤੋਂ ਬਾਹਰ ਖਿੱਚੋ। ਇੱਥੇ ਇਹ ਉਲਟ ਪਾਸੇ ਤੋਂ ਆਉਂਦੀ ਹੈ।",
+  "Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads": "ਇੱਥੇ ਸਾਹਮਣੇ ਖੁੱਲ੍ਹੇ ਫੋਲਡਰ ਜਾਂ ਐਪ ਵਿੱਚ। ਐਪ ਵਿੱਚ ਇਹ ਕਲਿੱਪਬੋਰਡ ਰਾਹੀਂ ਪੇਸਟ ਹੁੰਦੀਆਂ ਹਨ। ਬੰਦ: ਇਹ ਡਾਊਨਲੋਡ ਵਿੱਚ ਜਾਂਦੀਆਂ ਹਨ",
+  "Only at the edge, as a file goes over. Dragged back, nothing shows": "ਸਿਰਫ਼ ਕਿਨਾਰੇ ਉੱਤੇ, ਜਦੋਂ ਫਾਈਲ ਪਾਰ ਜਾਂਦੀ ਹੈ। ਵਾਪਸ ਖਿੱਚਣ ਤੇ ਕੁਝ ਨਹੀਂ ਦਿਸਦਾ",
+  "Where your devices are": "ਤੁਹਾਡੀਆਂ ਡਿਵਾਈਸਾਂ ਕਿੱਥੇ ਹਨ",
+  "Show animations when dragging files": "ਫਾਈਲਾਂ ਖਿੱਚਣ ਵੇਲੇ ਐਨੀਮੇਸ਼ਨ ਦਿਖਾਓ",
+  "by inukaasith": "inukaasith ਵੱਲੋਂ",
 });

@@ -11,6 +11,7 @@ const FilesGate = require('../shared/files-gate.js'); // the Files plugin's swit
 const { WheelScale } = require('../shared/wheelscale.js');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const { flickOff } = require('../shared/flick-land.js');
 const { Silence } = require('../shared/silence.js');
 const { CapsSync } = require('../shared/capsync.js');
 const blepipe = require('../shared/blepipe.js');
@@ -314,7 +315,7 @@ class Kvm extends EventEmitter {
   // Flick (shared/flick.js): files thrown at the border go to the PC, the mouse not shared with it (a switch of its own,
   // beside dragEdge). What is at that place of an edge.
   flickTo(side, at) {
-    return side === this.cfg.pcSide && this.server.current && FilesGate.view(this.getSettings().files || {}).flickThrow === true ? { to: '', toSide: P.opposite(side), toAt: this.map.toPeer(at) } : null;
+    return side === this.cfg.pcSide && this.server.current && !flickOff() && FilesGate.view(this.getSettings().files || {}).flickThrow === true ? { to: '', toSide: P.opposite(side), toAt: this.map.toPeer(at) } : null;
   }
 
   // Tell the helper where the crossing side is and whether edge crossing is armed.

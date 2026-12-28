@@ -221,6 +221,7 @@ function normalize(s) {
     files: {
       dropToMac: bool(files.dropToMac, false),
       shelf: bool(files.shelf, false), // File Shelf: shake a dragged file to open it (shared/shelf-watch.js)
+      flickOpen: bool(files.flickOpen, false), // flicked files go into the folder or app that's open (shared/flick-land.js)
       clipReceived: bool(files.clipReceived, false), // Put received files on the clipboard (filerecv.js)
       outboxHours: [0, 1, 24, 168].includes(files.outboxHours) ? files.outboxHours : 24, // Keep files to send (shared/outbox.js), 0 = off
       shareOn: bool(files.shareOn, false), // set only by a successful share setup (smb.js)
@@ -231,6 +232,8 @@ function normalize(s) {
       edgeDrag: bool(files.edgeDrag, false), // drag files/folders across the screen edge, both ways (drag.policy)
       flickThrow: bool(files.flickThrow, false), // files thrown at the border of a device the mouse isn't shared with go to it (shared/flick.js)
       flick: files.flick === 'none' ? 'none' : 'glow', // the animation where files leave or come in over an edge (shared/flick.js)
+      dragShow: bool(files.dragShow, true), // files carried over an edge, not flicked, are seen there too
+      dragStyle: files.dragStyle === 'glow' ? 'glow' : 'edge', // how: at the edge alone, or as a flick
       // Copy and paste files with two global shortcuts (fclip.js)
       shortcuts: bool(files.shortcuts, false),
       copyKeys: accel(files.copyKeys, 'Control+Alt+C'),
@@ -300,6 +303,7 @@ function normalize(s) {
       uhid: bool(ph.uhid, false), // Type as a hardware keyboard (shared/uhidkbd.js)
       arrowSwipe: bool(ph.arrowSwipe, false),
       fingerUnlock: bool(ph.fingerUnlock, false), // Windows Hello unlocks the phone (shared/phonekey.js)
+      adbHold: bool(ph.adbHold, true), // Keep ADB connected; off: only while something uses it (shared/adbrest.js)
       hopWake: bool(ph.hopWake, true), // the cursor gets to the phone: its screen on, and its PIN pad when locked (shared/phonewake.js)
       hover: bool(ph.hover, true), // the mouse hovers over the phone (#330); off: only presses and drags reach it
       // Mirroring over wireless debugging: past adbd straight over the Wi-Fi (scrcpy.js), and the

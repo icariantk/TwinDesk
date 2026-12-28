@@ -20,6 +20,7 @@ const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 const BUNDLED = path.join(tmp, 'shared', 'plugins');
 fs.cpSync(path.join(__dirname, '..', 'plugins', 'drop'), path.join(BUNDLED, 'drop'), { recursive: true });
 fs.symlinkSync(path.join(__dirname, '..', 'protocol.js'), path.join(tmp, 'shared', 'protocol.js'));
+fs.symlinkSync(path.join(__dirname, '..', 'received.js'), path.join(tmp, 'shared', 'received.js'));
 
 function fakeMesh() {
   const nodes = new Map();

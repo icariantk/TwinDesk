@@ -171,6 +171,45 @@ function fixture(count, opts = {}) {
     assert.deepStrictEqual(f.files(), ['Pixel contacts 2.vcf', 'Pixel contacts.vcf']);
   }
 
+  { // Names that differ only in case, or in how an accent is written, are one file name on Windows
+    // and a Mac: a file each here too, or the second phone's backup writes over the first one's.
+    const f = fixture(3);
+    await f.b.run();
+    f.phone.people = people(5);
+    f.phone.current = { ...f.phone.current, deviceId: 'other', name: 'pixel' };
+    const r = await f.b.run();
+    assert.strictEqual(path.basename(r.file), 'pixel contacts 2.vcf');
+    assert.strictEqual(countOf(f.file), 3, 'the first phone\'s backup is still its own');
+    assert.strictEqual(countOf(r.file), 5);
+
+    const g = fixture(3);
+    g.phone.current = { ...g.phone.current, deviceId: 'one', name: 'Caf\u00e9' };
+    await g.b.run();
+    g.phone.people = people(5);
+    g.phone.current = { ...g.phone.current, deviceId: 'two', name: 'cafe\u0301' };
+    const s = await g.b.run();
+    assert.strictEqual(path.basename(s.file), 'cafe\u0301 contacts 2.vcf');
+    assert.strictEqual(countOf(path.join(g.folder, 'Caf\u00e9 contacts.vcf')), 3);
+    assert.strictEqual(countOf(s.file), 5);
+  }
+
+  { // Names differing only in case: a file each.
+    const f = fixture(3);
+    await f.b.run();
+    f.phone.current = { ...f.phone.current, deviceId: 'other', name: 'pixel' };
+    await f.b.run();
+    assert.deepStrictEqual(f.files(), ['Pixel contacts.vcf', 'pixel contacts 2.vcf']);
+  }
+
+  { // With an accent and without are two names on every system: a file each, no number.
+    const f = fixture(3);
+    f.phone.current = { ...f.phone.current, deviceId: 'accented', name: 'José' };
+    await f.b.run();
+    f.phone.current = { ...f.phone.current, deviceId: 'plain', name: 'Jose' };
+    await f.b.run();
+    assert.deepStrictEqual(f.files(), ['Jose contacts.vcf', 'José contacts.vcf']);
+  }
+
   fs.rmSync(root, { recursive: true, force: true });
   console.log('contacts backup ok');
 })().catch((e) => { console.error(e); process.exit(1); });

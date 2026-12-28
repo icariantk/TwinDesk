@@ -26,6 +26,7 @@ UI.modulesCard = () => {
     ...UI.tabs.map((d) => M.ofPage(d.id)).filter(Boolean),
     ...(M.skipped || []),
   ]);
+  for (const m of M.LIST) if (m.part) known.add(m.id); // no page of their own: Flick, File Shelf
   const defsOf = (id) => UI.tabs.filter((d) => M.ofPage(d.id) === id);
   const switchOf = (id) => { const d = defsOf(id).find((x) => x.master || x.moduleSwitch); return d ? d.master || d.moduleSwitch : null; };
 

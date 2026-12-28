@@ -222,6 +222,7 @@ class PluginHost {
       ...(services.t ? { t: services.t } : {}),
       say: (title, text) => { if (this.services.notify) this.services.notify(title, text); },
     });
+    this.web = null; // TwinDesk Web's devices (shared/web/pluginnet.js): for the phones' pages only
   }
 
   // ---- the devices ----
@@ -249,6 +250,24 @@ class PluginHost {
     // one does): the plugins hear of them now, not at the next one that comes or goes.
     for (const id of this.net.ids()) this._devicesChanged(id, true);
     if (this.phones) this.phones.tell();
+  }
+
+  // TwinDesk Web's devices, for plugins' pages on phones.
+  attachWeb(web) {
+    this.web = web;
+    web.message = (m, from) => { if (this.phones) this.phones.message(m, from); };
+    web.up = (id) => { if (this.phones) this.phones.tell(id); this.push(); };
+    web.down = (id) => { if (this.phones) this.phones.gone(id); this.push(); };
+    web.file = (id, dev, name) => (this.phones ? this.phones.file(id, dev, name) : null);
+    if (this.phones) this.phones.tell();
+  }
+
+  // Everyone a phone page may be on: the session's or the mesh's devices, and the web ones.
+  _everyone() {
+    const { net, web } = this;
+    if (!web || !net) return net || web;
+    const of = (id) => (web.ids().includes(id) ? web : net);
+    return { ids: () => [...net.ids(), ...web.ids()], info: (id) => of(id).info(id), ble: (id) => of(id).ble(id), send: (id, m) => of(id).send(id, m) };
   }
 
   // The plugins on with 'peer' or remote tools, as the other devices are told.
@@ -1150,7 +1169,7 @@ class PluginHost {
   _phones() {
     if (!this.phones) {
       const { PluginPhone } = require('./plugin-phone.js');
-      this.phones = new PluginPhone({ net: () => this.net, log: (...a) => this.log(...a), may: (id, dev) => this._mayUse(id, dev), refused: (l, dev) => this._noted(l.m.id, dev), fits: (m) => this._fits(m), safe: (l, fn, ...a) => this._safe(l.p, fn, ...a) });
+      this.phones = new PluginPhone({ net: () => this._everyone(), log: (...a) => this.log(...a), may: (id, dev) => this._mayUse(id, dev), refused: (l, dev) => this._noted(l.m.id, dev), fits: (m) => this._fits(m), safe: (l, fn, ...a) => this._safe(l.p, fn, ...a) });
     }
     return this.phones;
   }
@@ -1172,10 +1191,11 @@ class PluginHost {
     if (!p || !p.live || !this._talks(p) || typeof dev !== 'string' || dev.length > 100 || !['always', 'hour', 'no'].includes(how)) return false;
     const all = { ...this._access(id) };
     const known = Object.hasOwn(all, dev);
-    if (!known && !(this.net && this.net.ids().includes(dev))) return false;
+    const here = this._everyone();
+    if (!known && !(here && here.ids().includes(dev))) return false;
     const had = this._mayUse(id, dev);
     if (how === 'always') delete all[dev];
-    else all[dev] = { how, until: how === 'hour' ? Date.now() + HOUR_MS : 0, name: String((this.net && this.net.info(dev).name) || (known && all[dev].name) || '').slice(0, 100) };
+    else all[dev] = { how, until: how === 'hour' ? Date.now() + HOUR_MS : 0, name: String((here && here.info(dev).name) || (known && all[dev].name) || '').slice(0, 100) };
     if (Object.keys(all).length) this.cfg.access[id] = all; else delete this.cfg.access[id];
     this._save();
     this.log(`[plugins] ${id}: ${this._nameOf(dev)} ${{ always: 'allowed', hour: 'allowed for an hour', no: 'not allowed' }[how]}`);
@@ -1212,7 +1232,8 @@ class PluginHost {
   _accessView(p) {
     if (p.m.bundled || !p.live || !this._talks(p)) return null;
     const all = this._access(p.m.id);
-    const here = (this.net ? this.net.ids() : []).map((dev) => ({ dev, ...this.net.info(dev) })).filter((d) => (this._peerful(p) && (!d.os || M.PLATFORMS.includes(d.os))) || (p.m.phone && (d.os === 'android' || d.os === 'ios')));
+    const net = this._everyone();
+    const here = (net ? net.ids() : []).map((dev) => ({ dev, ...net.info(dev) })).filter((d) => (this._peerful(p) && (!d.os || M.PLATFORMS.includes(d.os))) || (p.m.phone && (d.os === 'android' || d.os === 'ios' || d.os === 'web')));
     const away = Object.keys(all).filter((dev) => !here.some((d) => d.dev === dev)).map((dev) => ({ dev, name: all[dev].name, away: true }));
     return [...here, ...away].map((d) => {
       const a = Object.hasOwn(all, d.dev) ? all[d.dev] : null;
@@ -2213,6 +2234,7 @@ function start(o, getWin) {
   host.looksWere = JSON.stringify(host.looks());
   require('./look.js').setSkins(host.looks()); // before the window is made
   if (o.hub || o.link) host.attach(o);
+  require('./web/pluginnet.js').whenReady((n) => host.attachWeb(n)); // TwinDesk Web's devices, each time that plugin turns on
   return host;
 }
 

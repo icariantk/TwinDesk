@@ -12,6 +12,8 @@
 //   o.touch (its helper injects in.tc as real touch: Windows, Linux),
 //   o.remote(bus, cfg) → shared/phone-remote.js (the Remote page's touchpad, keyboard and gamepad),
 //   o.deck(bus) → shared/deck.js (the Deck), left out while the Deck module is off,
+//   o.apps(bus, allows) → windows/pcapps.js, linux/pcapps.js or mac/appsend.js for a web device's Apps page
+//   (appsbus.js), made when one first asks; left out where app windows can't be shown (Wayland),
 //   o.notifs (want(on), 'notif'), o.devLocal (shared/devlocal.js), o.smbInfo() → {on, host, share, user,
 //   password, path} | null, o.key(code) (a media key), o.vcam() (the virtual camera loaded: the web
 //   camera's picture shows), o.fileClip {offerLocal(paths, from)} (the file-paste shortcut), o.t (i18n),
@@ -101,7 +103,7 @@ function startWeb(o) {
     },
     say: (title, body) => o.say(title, body),
     capture, camRecv, notifSource: o.notifs || null, devLocal: o.devLocal || null,
-    smbInfo: o.smbInfo || null, media, touch: o.touch === true, extendable: () => !!(o.extend && o.extend.can()),
+    smbInfo: o.smbInfo || null, media, flick: o.flick || null, apps: o.apps || null, touch: o.touch === true, extendable: () => !!(o.extend && o.extend.can()),
   });
   fs.mkdirSync(hub.dir, { recursive: true });
 
@@ -115,6 +117,7 @@ function startWeb(o) {
     };
     remote = o.remote(hub.remoteBus, () => rcfg);
   }
+  require('./pluginnet.js').ready(hub.pluginNet); // plugins' pages on web devices (shared/plugin-host.js)
   if (o.deck) o.deck(hub.deckBus); // the Deck (shared/deck.js), only while its module is on
 
   let pushed = 0;
@@ -222,6 +225,7 @@ function startWeb(o) {
     },
     // Quitting, or TwinDesk Web turned off (the plugin): everything it made let go of, so it can start afresh.
     shutdown() {
+      hub.appsBus.shutdown();
       try { hub.stop(); } catch (_) {}
       if (hub.notifSource) hub.notifSource.removeListener('notif', hub.onNotif);
       for (const t of hub.alertTimers.values()) clearTimeout(t);

@@ -11,6 +11,72 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
+
+## 3.6.0
+
+- **Play the computer's games on the phone** (#776, Android and iPhone): On-screen gamepad, on the page for the computer's screen, puts your
+  Remote gamepad over the picture, see-through, with the layout, buttons and keys you made. The rest of the screen is a touchpad, and the
+  controls hide while a controller paired to the phone is used. Off by default; its opacity has a slider, there and in Edit, and its bars fold away.
+- **iPhone, connected anew over Bluetooth:** its notifications, incoming calls, what it plays and its battery on the computer (Windows, Mac and
+  Linux), also while the TwinDesk app isn't open. Off until you turn it on. Connection has a guide that pairs it, with a QR code or from
+  the Bluetooth settings.
+- **An iPhone has its own Home, Calls and Messages on Windows and Linux:** answer or decline a call, see past calls and contacts, and read and
+  answer its texts, which the iPhone sends itself. It's one tile with the TwinDesk app's session, with Connect full for files, photos and its
+  screen. iOS asks on the iPhone for each of these, and has switches for them beside the computer in Settings › Bluetooth.
+- **iPhone app:** Phone and Messages pages, how it's connected, less battery for its Bluetooth link, and Send Clipboard in Background for
+  Shortcuts and Back Tap.
+- **Tray icon:** the logo in colour or plain (General › Appearance), with a menu for each kind of device connected.
+- **Flick's page is like your phone's own Photos and Files** (Android and iPhone): days, albums, search and pinch to zoom, and a Files tab on
+  iPhone too. A tap opens, a quick pull sideways takes it, and holding chooses.
+- **A shelf and a Send button in Flick:** what you choose waits on a shelf at the bottom. Drag it off the screen, or press Send and it flies off by itself.
+- **Flick from phone to phone,** with the same animation on both, while they're connected.
+- **Flick in TwinDesk Web:** choose files, put them on the shelf and send them to the computer, with the animation on both.
+- **Flick's settings on the phone:** allow flicking to this device, turn its animations off and, on Android, choose the folder received files go to.
+- **Flick and File Shelf are modules:** turn them off in General › Plugins & Modules on the computer.
+- **Files without a picture show what kind they are:** a page with its type, instead of a plain colour, in Flick on Android and the web.
+- **Send files on the phone's Home** opens Flick, in place of Send photos. A Home you arranged stays as it is, and Send photos is in Customize.
+- **Multi-device: two phones' notifications no longer mix.** With the same id on both, a button, Reply or dismiss could reach the wrong phone
+  (#779, #784 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Contacts backup:** phones whose names differ only in capitals, or in how an accent is written, no longer share one file on Windows and Mac
+  (#781, #786 by [@r1shabhsharma05](https://github.com/r1shabhsharma05), #788 by [@qianeric-backup](https://github.com/qianeric-backup)).
+- **Android after a restart:** opening TwinDesk asks for its notification access again if Android hasn't started it (#759, #777 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **KDE on Wayland:** long text in scripts such as Hindi or Chinese reaches the clipboard (#778, #783 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Pictures with large colour profiles** are no longer dropped (#780, #785 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Times** go from 59 min to 1 h, never "60 min ago" or "24 h ago" (#782, #787 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Windows installer:** it no longer copies a helper to the temporary folder and runs it there, which some antivirus programs took for a trojan.
+- **Flick has its own page** on the phone and the computer. On Android and iPhone it's in the bottom bar beside Connect, where Screen was
+  (Screen is under More; Page order changes it back). Android's lists your recent files as well as your photos. On the computer it's a tab in File Sharing, and its animations show their pictures again in the installed app.
+- **Flicking feels like dragging a photo:** no holding first, a Select button and sweeping over several, a grid or a list, the files' own
+  pictures, and the page as tall as the screen. At the edge the photo is half on each screen with light along it, on every device; let go
+  or pull it back.
+- **Files dragged across have their own animation**, apart from a flick's: only at the edge, and nothing when dragged back. File Sharing ›
+  Flick on the computers, General on the phones.
+- **The Flick plugin's animations on your phone too**, in its colours, once it's installed on the computer.
+- **See a flick on its way** on both sides, with how far it is, and drop it straight into the folder or app that's open (off by default).
+- **File Sharing › Flick shows where your devices are** when flicking without a shared cursor, and where to change it.
+- **A flick's animation can no longer stay on the screen:** it always ends by itself.
+- **TwinDesk Web has the new look,** with the coloured icons, and the TV app has those icons too.
+- **TwinDesk Web has the new Home:** the connected computer with its battery, Screen and Lock, quick actions and its volume, your shortcuts,
+  what plays in its cover's colour, the clipboard, notifications and files. Customize Home moves and hides the cards, and cards come and go by
+  themselves for a low battery, transfers, something new in Drop, the camera or the microphone.
+- **TwinDesk Web also has** Activity, Search (Ctrl/⌘ K), voice typing, solid accent colours, the computer in the sidebar and the apps' tab bar.
+- **TwinDesk Web has the Deck:** its tiles, sliders and window layouts, editing them there, and full screen.
+- **The computer's apps in TwinDesk Web:** open one in a browser, in a window of its own, with mouse, touch and keyboard (Mac, Windows, and
+  Linux with X11). The device's Share screen page on the computer has the switch.
+- **Plugins' pages in TwinDesk Web:** a plugin with a page for phones shows it in the browser too ([for plugins](docs/plugins.md#a-page-on-the-phone)).
+- **Android: a Quick Settings tile for Files**, TwinDesk Files.
+- **iPhone: fewer waits on the screen.** TwinDesk no longer asks iOS about Face ID each time a page is drawn, nor lets go of sound it
+  wasn't playing at every connect.
+- **Choose which plugins show on your phone:** General › Plugins on Android and iPhone. A plugin on the computer shows by itself; off, it
+  goes from that phone with what it kept there, and stays on the computer.
+- **Plugins on your phone without the computer:** a plugin that can opens as it was, to read, while the computer isn't connected, and is live
+  again once it is. Changes wait for the computer ([for plugins](docs/plugins.md#a-page-on-the-phone)).
+- **ADB uses far less of the network** (#760): over Wi-Fi the phone's sound comes as Opus instead of raw, about a tenth of the traffic, and
+  a phone that can't be reached is looked for less often. Connection › Wireless debugging has Keep ADB connected, on as before: off, ADB
+  disconnects after a minute without use and connects again when something needs it (Windows, Mac and Linux).
+- **Extend on GNOME keeps your monitors as they are** (#758): the scale no longer changes from 100% to 133% while it's on.
+- **Notifications after a HyperOS restart** (#759): TwinDesk asks Android for its notification access again, the computer gives it again
+  through wireless debugging when that isn't enough, and General › Permissions on Xiaomi phones opens Autostart.
 - **Unlock an Android phone with Touch ID or Windows Hello:** from its screen or app window's Unlock, or as the cursor reaches it. It
   enters your PIN, password or pattern, for the screen lock and, on phones that have one, the maker's app lock. Off by default: turn it on
   in Mirroring on the computer, then add the computer in General › Unlock on the phone. Your PIN stays on the phone, encrypted so it opens only
@@ -35,6 +101,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Search** takes the device after "to" as where it goes: "audio to phone from pc" (#763, #767 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **Shared folders** named like a Windows device (CON, AUX…) work on Windows (#761, #765 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **QR share** shows 1.0 MB, not 1024 KB (#762, #766 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Arabic (العربية)** on every app, right to left (#719, #733 by [@hasanmostafa0103](https://github.com/hasanmostafa0103)).
 - **Persian (فارسی)** on every app, right to left (#753 by [@amirwolf512k](https://github.com/amirwolf512k)).
 - **Contacts backup:** a birthday that isn't a real date is kept in the contact's note instead of making a line other apps refuse
   (#754, #756 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
@@ -48,13 +115,48 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   cursor: pull the file away from the edge, throw it at the edge and let go, and it's in Downloads there. In File Sharing › Settings, where the
   animation can also be off; nine more are in the Flick plugin. Nothing is drawn until a file is at the border, and nothing runs in between.
   On Linux it needs X11. [How it works](docs/flick.md).
-- **Flick from your phone:** Files on Android and iPhone starts with your photos. Hold one, or choose several, and flick it off any side of
-  the screen: it comes in on the opposite side of the computer. On iPhone, files held from another app can go over an edge too.
+- **Flick from your phone:** pull a photo sideways on Android's or iPhone's Flick page, or choose several, and flick it off any side of the screen: it comes in on the opposite side of the computer. On iPhone, files held from another app can go over an edge too.
 - **Videos play in Photos,** from Android and iPhone: Play over the picture, with how far it is while it comes. Open plays it in this
   computer's own player.
 - **File Sharing on Windows and Linux** lists the last files received, each with Show.
 - **iPhone: File Sharing:** Files and Photos show their whole names, TwinDesk Drive is named once, and the tab bar no longer shrinks to a
   "…" over the list in pages opened from More.
+- **The first crossing after a while no longer comes straight home** with "stopped answering", and changing the computer's clock while the
+  mouse is shared no longer does it either (#727, #729 by [@m2kyungmin](https://github.com/m2kyungmin)).
+- **Scrolling on a Mac from another Mac:** apps that change the wheel, such as LinearMouse, count there too, and slow scrolling at 1× loses no steps
+  (#742, #744 and #743, #745 by [@nullifyr](https://github.com/nullifyr)).
+- **Thunderbolt between Macs** is named as what it is, and direct links are used before slower ones (#747, #748 by [@nullifyr](https://github.com/nullifyr)).
+- **Reach the computer through a phone on its USB cable:** a second phone on that phone's Wi-Fi or hotspot connects too, the screen included
+  (#678, #717 by [@Alamgir-Office](https://github.com/Alamgir-Office)).
+- **Mac: a call pauses what plays in any app,** browsers too, not only Music and Spotify (#725, #726 by [@bercedev](https://github.com/bercedev)).
+- **Mac, Multi-device:** a device that reconnects keeps its own cursor sharing (#731, #732 by [@DavidGao520](https://github.com/DavidGao520)), and addresses remembered from
+  the last time no longer keep Tailscale from being tried.
+- **Mac: Caps Lock** held on the other computer turns Caps Lock on where a tap switches the input source (#736).
+- **Windows and Linux, Multi-device:** when a device connects, the host's switches go to it, not the other way (#728, #735 by [@nxbeeeel](https://github.com/nxbeeeel)).
+  Receive files from shows what's really on, and Drop says when it's off on the other device.
+- **Windows:** typing on the other computer works with a RustDesk window open here (#749 by [@icariantk](https://github.com/icariantk)). Touch and pen on a shared screen land
+  on the right monitor (#647), muting the microphone also mutes the one calls use (#686), and in Multi-device a computer reached over Bluetooth is
+  looked for while a phone is connected (#655).
+- **Windows, Full KVM:** the pointer no longer comes back at 128 px (#708 by [@icariantk](https://github.com/icariantk)).
+- **Linux on X11:** text typed by TwinDesk no longer comes out with wrong letters, or not at all (#716 by [@icariantk](https://github.com/icariantk)).
+- **Linux on Wayland:** Num Lock stays as it was when the pointer returns (#706, #707 by [@wwlWang](https://github.com/wwlWang)). On Hyprland the pointer no longer crosses
+  from the middle of the screen (#730).
+- **Linux, Full KVM:** Login & admin shows the installed service's version and updates it after you change AppImages (#709, #710 by [@wwlWang](https://github.com/wwlWang)),
+  and there's an Arch package (#711, #713 by [@wwlWang](https://github.com/wwlWang)).
+- **Linux:** the phone's window no longer resizes itself over and over (#750).
+- **Android:** the Keyboard button over the computer's screen follows the keyboard that is really showing (#737, #738 by [@nxbeeeel](https://github.com/nxbeeeel)).
+- **An sms: link** whose message has an equals sign keeps all of it (#723, #724 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **One-time codes:** with the code first and another number after it, the code is the one copied (#789, #790 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Received files with long names** in emoji, Chinese or Japanese are saved, their name shortened and its extension kept (#794 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Wireless debugging:** a broken answer on the network no longer stops TwinDesk (#791, #792 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **An IP address you copied** no longer gets a Call button (#796 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Long notifications** that differ only near the end are both shown (#798 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Search on Linux** lists Linux's own settings, not Windows' (#800 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **The phone's internet on Windows:** devices on every private 172 address, a phone's hotspot among them, are reached directly (#802 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Shared folders:** an upload onto a folder itself is refused, and leaves no part file beside it (#804 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **For plugins:** ask to use the mouse and keyboard (#714), and send files to the same plugin on another computer (#734, both by [@icariantk](https://github.com/icariantk)).
+- **Troubleshooting:** two Macs on Wi-Fi whose pointer stutters once a second (#721, #722 by [@m2kyungmin](https://github.com/m2kyungmin)).
+- **Overview:** its buttons no longer lie over the facts in a narrow window (#741).
 
 ## 3.5.1
 
