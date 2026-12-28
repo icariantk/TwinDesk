@@ -142,9 +142,21 @@
     refresh();
   }
 
+  // A phone nearby whose screen also comes through a USB cable of the mesh: a click on its tile connects it, this small button
+  // (or a right-click, the menu key) shows its screen without connecting.
+  function screenOn(tile, open) {
+    const label = t('Show Phone Screen');
+    const x = mk('span', 'tile-screen', { role: 'button', title: label, 'aria-label': label });
+    if (window.UI && UI.icon) x.append(UI.icon('display'));
+    x.onclick = (e) => { e.stopPropagation(); open(); };
+    tile.append(x);
+    tile.oncontextmenu = (e) => { e.preventDefault(); open(); };
+    return x;
+  }
+
   // Loaded at the end of the page, before the window's own script: mounted now, so that script finds the bar (and its
   // lists in it); a page that loads it earlier gets it once the page is there.
   if (document.getElementById('content')) mount();
   else document.addEventListener('DOMContentLoaded', mount);
-  window.DevBar = { mount, refresh, chips };
+  window.DevBar = { mount, refresh, chips, screenOn };
 })();

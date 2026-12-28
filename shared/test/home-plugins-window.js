@@ -117,6 +117,26 @@ async function testMode(mode) {
     assert.ok(n.includes('notifications') && !n.includes('calls') && n.includes('plugins'), `${mode}: the preview without Calls (${n.join(' ')})`);
     await js('UI.previewKind(null); true'); off.clear(); await push();
 
+    // An iPhone nearby whose screen also comes through a USB cable of the mesh: a click connects, its small button shows the screen.
+    if (mesh) {
+      const did = [];
+      for (const c of ['connectPhone', 'iosScreen']) { ipcMain.removeHandler(c); ipcMain.handle(c, (e, id) => { did.push(`${c} ${id}`); }); }
+      const phone = { nearby: [{ id: 'ip', name: 'iPhone', os: 'ios' }], assets: 0, settings: settings.phone };
+      extra = { phone }; await push();
+      assert.strictEqual(await js('!!document.querySelector(".tile-screen")'), false, `${mode}: no cable: no screen button`);
+      extra = { phone, iosScreens: [{ id: 'ip', name: 'iPhone' }] }; await push();
+      const box = await js('(() => { const x = document.querySelector("#phones .tile-screen"), r = x && x.getBoundingClientRect(), b = x && x.parentNode.getBoundingClientRect(), n = x && x.parentNode.querySelector(".phone-text").getBoundingClientRect(); return x && { w: r.width, h: r.height, icon: !!x.querySelector("svg"), label: x.getAttribute("aria-label"), inside: r.right <= b.right && r.left >= n.right }; })()');
+      assert.deepStrictEqual(box, { w: 24, h: 24, icon: true, label: 'Show Phone Screen', inside: true }, `${mode}: the cable plugged in: the button comes, beside the name`);
+      await shot('cable');
+      await js('document.querySelector("#phones .phone-tile").click(); true'); await delay(50);
+      assert.deepStrictEqual(did, ['connectPhone ip'], `${mode}: a click connects`);
+      await js('document.querySelector("#phones .tile-screen").click(); true'); await delay(50);
+      assert.deepStrictEqual(did.splice(0), ['connectPhone ip', 'iosScreen ip'], `${mode}: the button: only the screen`);
+      await js('document.querySelector("#phones .phone-tile").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); true'); await delay(50);
+      assert.deepStrictEqual(did, ['iosScreen ip'], `${mode}: a right-click: its screen`);
+      extra = {}; await push();
+    }
+
     // Away: the last device, not here now, first in the bar; the others stay.
     await js('localStorage.setItem("td.focus.last", JSON.stringify({ id: "s9", name: "Galaxy", kind: "android", os: "android", at: Date.now() - 7200000 })); true');
     await push(); await go('home');
