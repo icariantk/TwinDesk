@@ -891,7 +891,7 @@ internal fun ComputerCard(core: Core, name: String) {
     val c = core.dev.computer ?: return
     // Which TwinDesk the computer runs (its dev.state's app; none: older than 2.5): red when older than this one.
     val theirs = c.optJSONObject("app")?.optString("v").orEmpty()
-    val older = theirs.isEmpty() || Updates.compare(theirs, BuildConfig.VERSION_NAME) < 0
+    val older = theirs.isEmpty() || Updates.compare(Updates.plain(theirs), BuildConfig.VERSION_NAME) < 0
     if (older) Note(if (theirs.isEmpty()) tr("{name} runs an older TwinDesk. Update it.", "name" to name)
         else tr("{name}: TwinDesk {theirs}, this phone: {version}. Update {name}.", "name" to name, "theirs" to theirs, "version" to BuildConfig.VERSION_NAME), "warn")
     val can = c.optJSONObject("can") ?: return

@@ -31,4 +31,15 @@ class UpdatesTest {
             assertEquals(invalid, 0, Updates.compare("2.4.0", invalid))
         }
     }
+
+    @Test
+    fun aForksComputerIsAsNewAsWhatItsBuiltOn() {
+        assertEquals(0, Updates.compare(Updates.plain("3.6.3-fork.1"), "3.6.3"))
+        assertEquals(0, Updates.compare(Updates.plain("v3.6.3-fork.12"), "3.6.3"))
+        assertTrue("older than the app", Updates.compare(Updates.plain("3.6.0-fork.1"), "3.6.3") < 0)
+        assertTrue("newer than the app", Updates.compare(Updates.plain("3.7.0-fork.1"), "3.6.3") > 0)
+        // Anything else stays as it is: a real pre-release is still older.
+        for (v in listOf("3.6.3-beta.1", "3.6.3-fork", "3.6.3-fork.1.2", "fork.1", "")) assertEquals(v, Updates.plain(v))
+        assertTrue(Updates.compare(Updates.plain("3.6.3-beta.1"), "3.6.3") < 0)
+    }
 }
