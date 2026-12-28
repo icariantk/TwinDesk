@@ -11,6 +11,77 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
+## Released
+## 3.6.3
+
+- **The edge glows and bends on your phone too** (Android and iPhone): as files leave or come in, TwinDesk's own light swells there, bends the
+  screen and runs over it in a ring, as on the computers, under every animation and in its colour. On Android the screen bends while TwinDesk is
+  open; over other apps it's the light alone.
+- **Flick on the phones starts as the photo reaches the edge,** a little sooner than the finger does, with the right animation at once, and it plays to
+  its end.
+- **Android: the On-screen gamepad's buttons are in their places again** over the computer's screen, not all at the top (#872).
+- **Every Flick animation has an opening of its own in the edge** (Flick plugin 1.2.0), half on each screen: a ringed portal with planets for the
+  UFO and the rocket, a whirlpool for the wave, a turning storm with lightning, a swell of water for the bubble, ice for the comet, and clouds
+  that part for the paper plane. The file comes out of it, and it breaks up behind.
+- **iPhone and iPad: pictures and videos you receive are saved to Photos,** from the computer or another phone. On by default; the switch is in File
+  Sharing and in Flick's settings. They stay in Received too.
+- **iPhone Duo:** open, TwinDesk fills the inner screen, with the sidebar beside the page; closed, it's the phone's tab bar, on the same page.
+- **Galaxy Z Fold and other folding phones:** half open like a laptop, the computer's screen stays on the upper half, and the Remote and the Deck
+  on the lower one. Half open like a book, the sidebar and the page have a half each.
+- **Screen sharing to an Android phone over Tailscale** no longer stays on Connecting, in Multi-device on Windows
+  (#868 by [@GallagherX15](https://github.com/GallagherX15)).
+- **Linux:** a Wi-Fi network with a backslash in its name can be joined (#856 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Linux:** an input method started after TwinDesk is found, without a restart (#857 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Shared folders:** making a folder that is already there says so, instead of an error (#858 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Mesh manager:** picking a computer again keeps its Biometric unlock choice (#859 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Mac:** a drag from Linux with two names that differ only in capitals is refused, instead of one file replacing the other (#860 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **iPhone:** history turned off and on again can still be opened after a restart (#861 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Windows:** two computers with the same name each have their own entry in Send to (#866 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Windows:** the firewall check is right on a company's domain network (#867 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Android:** beta versions are compared in the right order (#869 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Android:** addresses that can't exist are left out (#870 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+
+## 3.6.2
+
+- **The Flick animation you choose on the computer plays on your phones too** (Android and iPhone): the rocket or any other, as soon as the
+  plugin is installed, with nothing to update in the plugin.
+- **Animations for dragged files too:** the Flick plugin (1.1.0) has all nine for files you drag across the edge without flicking them, picked apart
+  from the flick's, and its card is now above TwinDesk's own Flick card in File Sharing.
+- **Plugins as tabs** (Android and iPhone): each plugin's page as a tab of its own in the bottom bar, More and the sidebar. Off by default; turn it on
+  in Settings › Modules or in Arrange the pages.
+- **Modules has its own tab in the phones' settings** (Android and iPhone), out of General.
+- **iPhone and iPad: Home no longer jumps when a computer connects.** Its controls and Quick actions fade in while the rest glides, and the app
+  redraws far less while it connects.
+- **Customize Home opens only from its link** (or Cmd/Ctrl+E on the computers): a right-click or a long press on Home no longer brings it up.
+- **New icons:** Plugins on Android and iPhone, AirPlay & SMB everywhere, and App refresh, Shortcuts and Phone on the iPhone.
+- **Dragging in Flick is easy** (Android and iPhone): hold a photo or a file, or pull it sideways, and it comes along with your finger. Holding no
+  longer selects: only the Select button starts choosing.
+- **iPhone and iPad:** files dragged in from another app can leave at every side and corner of the screen on every page, not only on Flick's.
+- **iPhone:** Flick no longer gets stuck when the computer disconnects while you hold a file.
+- **Home with nothing connected has the coloured icons** on the computers and the iPhone and iPad, as on Android.
+- **Flick has its own coloured icon** in the Android and iPhone apps.
+- **Text backup** keeps every message that shares its time with another (#810 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **One-time codes** written after a hyphen, like OTP-482913, are read (#812 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **AirPlay's remote control** takes only the sender's own answer, and a cut-short one no longer causes an error
+  (#814 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **The phone's internet on the computer:** turned off while it was still starting, the system proxy is put back
+  (#816 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Contacts backup** works for a phone with a long name in Chinese and other wide scripts (#818 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Shared folders** whose names differ only in how an accent is written no longer arrive under one name (#820 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Simplified Chinese** is chosen by itself for Chinese systems set to any region (#822 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A phone that already reconnected** is no longer reported as disconnected (#824 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Chats:** the same words sent twice, or by two people, stay two messages (#826 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **niri:** settings written on one line are read (#828 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **iPhone call times** follow their own time zone, and a time that isn't real is left out (#830 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A caller's name** is no longer taken from another number that only ends in the same nine digits (#832 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **An app's icon file on the Mac** that refers to itself again and again no longer takes ever more memory (#834 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A relay key** pasted with a space in it works (#836 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A file without an extension** no longer gets its type from its whole name (#838 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A shared file** can be renamed to the name it has (#841 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A reply to a notification** that never reached the phone stays, to send again (#843 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Clipboard:** a copy waiting for the check for concealed content is tried again when that check fails (#845 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Linux:** the apps list leaves out apps whose program is gone (#847 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **ReZume** finds the file when the window's title shows its full path (#849 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 
 ## 3.6.0
 
@@ -27,7 +98,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   Shortcuts and Back Tap.
 - **Tray icon:** the logo in colour or plain (General › Appearance), with a menu for each kind of device connected.
 - **Flick's page is like your phone's own Photos and Files** (Android and iPhone): days, albums, search and pinch to zoom, and a Files tab on
-  iPhone too. A tap opens, a quick pull sideways takes it, and holding chooses.
+  iPhone too. A tap opens, a quick pull sideways takes it, and Select chooses.
 - **A shelf and a Send button in Flick:** what you choose waits on a shelf at the bottom. Drag it off the screen, or press Send and it flies off by itself.
 - **Flick from phone to phone,** with the same animation on both, while they're connected.
 - **Flick in TwinDesk Web:** choose files, put them on the shelf and send them to the computer, with the animation on both.
@@ -154,6 +225,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Search on Linux** lists Linux's own settings, not Windows' (#800 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **The phone's internet on Windows:** devices on every private 172 address, a phone's hotspot among them, are reached directly (#802 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **Shared folders:** an upload onto a folder itself is refused, and leaves no part file beside it (#804 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **The window opens on the page you left it on,** Home, Drop and an iPhone's Calls included (#806 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **iPhone app:** a phone in a language TwinDesk doesn't have no longer starts in another with a similar code (#808 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **For plugins:** ask to use the mouse and keyboard (#714), and send files to the same plugin on another computer (#734, both by [@icariantk](https://github.com/icariantk)).
 - **Troubleshooting:** two Macs on Wi-Fi whose pointer stutters once a second (#721, #722 by [@m2kyungmin](https://github.com/m2kyungmin)).
 - **Overview:** its buttons no longer lie over the facts in a narrow window (#741).

@@ -25,7 +25,7 @@ function permPop({ answer, open, getLanguage }) {
     pop = new NotifPop({
       corner: process.platform === 'win32' ? 'bottom' : 'top',
       getLanguage: () => (getLanguage ? getLanguage() : 'en'),
-      act: (id, i) => answer(id.replace(/^perm:/, ''), CHOICES[i] || 'no'),
+      act: (id, i) => { answer(id.replace(/^perm:/, ''), CHOICES[i] || 'no'); }, // closes whatever it says
       open: () => { if (open) open(); },
     });
     return pop;

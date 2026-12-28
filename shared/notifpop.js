@@ -208,11 +208,12 @@ function wire() {
     pop._arm(w);
     try { w.win.setFocusable(true); w.win.focus(); w.win.webContents.focus(); } catch (_) { /* typed after a click */ }
   });
-  on('notifpop:act', (pop, w, i) => { if (pop.opts.act) { pop.opts.act(w.id, Number(i)); pop._close(w); } });
+  // A button, a Reply or a dismiss that reached nobody (the phone went away) keeps its
+  // window: closing it would throw the typed reply away as if it had been sent.
+  on('notifpop:act', (pop, w, i) => { if (!pop.opts.act || pop.opts.act(w.id, Number(i)) !== false) pop._close(w); });
   on('notifpop:reply', (pop, w, text) => {
     if (!pop.opts.reply || typeof text !== 'string' || !text.trim()) return;
-    pop.opts.reply(w.id, text.slice(0, 5000));
-    pop._close(w);
+    if (pop.opts.reply(w.id, text.slice(0, 5000)) !== false) pop._close(w);
   });
   on('notifpop:copy', (pop, w) => {
     if (!w.extra.code) return;
@@ -223,7 +224,7 @@ function wire() {
   // waiting there, in the window's list.
   on('notifpop:open', (pop, w) => { if (pop.opts.open) pop.opts.open(w.item); if (!w.item.sticky) pop._close(w); });
   on('notifpop:close', (pop, w) => pop._close(w));
-  on('notifpop:dismiss', (pop, w) => { if (pop.opts.dismiss) pop.opts.dismiss(w.id); pop._close(w); });
+  on('notifpop:dismiss', (pop, w) => { if (!pop.opts.dismiss || pop.opts.dismiss(w.id) !== false) pop._close(w); });
 }
 
 module.exports = { NotifPop, richOf, popupOn, str };

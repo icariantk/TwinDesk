@@ -12,12 +12,17 @@ const digits = (v) => String(v || '').replace(/\D/g, '');
 const unesc = (v) => v.replace(/\\n/gi, ' ').replace(/\\([,;:\\])/g, '$1').trim();
 const LABEL = { CELL: 'mobile', IPHONE: 'iPhone', HOME: 'home', WORK: 'work', MAIN: 'main' };
 
-// "20261227T161532", in the phone's own time, or in UTC with a Z.
+// "20261227T161532", in the phone's own time, or with a Z or an offset; 0 when it isn't a real time
+// (a month of 13 or an hour of 99 would otherwise roll over into another day's call).
 function time(v) {
-  const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(Z?)/.exec(v.trim());
+  const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(?:(Z)|([+-])(\d\d)(\d\d))?$/.exec(String(v || '').trim());
   if (!m) return 0;
   const p = [+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]];
-  return m[7] ? Date.UTC(...p) : new Date(...p).getTime();
+  const leap = p[0] % 4 === 0 && (p[0] % 100 !== 0 || p[0] % 400 === 0);
+  if (p[1] > 11 || p[2] < 1 || p[2] > [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][p[1]] || p[3] > 23 || p[4] > 59 || p[5] > 59) return 0;
+  if (m[8] && (+m[9] > 14 || +m[10] > 59)) return 0;
+  if (!m[7] && !m[8]) return new Date(...p).getTime();
+  return Date.UTC(...p) - (m[8] ? (m[8] === '-' ? -1 : 1) * (+m[9] * 60 + +m[10]) * 60000 : 0);
 }
 
 function parse(text) {
@@ -83,15 +88,37 @@ class AncsBook {
   _contacts(cards) {
     this.contacts = cards.filter((c) => c.numbers.length).map((c) => ({ name: c.name || c.numbers[0].n, numbers: c.numbers }));
     this.byEnd = new Map();
-    for (const c of this.contacts) for (const x of c.numbers) { const d = digits(x.n); if (d.length >= 6) this.byEnd.set(d.slice(-9), c.name); }
+    for (const c of this.contacts) for (const x of c.numbers) {
+      const d = digits(x.n);
+      if (d.length < 6) continue;
+      const key = d.slice(-9);
+      if (!this.byEnd.has(key)) this.byEnd.set(key, []);
+      this.byEnd.get(key).push({ d, name: c.name });
+    }
   }
 
-  // Whose number: the last nine digits, so 077 1234567 is +94 77 1234567.
-  nameOf(number) { const d = digits(number); return d.length >= 6 ? this.byEnd.get(d.slice(-9)) || '' : ''; }
+  // Whose number: the last nine digits, so 077 1234567 is +94 77 1234567. Two numbers can share those
+  // nine and still be different people (98765 43210 and 88765 43210), so the longest ending in common
+  // wins, and a tie between different names is nobody rather than the wrong one.
+  nameOf(number) {
+    const d = digits(number);
+    if (d.length < 6) return '';
+    let best = -1;
+    let names = new Set();
+    for (const c of this.byEnd.get(d.slice(-9)) || []) {
+      let n = 0;
+      while (n < Math.min(d.length, c.d.length) && d[d.length - 1 - n] === c.d[c.d.length - 1 - n]) n++;
+      if (n > best) { best = n; names = new Set([c.name]); } else if (n === best) names.add(c.name);
+    }
+    return names.size === 1 ? [...names][0] : '';
+  }
 
   // The iPhone's own list with what came here since; a call in both once, as it was seen here (it has its length).
   merge(calls) {
-    const same = (a, b) => Math.abs(a.at - b.at) < 90000 && (digits(a.number).slice(-9) === digits(b.number).slice(-9) || a.name === b.name || !a.number || !b.number);
+    // The same number written two ways shares its last nine digits; two numbers of one length that
+    // differ before those nine are different people, however alike their endings.
+    const sameNumber = (a, b) => { const x = digits(a), y = digits(b); return x.slice(-9) === y.slice(-9) && (x.length !== y.length || x === y); };
+    const same = (a, b) => Math.abs(a.at - b.at) < 90000 && (sameNumber(a.number, b.number) || a.name === b.name || !a.number || !b.number);
     const old = this.calls.filter((c) => !calls.some((x) => !x.app && same(x, c)));
     return [...calls.map((c) => (c.name ? c : { ...c, name: this.nameOf(c.number) })), ...old].sort((a, b) => b.at - a.at).slice(0, 200);
   }

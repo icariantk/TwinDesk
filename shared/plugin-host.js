@@ -1046,10 +1046,13 @@ class PluginHost {
         },
       };
     }
-    if (p.m.phone) ctx.phonePage = this._phones().api(id, { m: p.m, dir: p.dir, p });
+    const page = { m: p.m, dir: p.dir, p }; // this run of it, for shared/plugin-phone.js
+    if (p.m.phone) ctx.phonePage = this._phones().api(id, page);
     if (this.services.v2) {
       const h = {
         id, m: p.m, dir: p.dir, net: () => this.net || this.soon, alive: () => p.live === live, call: (op, args) => this.call(id, op, args),
+        // Its scene for flicked files, for the phones as well; one with a page of its own for them says what they draw.
+        drawn: (s) => { if (!p.m.phone && (s || this.phones)) this._phones().drawn(id, page, s); },
         safe: (fn, ...args) => (p.live === live ? this._safe(p, fn, ...args) : undefined),
         onStop: (fn) => { if (p.live === live) live.stops.push(fn); else fn(); },
         ...this.may.api(p), // guard, allowed, onAllowed: what the person allows first

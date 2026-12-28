@@ -3,6 +3,7 @@
 // from another app. The page itself: UI/FlickPage.swift.
 import Photos
 import SwiftUI
+import UniformTypeIdentifiers
 
 private func mix(_ a: CGFloat, _ b: CGFloat, _ k: CGFloat) -> CGFloat { a + (b - a) * k }
 
@@ -17,14 +18,18 @@ final class FlickPile: ObservableObject {
     @Published private(set) var snap: CGFloat = 0 // 1: on the side of the screen
     @Published private(set) var side = "left"
     private(set) var gone = false
+    private var lost = false // put down by linkGone, whatever the finger still does
     private(set) var went = "" // the id of the last that left, for its small pictures
+    private var most: [String: CGFloat] = [:] // side -> the furthest from it so far
     private var id = "", files: [JSON] = [], sent: TimeInterval = 0, n = 0
 
     static var screen: CGSize { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.bounds.size ?? UIScreen.main.bounds.size }
 
     func lift(_ core: Core, _ items: [FlickItem], _ pics: [UIImage?], _ from: [CGRect?], _ at: CGPoint) {
         n += 1
+        lost = false
         FlickShow.shared.clear()
+        look(core)
         (self.pics, self.from, count, self.at, up, snap, gone, id) = (pics, from, items.count, at, 0, 0, false, "")
         withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) { up = 1 }
         // Its pictures as the computer gets them are made meanwhile, so that they are there by the time it's at the side.
@@ -45,10 +50,24 @@ final class FlickPile: ObservableObject {
             }
         }
     }
+    // The screen before the pile is on it, for the light to bend.
+    private func look(_ core: Core) {
+        FlickShow.shared.still = ""
+        most = [:]
+        guard core.flicks, Flick.drawn(core.store) else { return }
+        let me = n
+        FlickStill.take { s in
+            guard self.n == me else { return }
+            FlickShow.shared.still = s
+            if !FlickShow.shared.incoming { FlickShow.shared.under?.still(s) }
+        }
+    }
     // Files another app's drag holds over TwinDesk: iOS draws them itself, so only the light here, and the computer's screen.
     func guest(_ core: Core, _ names: [String]) {
         n += 1
+        lost = false
         FlickShow.shared.clear()
+        look(core)
         (pics, from, count, up, snap, gone, id) = ([], [], max(1, names.count), 1, 0, false, "")
         files = names.prefix(3).map { ["name": $0] }
     }
@@ -73,6 +92,7 @@ final class FlickPile: ObservableObject {
 
     // The hand is at p: at a side both screens show it, and along it; away from it neither does.
     func move(_ core: Core, _ p: CGPoint) {
+        guard count > 0, !lost else { return }
         at = p
         let s = Self.screen, x = min(max(p.x, 0), s.width), y = min(max(p.y, 0), s.height)
         let far: [String: CGFloat] = ["left": x, "right": s.width - x, "top": y, "bottom": s.height - y]
@@ -85,8 +105,10 @@ final class FlickPile: ObservableObject {
                 return
             }
             back(core)
+            most = [:]
         }
-        guard core.flicks, let near = far.min(by: { $0.value < $1.value }), near.value <= Flick.border else { return }
+        for (d, v) in far where v > most[d] ?? 0 { most[d] = v }
+        guard core.flicks, let near = far.min(by: { $0.value < $1.value }), Flick.begins(near.value, most[near.key] ?? 0) else { return }
         hold(core, near.key, along(near.key), "hold")
         withAnimation(.spring(response: 0.26, dampingFraction: 0.8)) { snap = 1 }
     }
@@ -112,8 +134,18 @@ final class FlickPile: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.21) { if self.n == me { self.count = 0 } }
     }
 
+    // The computer or the other phone went while it was held: put down. The page goes too, and its drag with it, so nothing else
+    // would, and a pile that stayed let nothing be lifted again.
+    func linkGone(_ core: Core) {
+        guard count > 0, !gone, !lost else { return }
+        lost = true
+        down(core)
+    }
+
     // Let go. true: on its way.
     func letGo(_ core: Core, _ p: CGPoint, _ v: CGVector) -> Bool {
+        guard count > 0, !lost else { return false }
+        guard core.flicks else { down(core); return false }
         let s = Self.screen
         var off = Flick.off(p, v, s)
         if off == nil, !id.isEmpty { off = Flick.Off(side: side, at: FlickShow.shared.at) }
@@ -217,7 +249,8 @@ private struct FlickLight: View {
         let c = CGPoint(x: show.side == "left" ? 0 : show.side == "right" ? size.width : show.at * size.width, y: show.side == "top" ? 0 : show.side == "bottom" ? size.height : show.at * size.height)
         let m = min(size.width, size.height), held = show.phase == .hold, went = show.phase == .go, tint = Color(uiColor: show.tint)
         ZStack {
-            if let s = show.scene { FlickSceneView(scene: s) } else {
+            if let u = show.under { FlickSceneView(scene: u).id(ObjectIdentifier(u)) }
+            if let s = show.scene { FlickSceneView(scene: s).id(ObjectIdentifier(s)) } else if show.plain {
                 Rectangle().fill(.ultraThinMaterial)
                     .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.7), location: 0.3), .init(color: .clear, location: 0.72)], startPoint: edge, endPoint: far))
                     .opacity(held ? 1 : 0)
@@ -317,38 +350,67 @@ struct FlickIntro: View {
 
 // Files held over TwinDesk from another app (Photos, Files…). At a side of the screen they are half here and half on the computer,
 // and leave there; let go in a flick, too. Put down anywhere else they go to the computer, or on the Flick page onto its shelf.
-struct FlickDrop: DropDelegate {
+// The window itself takes them: a page's own area ends at the bars and the safe area, and the sides and corners are what's needed.
+struct FlickDrop: UIViewRepresentable {
     let core: Core
-    let area: CGRect // of the view it's on, in the window
     @Binding var over: Bool
-    private static var hand = Flick.Hand()
-    private var pile: FlickPile { FlickPile.shared }
 
-    private func at(_ info: DropInfo) -> CGPoint { CGPoint(x: info.location.x + area.minX, y: info.location.y + area.minY) }
+    func makeUIView(context: Context) -> Catcher { Catcher(core) }
+    func updateUIView(_ v: Catcher, context: Context) { v.over = { on in if over != on { over = on } } }
 
-    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.fileURL, .item]) }
-    func dropEntered(info: DropInfo) {
-        Self.hand = Flick.Hand()
-        over = true
-        guard core.flicks else { return }
-        pile.guest(core, info.itemProviders(for: [.fileURL, .item]).map { $0.suggestedName ?? "file" })
-    }
-    func dropExited(info: DropInfo) { over = false; if pile.count > 0 { pile.down(core) } }
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        let p = at(info)
-        Self.hand.add(p)
-        if core.flicks, pile.count > 0 { pile.move(core, p) }
-        return DropProposal(operation: core.flicks ? .copy : .cancel)
-    }
+    final class Catcher: UIView, UIDropInteractionDelegate {
+        private let core: Core
+        var over: (Bool) -> Void = { _ in }
+        private var hand = Flick.Hand()
+        private var held = false // over TwinDesk, and not put down yet
+        private lazy var drop = UIDropInteraction(delegate: self)
+        private var pile: FlickPile { FlickPile.shared }
 
-    func performDrop(info: DropInfo) -> Bool {
-        over = false
-        let l = info.itemProviders(for: [.fileURL, .item])
-        guard core.flicks, !l.isEmpty else { if pile.count > 0 { pile.down(core) }; return false }
-        let off = pile.count > 0 && pile.letGo(core, at(info), Self.hand.speed())
-        if off { DropIn.take(l, core, flick: pile.went) }
-        else if FlickPage.shown { DropIn.load(l) { _, _, _ in } done: { FlickShelf.shared.add($0.map { FlickItem($0, size: FlickFolders.size($0), date: Date()) }) } }
-        else { DropIn.take(l, core) }
-        return true
+        init(_ core: Core) { self.core = core; super.init(frame: .zero); isUserInteractionEnabled = false }
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let v = drop.view, v !== window { v.removeInteraction(drop) }
+            if let w = window, drop.view == nil { w.addInteraction(drop) }
+        }
+
+        private func at(_ s: UIDropSession) -> CGPoint { s.location(in: drop.view ?? self) }
+        private func left() {
+            over(false)
+            if held, pile.count > 0 { pile.down(core) }
+            held = false
+        }
+
+        // Not TwinDesk's own drags (Home's cards).
+        func dropInteraction(_ i: UIDropInteraction, canHandle s: UIDropSession) -> Bool {
+            s.localDragSession == nil && s.hasItemsConforming(toTypeIdentifiers: [UTType.fileURL.identifier, UTType.item.identifier])
+        }
+        func dropInteraction(_ i: UIDropInteraction, sessionDidEnter s: UIDropSession) {
+            hand = Flick.Hand()
+            over(true)
+            guard core.flicks else { return }
+            held = true
+            pile.guest(core, s.items.map { $0.itemProvider.suggestedName ?? "file" })
+        }
+        func dropInteraction(_ i: UIDropInteraction, sessionDidUpdate s: UIDropSession) -> UIDropProposal {
+            let p = at(s)
+            hand.add(p)
+            if core.flicks, held { pile.move(core, p) }
+            return UIDropProposal(operation: core.flicks ? .copy : .cancel)
+        }
+        func dropInteraction(_ i: UIDropInteraction, sessionDidExit s: UIDropSession) { left() }
+        func dropInteraction(_ i: UIDropInteraction, sessionDidEnd s: UIDropSession) { left() }
+
+        func dropInteraction(_ i: UIDropInteraction, performDrop s: UIDropSession) {
+            over(false)
+            let l = s.items.map { $0.itemProvider }
+            guard core.flicks, !l.isEmpty else { left(); return }
+            let off = held && pile.letGo(core, at(s), hand.speed())
+            held = false
+            if off { DropIn.take(l, core, flick: pile.went) }
+            else if FlickPage.shown { DropIn.load(l) { _, _, _ in } done: { FlickShelf.shared.add($0.map { FlickItem($0, size: FlickFolders.size($0), date: Date()) }) } }
+            else { DropIn.take(l, core) }
+        }
     }
 }
