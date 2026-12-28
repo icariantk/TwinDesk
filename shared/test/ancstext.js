@@ -16,12 +16,15 @@ assert.ok(bmessage('me@example.com', 'x').includes('EMAIL:7:me@example.com\r\n')
 
 const at = new Date(2026, 11, 27, 10, 0, 0).getTime();
 assert.deepStrictEqual([time('20261227T100000'), time('20261227T100000Z'), time('20261227T100000+0530'), time('x')], [at, Date.UTC(2026, 11, 27, 10), Date.UTC(2026, 11, 27, 4, 30), 0]);
+for (const bad of ['20261340T999999Z', '20260230T100000', '20261227T100000+1560']) assert.strictEqual(time(bad), 0, bad);
 const it = (who, from, text, t = '20261227T100005') => ({ who, from, text, at: t });
 const last = { text: 'On my way', at };
 assert.strictEqual(sender([it('Amma', '0771234567', 'On  my way'), it('Amma', '+94771234567', 'On my way'), it('Sam', '0711111111', 'On my way')], 'Amma', last), '+94771234567', 'one person, written two ways');
 assert.strictEqual(sender([it('Sam', '0711111111', 'On my way')], 'Amma', last), '', 'the same words from somebody else');
 assert.strictEqual(sender([it('Sam', '0711111111', 'On my way', '20261227T100005'), it('Sam', '0722222222', 'On my way', '20261220T100005')], 'Sam', last), '0711111111', 'two with one name: the one of that time');
 assert.strictEqual(sender([it('Sam', '0711111111', 'On my way'), it('Sam', '0722222222', 'On my way')], 'Sam', last), '', 'can’t tell: nobody');
+assert.strictEqual(sender([it('Sam', '9876543210', 'On my way'), it('Sam', '8876543210', 'On my way')], 'Sam', last), '', 'same last nine digits, two people: nobody');
+assert.strictEqual(sender([it('Sam', '+94771234567', 'On my way'), it('Sam', '94771234567', 'On my way')], 'Sam', last), '94771234567', 'one person, with and without the plus');
 assert.strictEqual(sender([it('', '0711111111', 'On my way')], 'Sam', last), '0711111111');
 assert.strictEqual(sender([it('', '0711111111', 'On my way', '20261226T100005')], 'Sam', last), '');
 const long = 'word '.repeat(80).trim();

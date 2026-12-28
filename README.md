@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://www.twindesk.org/download/#android"><img src=".github/assets/buttons/get-android.png" width="210" alt="Get it for Android"></a>
   <a href="https://www.twindesk.org/download/#tv"><img src=".github/assets/buttons/get-androidtv.png" width="210" alt="Get it for Android TV"></a>
-  <a href="https://www.twindesk.org/download/#ios"><img src=".github/assets/buttons/get-altstore.png" width="210" alt="Add to AltStore"></a>
+  <a href="https://www.twindesk.org/download/#ios"><img src=".github/assets/buttons/get-iphone.png" width="210" alt="Download for iPhone and iPad"></a>
   <a href="https://www.twindesk.org/download/#windows"><img src=".github/assets/buttons/get-windows.png" width="210" alt="Download for Windows"></a>
   <br>
   <a href="https://www.twindesk.org/download/#mac"><img src=".github/assets/buttons/get-dmg.png" width="210" alt="Download for macOS (Apple silicon)"></a>
@@ -26,6 +26,8 @@
   <a href="https://www.twindesk.org/download/#pro-linux"><img src=".github/assets/buttons/get-linux-pro.png" width="210" alt="Download TwinDesk Pro for Linux (AppImage)"></a>
   <br>
   <a href="https://www.twindesk.org/guides/"><img src=".github/assets/buttons/get-guides.png" width="640" alt="Install and setup guides, every step with pictures"></a>
+  <br>
+  <a href="#altstore"><img src=".github/assets/buttons/get-altstore.png" width="210" alt="Add to AltStore"></a>
 </p>
 
 <p align="center">
@@ -194,8 +196,8 @@ Mirror an iPhone, iPad or Mac to a Windows PC or Linux box.
 
 **🍎 macOS**<br><sub>13 Ventura or later</sub>
 
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-3.5.1-arm64.dmg"><img src="https://img.shields.io/badge/Apple_Silicon-.dmg-000000?style=for-the-badge" alt="macOS, Apple Silicon"></a><br>
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-3.5.1-x64_Intel.dmg"><img src="https://img.shields.io/badge/Intel-.dmg-555555?style=for-the-badge" alt="macOS, Intel"></a><br>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-3.6.3-arm64.dmg"><img src="https://img.shields.io/badge/Apple_Silicon-.dmg-000000?style=for-the-badge" alt="macOS, Apple Silicon"></a><br>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-3.6.3-x64_Intel.dmg"><img src="https://img.shields.io/badge/Intel-.dmg-555555?style=for-the-badge" alt="macOS, Intel"></a><br>
 <a href="#homebrew"><img src="https://img.shields.io/badge/Homebrew-cask-fbb040?style=for-the-badge" alt="macOS, Homebrew"></a>
 
 </td>
@@ -203,30 +205,30 @@ Mirror an iPhone, iPad or Mac to a Windows PC or Linux box.
 
 **🪟 Windows**<br><sub>10 and 11</sub>
 
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-Setup-3.5.1.exe"><img src="https://img.shields.io/badge/x64-Installer-0078d4?style=for-the-badge" alt="Windows, x64"></a><br>
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-Setup-3.5.1-arm64.exe"><img src="https://img.shields.io/badge/ARM64-Installer-005a9e?style=for-the-badge" alt="Windows on ARM"></a><br>
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-Portable-3.5.1.exe"><img src="https://img.shields.io/badge/Portable-.exe-3a6ea5?style=for-the-badge" alt="Windows, Portable"></a><br>
-<sub>Portable runs without installing (<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-Portable-3.5.1-arm64.exe">ARM64</a>).<br><a href="#download-pro"><b>TwinDesk Pro (free)</b></a> is below</sub>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-Setup-3.6.3.exe"><img src="https://img.shields.io/badge/x64-Installer-0078d4?style=for-the-badge" alt="Windows, x64"></a><br>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-Setup-3.6.3-arm64.exe"><img src="https://img.shields.io/badge/ARM64-Installer-005a9e?style=for-the-badge" alt="Windows on ARM"></a><br>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-Portable-3.6.3.exe"><img src="https://img.shields.io/badge/Portable-.exe-3a6ea5?style=for-the-badge" alt="Windows, Portable"></a><br>
+<sub>Portable runs without installing (<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-Portable-3.6.3-arm64.exe">ARM64</a>).<br><a href="#download-pro"><b>TwinDesk Pro (free)</b></a> is below</sub>
 
 </td>
 <td width="20%" align="center" valign="top">
 
 **🐧 Linux**<br><sub>X11 and Wayland, x86_64 and ARM</sub>
 
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-3.5.1-amd64.deb"><img src="https://img.shields.io/badge/Debian_·_Ubuntu-.deb-d70a53?style=for-the-badge" alt="Linux, .deb"></a><br>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-3.6.3-amd64.deb"><img src="https://img.shields.io/badge/Debian_·_Ubuntu-.deb-d70a53?style=for-the-badge" alt="Linux, .deb"></a><br>
 <a href="#apt"><img src="https://img.shields.io/badge/Debian_·_Ubuntu-APT-a80030?style=for-the-badge" alt="Linux, APT repository"></a><br>
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-3.5.1-x86_64.AppImage"><img src="https://img.shields.io/badge/Any_distro-AppImage-f0a30a?style=for-the-badge" alt="Linux, AppImage"></a><br>
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/twindesk-bin-3.5.1-1-x86_64.pkg.tar.zst"><img src="https://img.shields.io/badge/Arch-pkg.tar.zst-1793d1?style=for-the-badge" alt="Linux, Arch package"></a><br>
-<sub>ARM: <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-3.5.1-arm64.deb">.deb</a>, <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-3.5.1-arm64.AppImage">AppImage</a><br>NixOS: <code>nix run github:InukaAsith/TwinDesk</code> (<a href="#nixos--nix-flakes">more</a>)<br><a href="#download-pro"><b>TwinDesk Pro (free)</b></a> is below</sub>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-3.6.3-x86_64.AppImage"><img src="https://img.shields.io/badge/Any_distro-AppImage-f0a30a?style=for-the-badge" alt="Linux, AppImage"></a><br>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/twindesk-bin-3.6.3-1-x86_64.pkg.tar.zst"><img src="https://img.shields.io/badge/Arch-pkg.tar.zst-1793d1?style=for-the-badge" alt="Linux, Arch package"></a><br>
+<sub>ARM: <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-3.6.3-arm64.deb">.deb</a>, <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-3.6.3-arm64.AppImage">AppImage</a><br>NixOS: <code>nix run github:InukaAsith/TwinDesk</code> (<a href="#nixos--nix-flakes">more</a>)<br><a href="#download-pro"><b>TwinDesk Pro (free)</b></a> is below</sub>
 
 </td>
 <td width="20%" align="center" valign="top">
 
 **🤖 Android**<br><sub>10 or later, phones, tablets and TVs</sub>
 
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-3.5.1.apk"><img src="https://img.shields.io/badge/Phone_app-.apk-3ddc84?style=for-the-badge" alt="Android app"></a><br>
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-3.5.1-full.apk"><img src="https://img.shields.io/badge/Full_app-.apk-1b8a4c?style=for-the-badge" alt="Android full app"></a><br>
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-TV-3.5.1.apk"><img src="https://img.shields.io/badge/Android_TV-.apk-0f5132?style=for-the-badge" alt="Android TV app"></a><br>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-3.6.3.apk"><img src="https://img.shields.io/badge/Phone_app-.apk-3ddc84?style=for-the-badge" alt="Android app"></a><br>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-3.6.3-full.apk"><img src="https://img.shields.io/badge/Full_app-.apk-1b8a4c?style=for-the-badge" alt="Android full app"></a><br>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-TV-3.6.3.apk"><img src="https://img.shields.io/badge/Android_TV-.apk-0f5132?style=for-the-badge" alt="Android TV app"></a><br>
 <sub>The full app adds notifications, texts and Accessibility; the computer can install it for you</sub>
 
 </td>
@@ -236,7 +238,7 @@ Mirror an iPhone, iPad or Mac to a Windows PC or Linux box.
 
 <a href="#twindesk-web"><img src="https://img.shields.io/badge/No_app-twindesk.local-5e5ce6?style=for-the-badge" alt="TwinDesk Web, no app"></a><br>
 <a href="#altstore"><img src="https://img.shields.io/badge/AltStore-source-1c8bd6?style=for-the-badge" alt="AltStore source"></a><br>
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk.ipa"><img src="https://img.shields.io/badge/Sideload-.ipa-555555?style=for-the-badge" alt="iPhone IPA"></a>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk.ipa"><img src="https://img.shields.io/badge/Sideload-.ipa-555555?style=for-the-badge" alt="iPhone IPA"></a>
 
 </td>
 </tr>
@@ -256,16 +258,16 @@ with your **phone's fingerprint or Face ID**. Free and open source like the rest
 
 **🪟 Pro for Windows**<br><sub>10 and 11</sub>
 
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-FullKVM-Setup-3.5.1.exe"><img src="https://img.shields.io/badge/Pro_x64-Installer-0078d4?style=for-the-badge" alt="TwinDesk Pro, Windows x64"></a><br>
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-FullKVM-Setup-3.5.1-arm64.exe"><img src="https://img.shields.io/badge/Pro_ARM64-Installer-005a9e?style=for-the-badge" alt="TwinDesk Pro, Windows on ARM"></a>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-FullKVM-Setup-3.6.3.exe"><img src="https://img.shields.io/badge/Pro_x64-Installer-0078d4?style=for-the-badge" alt="TwinDesk Pro, Windows x64"></a><br>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-FullKVM-Setup-3.6.3-arm64.exe"><img src="https://img.shields.io/badge/Pro_ARM64-Installer-005a9e?style=for-the-badge" alt="TwinDesk Pro, Windows on ARM"></a>
 
 </td>
 <td width="50%" align="center" valign="top">
 
 **🐧 Pro for Linux**<br><sub>X11 and Wayland</sub>
 
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-FullKVM-3.5.1-amd64.deb"><img src="https://img.shields.io/badge/Pro_x64-.deb-d70a53?style=for-the-badge" alt="TwinDesk Pro, Linux .deb x64"></a> <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-FullKVM-3.5.1-x86_64.AppImage"><img src="https://img.shields.io/badge/Pro_x64-AppImage-f0a30a?style=for-the-badge" alt="TwinDesk Pro, Linux AppImage x64"></a><br>
-<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-FullKVM-3.5.1-arm64.deb"><img src="https://img.shields.io/badge/Pro_ARM64-.deb-a80030?style=for-the-badge" alt="TwinDesk Pro, Linux .deb ARM64"></a> <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk-FullKVM-3.5.1-arm64.AppImage"><img src="https://img.shields.io/badge/Pro_ARM64-AppImage-b87708?style=for-the-badge" alt="TwinDesk Pro, Linux AppImage ARM64"></a>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-FullKVM-3.6.3-amd64.deb"><img src="https://img.shields.io/badge/Pro_x64-.deb-d70a53?style=for-the-badge" alt="TwinDesk Pro, Linux .deb x64"></a> <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-FullKVM-3.6.3-x86_64.AppImage"><img src="https://img.shields.io/badge/Pro_x64-AppImage-f0a30a?style=for-the-badge" alt="TwinDesk Pro, Linux AppImage x64"></a><br>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-FullKVM-3.6.3-arm64.deb"><img src="https://img.shields.io/badge/Pro_ARM64-.deb-a80030?style=for-the-badge" alt="TwinDesk Pro, Linux .deb ARM64"></a> <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk-FullKVM-3.6.3-arm64.AppImage"><img src="https://img.shields.io/badge/Pro_ARM64-AppImage-b87708?style=for-the-badge" alt="TwinDesk Pro, Linux AppImage ARM64"></a>
 
 </td>
 </tr>
@@ -367,7 +369,7 @@ The IPA is unsigned: AltStore, SideStore or another signing tool signs it with y
 Pull a photo or a file off the edge of one screen, and watch it come in on the other. It works between
 computers, phones and [TwinDesk Web](#twindesk-web), and from phone to phone.
 
-- **On the phone,** the Flick page is like your own Photos and Files. A quick pull sideways takes a file, a tap opens it, and holding chooses several.
+- **On the phone,** the Flick page is like your own Photos and Files. Pull a file sideways or hold it to take it, tap to open it, and press Select to choose several.
 - **A shelf and a Send button:** what you choose waits at the bottom. Drag it all off together, or press Send and it flies off by itself.
 - **On the computer,** drag a file over the screen's edge, and it goes on under the pointer on the next screen.
 - **Your choice:** turn off the animation, or flicking to a device. More animations are in the [plugin store](#plugins).
@@ -558,7 +560,7 @@ the IPA with your own Apple ID:
 <p>
   <a href="https://intradeus.github.io/http-protocol-redirector?r=altstore://source?url=https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/altstore.json"><img src=".github/assets/buttons/get-altstore.png" width="240" alt="Add to AltStore"></a><br>
   <a href="https://intradeus.github.io/http-protocol-redirector?r=sidestore://source?url=https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/altstore.json"><img src="https://img.shields.io/badge/Add_to-SideStore-8e5cf6?style=for-the-badge&logo=apple&logoColor=white" alt="Add to SideStore"></a>
-  <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk.ipa"><img src="https://img.shields.io/badge/Download-.ipa-555555?style=for-the-badge" alt="Download the IPA"></a>
+  <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk.ipa"><img src="https://img.shields.io/badge/Download-.ipa-555555?style=for-the-badge" alt="Download the IPA"></a>
 </p>
 
 <details>
@@ -1647,8 +1649,8 @@ npm start                       # run from source
 npm run dist && npm run dmg     # build TwinDesk.app and TwinDesk-<version>-<arch>.dmg in mac/dist/
 ```
 
-The disk image is named after the app inside it: `TwinDesk-3.5.1-arm64.dmg` for Apple Silicon,
-`TwinDesk-3.5.1-x64.dmg` for Intel. Keep `arm64` and `x64` in the names on a release: the in-app
+The disk image is named after the app inside it: `TwinDesk-3.6.3-arm64.dmg` for Apple Silicon,
+`TwinDesk-3.6.3-x64.dmg` for Intel. Keep `arm64` and `x64` in the names on a release: the in-app
 updater picks the one for each Mac by them. `npm run dist:x64 && npm run dmg` (or `npm run
 dmg:intel`) builds the Intel app from an Apple Silicon Mac, cross-compiling the helpers and tdfast.
 

@@ -203,7 +203,7 @@
     hidden: (s) => !folderOn(s) && !running('airplay', s), // none of them runs: no page
     group: 7,
     order: 91,
-    icon: 'folder',
+    icon: 'airplay',
     title: 'AirPlay & SMB',
     desc: 'This computer’s shared folder in the Files app on an iPhone or iPad, and AirPlay.',
     color: 'linear-gradient(#ffd60a, #ff9f0a)',

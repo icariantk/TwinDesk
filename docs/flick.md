@@ -8,7 +8,7 @@ Files over the edge of a screen, seen on both screens at once. File Sharing › 
 |---|---|---|
 | A computer that shares its cursor with the other device | Drag a file over the edge, as before | Where it's dropped; on an Android phone, in its Downloads |
 | A computer that doesn't (*Flick without a shared cursor*, off by default) | Drag a file away from the edge, throw it at the edge and let go there | Downloads |
-| The phone app | Flick: pull a photo or a file sideways to take it, then over any side. Hold to choose several: they go on the shelf, and Send sends them, or drag one to take them all. A tap opens | Downloads, coming in on the opposite side |
+| The phone app | Flick: pull a photo or a file sideways, or hold it, to take it, then over any side. Select to choose several: they go on the shelf, and Send sends them, or drag one to take them all. A tap opens | Downloads, coming in on the opposite side |
 | TwinDesk Web | Flick: choose files, which go on the shelf, then Send | Downloads on the computer |
 | A phone, to another phone | The same page, with the other phone connected ([phone to phone](android-peer.md)) | The other phone's folder for received files |
 | iPhone, from another app | Drag files into TwinDesk, then over any side | Downloads |
@@ -42,6 +42,9 @@ plugin has nine more ([ctx.flick](plugins.md#flick)), on the phones connected to
 A file dragged across, not flicked, has its own switch and choice: *Edge only* (light and the file at the edge itself, nothing when it's
 dragged back), or the animation of a flick. A phone draws while its app may (Android: Accessibility or Display over other apps; iPhone:
 while TwinDesk is open).
+
+The light and the bend are one page on every device (`shared/flick-page.js`; the phones have a copy in `assets/web`). It bends a still of the
+screen, which never leaves that page: on a computer the display's, on a phone TwinDesk's own window. A plugin's page never gets it.
 
 No animation can stay: each has a time it must be over by, on the computers and the phones, whatever the other side says or doesn't.
 

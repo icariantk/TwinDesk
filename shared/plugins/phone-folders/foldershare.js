@@ -87,9 +87,10 @@ class FolderShare extends EventEmitter {
     const extra = this._extra();
     if (!extra.length) return null;
     const out = this.settings.shareServe ? [{ name: path.basename(this.folder) || 'Folder', path: this.folder }] : [];
+    const key = (n) => n.normalize('NFC').toLowerCase(); // an accent written the other way is the same name
     for (const f of extra) {
       let n = f.name, i = 2;
-      while (out.some((x) => x.name.toLowerCase() === n.toLowerCase())) n = `${f.name} ${i++}`;
+      while (out.some((x) => key(x.name) === key(n))) n = `${f.name} ${i++}`;
       out.push({ name: n, path: f.path });
     }
     return out;
@@ -486,9 +487,17 @@ class FolderShare extends EventEmitter {
           return done(409);
         }
       }
-      case 'POST mkdir':
-        await fsp.mkdir(p);
+      case 'POST mkdir': {
+        // Already there (made on this computer since the phone listed the folder, or a file of
+        // that name the list never showed): a clash the phone can show, not a server error.
+        try {
+          await fsp.mkdir(p);
+        } catch (e) {
+          if (e.code === 'EEXIST') return done(409);
+          throw e;
+        }
         return done(201, JSON.stringify(entry(p, await fsp.stat(p))));
+      }
       case 'POST delete':
         if (p === root) return done(403);
         await fsp.rm(p, { recursive: true, force: true });
@@ -497,9 +506,23 @@ class FolderShare extends EventEmitter {
         const name = str(u.searchParams.get('name'), 255);
         if (!name || /[/\\\u0000-\u001f]/.test(name) || name === '.' || name === '..' || p === root) return done(400);
         const to = path.join(path.dirname(p), name);
-        if (fs.existsSync(to)) return done(412);
-        await fsp.rename(p, to);
-        return done(200, JSON.stringify(entry(to, await fsp.stat(to))));
+        if (to !== p && fs.existsSync(to)) {
+          // The name it already has under another case (or accent spelling): on a Mac or Windows the
+          // new name "exists" because it is this same file, not another one. A folder that really
+          // holds both spellings lists the new one itself, and that stays a clash.
+          const names = await fsp.readdir(path.dirname(p)).catch(() => []);
+          const [a, b] = await Promise.all([fsp.lstat(p).catch(() => null), fsp.lstat(to).catch(() => null)]);
+          if (names.includes(name) || !a || !b || a.ino !== b.ino || a.dev !== b.dev) return done(412);
+        }
+        // Gone since the phone listed it (deleted or moved on this computer): not found,
+        // as stat and list answer, not a server error.
+        try {
+          if (to !== p) await fsp.rename(p, to);
+          return done(200, JSON.stringify(entry(to, await fsp.stat(to))));
+        } catch (e) {
+          if (e.code === 'ENOENT') return done(404);
+          throw e;
+        }
       }
       default:
         return done(405);

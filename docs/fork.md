@@ -44,6 +44,11 @@ features moved into plugins, the Agent and Computer use. It has to go on working
      off with the Files plugin;
    - TwinDesk Web's new parts (`shared/web/pluginnet.js`, `appsbus.js`) are upstream's: our host takes its devices
      (`attachWeb`) each time the TwinDesk Web plugin turns on; a web device is one only for plugins' phone pages;
+   - upstream's `shared/disconnect-alerts.js` is `shared/plugins/notifications/disconnect.js` here, `shared/drop.js` is
+     `shared/plugins/drop/room.js`: git matches them only sometimes, so check both after a merge;
+   - `shared/notifpop.js`: our one wiring for every popup, with upstream's rule in it (an act, a reply or a dismiss that
+     answers false keeps the window);
+   - a plugin's flick scene on the phones (`drawn` in `ctx.flick`'s host part) goes through our host's `_phones()`;
    - Arabic and Persian came whole from upstream: our own texts are in English there;
    - texts upstream has in no language yet are listed in `shared/test/i18n-untranslated.json`;
    - stays out: `shared/plugins-app.js`, `plugins-window.js` and `.html`, `plugins-preload.js` (a second host and its window),

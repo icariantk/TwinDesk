@@ -282,32 +282,33 @@ async function plugin() {
   Hooks.emit('settings', 'notifs');
   // Disconnect alerts: off until asked, then a phone that drops and stays away alerts (its click shows the window);
   // one back in time, or one closed while TwinDesk quits, says nothing; switched off while one waits: nothing.
-  const dropped = { ...pixel, authed: true };
+  let dropped = { ...pixel, authed: true };
+  const back = () => Hooks.call('phoneBattery', 'begin', dropped = { ...dropped }); // each connection is a session of its own
   const drops = () => shown.filter((n) => / disconnected$/.test(n.title));
-  Hooks.call('phoneBattery', 'begin', dropped);
+  back();
   Hooks.call('phoneBattery', 'end', dropped);
   await tick(40);
   assert.strictEqual(drops().length, 0, 'off: no disconnect alert');
   assert.strictEqual(c.handlers.disconnect({ on: true }), true);
   assert.strictEqual(settings.notifs.disconnectAlerts, true);
   assert.deepStrictEqual(c.page(), { battery: true, disconnect: true });
-  Hooks.call('phoneBattery', 'begin', dropped);
+  back();
   Hooks.call('phoneBattery', 'end', dropped);
   await tick(40);
   assert.deepStrictEqual(drops().map((n) => n.title), ['Pixel disconnected']);
   const windows = shownWindow;
   clicks[clicks.length - 1]();
   assert.strictEqual(shownWindow, windows + 1, 'its click shows the window');
-  Hooks.call('phoneBattery', 'begin', dropped);
+  back();
   Hooks.call('phoneBattery', 'end', dropped);
-  Hooks.call('phoneBattery', 'begin', dropped);
+  back();
   await tick(40);
   assert.strictEqual(drops().length, 1, 'a blip says nothing');
   Hooks.call('phoneBattery', 'end', dropped, true);
   await tick(40);
   assert.strictEqual(drops().length, 1, 'quitting says nothing');
   for (const r of [{ on: 'yes' }, {}, null]) assert.strictEqual(c.handlers.disconnect(r), false);
-  Hooks.call('phoneBattery', 'begin', dropped);
+  back();
   Hooks.call('phoneBattery', 'end', dropped);
   settings.notifs.disconnectAlerts = false;
   Hooks.emit('settings', 'notifs');
@@ -315,7 +316,7 @@ async function plugin() {
   assert.strictEqual(drops().length, 1, 'switched off elsewhere while it waited');
   settings.notifs.disconnectAlerts = true;
   Hooks.emit('settings', 'notifs');
-  Hooks.call('phoneBattery', 'begin', dropped);
+  back();
   Hooks.call('phoneBattery', 'end', dropped); // turned off below while it waits: nothing either
 
   // Turned off: sync off, no hook, no alert, no switch.

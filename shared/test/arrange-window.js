@@ -320,8 +320,9 @@ async function run() {
   await js('UI.focus.letGo()');
   await delay(150);
   assert.strictEqual((await top())[0], 'On my own', 'let go: nothing connected’s');
+  await js(`UI.go('home')`); // the window opens on the page it was left on: Home is drawn once it's opened
+  await delay(150);
   assert.strictEqual(await js(`document.querySelector('.hm-me-ip').textContent`), '192.0.2.10', 'Home says this computer’s address');
-  await js(`UI.go('home')`);
   await shot('14-home');
   await link(true);
 
