@@ -40,6 +40,10 @@ features moved into plugins, the Agent and Computer use. It has to go on working
    - `shared/phoneout.js` (dragging out of Photos and Phone Files, playing a phone's video) is upstream's, run by our smaller
      `phonehub.js`, only while the plugin of that page runs; the pages' side is in those plugins' `ui.js`;
    - Flick (`shared/flick*.js`) is upstream's; its throw follows the Files plugin (`flickThrow` in `shared/files-gate.js`);
+   - Flick (`edgeflick`) and File Shelf (`fileshelf`) are modules here too (General › Modules), each off by itself, and both
+     off with the Files plugin;
+   - TwinDesk Web's new parts (`shared/web/pluginnet.js`, `appsbus.js`) are upstream's: our host takes its devices
+     (`attachWeb`) each time the TwinDesk Web plugin turns on; a web device is one only for plugins' phone pages;
    - Arabic and Persian came whole from upstream: our own texts are in English there;
    - texts upstream has in no language yet are listed in `shared/test/i18n-untranslated.json`;
    - stays out: `shared/plugins-app.js`, `plugins-window.js` and `.html`, `plugins-preload.js` (a second host and its window),

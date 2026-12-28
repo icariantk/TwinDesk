@@ -27,6 +27,7 @@ final class Core: ObservableObject, LinkEvents {
     lazy var history = History(self) // the clipboard's and notifications' history, kept encrypted when asked
     lazy var files = Files(self)
     lazy var fclip = FileClip(self)
+    lazy var flickIn = FlickIn(self)
     lazy var drive = PhoneDrive(self) // TwinDesk Drive and shared folders, kept in sync with the computers (off until turned on)
     lazy var info = PhoneInfo(self)
     lazy var taskAlerts = TaskAlerts(self) // terminal task alerts from the computer (Notifs.swift)
@@ -97,7 +98,7 @@ final class Core: ObservableObject, LinkEvents {
     }
 
     func setFront(_ on: Bool) {
-        if on != inFront { drive.front(on) }
+        if on != inFront { drive.front(on); if on { unlock.recheck() } }
         inFront = on
         if on { offScreenWork?.cancel(); offScreenWork = nil; unfocused = false; Notifier.shared.cancel("net.need") }
         quietCheck()
@@ -125,7 +126,7 @@ final class Core: ObservableObject, LinkEvents {
         discovery.onChange = { [unowned self] in self.refresh(); DispatchQueue.main.async { self.offBle(); self.ble.start() } }
         discovery.onInvite = { [unowned self] f in self.onInvite(f) }
         discovery.free = { [unowned self] in !self.link.connected && self.link.state != "connecting" && self.link.pair == nil && !self.peer.connected && !self.store.left }
-        features = [sync, clip, notifs, signer, files, fclip, drive, info, capture, taskAlerts, mirror, pcApps, screen, sound, remote, media, library, dev, smb, hub, camera, usb, ble, ancs, shareIn, mic, deck, pluginPages, mesh, drop, unlock]
+        features = [sync, clip, notifs, signer, files, fclip, flickIn, drive, info, capture, taskAlerts, mirror, pcApps, screen, sound, remote, media, library, dev, smb, hub, camera, usb, ble, ancs, shareIn, mic, deck, pluginPages, mesh, drop, unlock]
         link.bleRx = { [unowned self] in self.ble.lastDown }
     }
 
@@ -481,6 +482,7 @@ final class Core: ObservableObject, LinkEvents {
 
     func forget(_ id: String) {
         if link.host?.id == id { disconnect(stay: false) }
+        pluginPages.forget(id)
         store.forgetHost(id)
         if store.lastHostId == id { store.lastHostId = nil }
         refresh()

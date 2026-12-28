@@ -36,7 +36,10 @@ final class Background: NSObject, CLLocationManagerDelegate {
     var useLocation: Bool { store.flag("bg.location", false) }
     var useAudio: Bool { store.flag("bg.audio", false) }
     // Mic is recording: the audio session is its (play and record); ours only adds to it.
-    var recording = false
+    var recording = false { didSet { if recording { held = true } } }
+    // The audio session was taken (silent sound, microphone, ring). Letting go of it can hold up the screen for seconds,
+    // so only then, not at every connect and every time TwinDesk leaves the screen.
+    var held = false
     var active: Bool { locating || engine?.isRunning == true }
     // The computer's music on the Lock Screen (PcMedia): our sound doesn't mix with others then,
     // which is what makes iOS show our Now Playing.
@@ -155,6 +158,7 @@ final class Background: NSObject, CLLocationManagerDelegate {
             let s = AVAudioSession.sharedInstance()
             if !recording { // the microphone's play-and-record session takes our silence as it is
                 try s.setCategory(.playback, mode: .default, options: nowPlaying || Core.shared.library.phone.holds ? [] : [.mixWithOthers])
+                held = true
                 try s.setActive(true)
             }
             let e = AVAudioEngine()
@@ -176,12 +180,14 @@ final class Background: NSObject, CLLocationManagerDelegate {
     }
 
     private func stopAudio() {
-        let had = engine != nil
         player?.stop()
         engine?.stop()
         player = nil
         engine = nil
-        if !ours && had && !Core.shared.library.phone.holds { try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation]) }
+        if !ours && held && !Core.shared.library.phone.holds {
+            held = false
+            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        }
     }
 
     @objc private func interrupted(_ n: Notification) {

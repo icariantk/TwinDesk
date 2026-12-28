@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
         shown = true
         resumed.value++ // permissions may have changed in Settings
         Core.get(this).foreground() // a look at the session; one put off by Reconnect in the background
+        Core.get(this).notifs.requestRebindSoon() // opened after a restart and still not listening (#759): ask again, the service may already be running
         Core.get(this).adb.check() // back from Settings: is wireless debugging on now?
         Core.get(this).hub.let { if (it.callsOn || it.messagesOn || it.mediaOn || it.filesOn) it.permsChanged() }
         Core.get(this).taskAlerts.linkChanged()
@@ -148,6 +149,7 @@ private enum class Tab(val title: String, val icon: ImageVector, val colors: Lis
     // Connection: pairing, Nearby, the link. (Its name stays Overview: arrangements and modules keep it.)
     Overview("Home", Ico.overview, grad(0xFFAEAEB2, 0xFF636366), ""),
     Connection("Connection", Ico.link, grad(0xFF5AC8FA, 0xFF0A84FF), ""),
+    Flick("Flick", Ico.flick, grad(0xFF64D2FF, 0xFF5E5CE6), "Share"), // recent files and photos, held and flicked to the computer (Flick.kt)
     // On the computer, from this phone (Hub.kt): their settings here.
     Calls("Calls", Ico.call, grad(0xFF5EE07A, 0xFF30B94D), "Phone"),
     Messages("Messages", Ico.message, grad(0xFF5EE07A, 0xFF30B94D), "Phone"),
@@ -184,7 +186,7 @@ private fun peerHas(t: Tab, mine: Set<String>, can: (String) -> Boolean): Boolea
         Tab.Screen -> can("screen")
         Tab.Clipboard -> can("clip")
         Tab.Notifications -> can("notifs")
-        Tab.Files -> can("files")
+        Tab.Files, Tab.Flick -> can("files")
         Tab.Messages -> can("messages") || "messages" in mine
         Tab.Photos -> can("photos") || "photos" in mine
         Tab.FileAccess -> can("fs") || "fs" in mine
@@ -216,12 +218,12 @@ private fun ordered(core: Core, kind: String = navKind(core)): List<Tab> =
 // Arranged: the first pages shown, as many as chosen.
 private fun bottom(core: Core): List<Tab> = NavOrder.load(core.store, navKind(core))?.let { s -> ordered(core).filter { it.group != "bottom" && shown(core, it) }.take(s.bar) }
     ?: defaultBar(navKind(core)).filter { !peerMode(core) || peerShown(core, it) }.take(4)
-private fun defaultBar(kind: String) = if (kind == "computer" || kind == NavOrder.NONE) listOf(Tab.Overview, Tab.Connection, Tab.Screen, Tab.Files)
+private fun defaultBar(kind: String) = if (kind == "computer" || kind == NavOrder.NONE) listOf(Tab.Overview, Tab.Connection, Tab.Flick, Tab.Files)
     else listOf(Tab.Overview, Tab.Connection, Tab.Remote, Tab.Screen, Tab.Files)
 // Home always; with a phone, only what it can do.
 private fun shown(core: Core, t: Tab) = core.moduleOn(t.name.lowercase()) && // General › Modules (Modules.kt)
     (t != Tab.Deck || (core.host != null && core.deck.offered)) && // the computer has the Deck on
-    (t != Tab.Plugins || (core.host != null && core.pluginPages.pages.isNotEmpty())) &&
+    (t != Tab.Plugins || core.pluginPages.pages.isNotEmpty()) &&
     (t != Tab.Apps || core.host?.os.let { it == null || it == "mac" || it == "win" || it == "linux" }) && // a computer's apps
     if (peerMode(core)) peerShown(core, t) else true
 
@@ -428,7 +430,7 @@ fun App(core: Core, resumed: Int) {
                 }
             }
         }
-        if (Flick.pile != null || tab == Tab.Files) FlickHand() // photos held above the page (Flick.kt)
+        if (Flick.pile != null || Flick.hold != null || tab == Tab.Flick) FlickHand(core) // photos held above the page (Flick.kt)
     }
 }
 
@@ -572,6 +574,15 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
         Column(modifier.fillMaxHeight().padding(horizontal = if (LocalConfiguration.current.screenWidthDp >= 600) 24.dp else 16.dp, vertical = 14.dp)) { Column(Modifier.widthIn(max = 820.dp).weight(1f).align(Alignment.CenterHorizontally)) { LibraryPage(core, v) } }
         return
     }
+    // Flick: its list is the height of the screen.
+    if (tab == Tab.Flick) {
+        var intro by remember { mutableStateOf(Flick.linked(core) && core.store.prefsString("flick.tour", "").isEmpty()) }
+        Box(modifier) {
+            Column(Modifier.fillMaxSize().flickBlur(core).padding(horizontal = 16.dp).padding(top = 16.dp)) { Column(Modifier.widthIn(max = 1200.dp).weight(1f).align(Alignment.CenterHorizontally)) { FlickPage(core, v) } }
+            if (intro) FlickIntro { intro = false; core.store.setPrefsString("flick.tour", "1") }
+        }
+        return
+    }
     Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = if (LocalConfiguration.current.screenWidthDp >= 600) 24.dp else 16.dp, vertical = 20.dp)) {
         Column(Modifier.widthIn(max = if (tab == Tab.Overview || tab == Tab.Activity) 1200.dp else 820.dp).fillMaxWidth().align(Alignment.CenterHorizontally)) { // Home's cards side by side on a tablet
             if (peerMode(core) && tab != Tab.Overview && tab != Tab.Connection && tab != Tab.General && tab != Tab.About) PeerPage(core, v, tab.name)
@@ -592,6 +603,7 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
                 Tab.Clipboard -> ClipboardPage(core, v)
                 Tab.Notifications -> NotificationsPage(core, v + resumed)
                 Tab.Files -> FilesPage(core, v)
+                Tab.Flick -> Unit // above
                 Tab.Rezume -> RezumePage(core, v)
                 Tab.Drop -> Unit // above
                 Tab.Activity -> ActivityPage(core, v)
@@ -1313,6 +1325,14 @@ private fun ScreenPage(core: Core, v: Int) {
         }
         if (!s.inputOn) MacRow(tr("Input is off"), tr("Input refused. Share screen › Receive input on {name}.", "name" to name))
     }
+    MacCard(tr("Gamepad")) {
+        @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
+        val r = core.remote
+        SwitchRow(tr("On-screen gamepad"), tr("Your Remote gamepad, with its layout and keys, over the computer’s screen"), r.overScreen, first = true) { r.setOverScreen(it) }
+        if (r.overScreen) MacRow(tr("Opacity")) {
+            MacSlider(r.overOpacity.toFloat(), 10f..100f, 17, { "${kotlin.math.round(it).toInt()}%" }) { r.setOverOpacity(kotlin.math.round(it).toInt()) }
+        }
+    }
     MacCard(tr("Stylus")) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         SwitchRow(tr("Pen"), tr("Pressure, tilt, eraser, side button. Palm rejection. Off: stylus as mouse.", "name" to name), core.store.flag("screen.pen", true), first = true) { s.setOpt("screen.pen", it) }
@@ -1757,6 +1777,15 @@ private fun NotificationsPage(core: Core, v: Int) {
     }
 }
 
+// ---- Flick ----
+
+@Composable
+private fun ColumnScope.FlickPage(core: Core, v: Int) {
+    @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
+    if (!Flick.linked(core)) { PageHead(tr("Flick"), tr("Drag a file or a photo off any side of the screen, to the computer.")); NotConnected(core, v, "files"); return }
+    FlickBody(core) // FlickPage.kt
+}
+
 // ---- Files ----
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -1780,7 +1809,6 @@ private fun FilesPage(core: Core, v: Int) {
         }
     }
 
-    FlickPhotos(core, name) // hold and flick (Flick.kt)
     MacCard(tr("Send to {name}", "name" to name)) {
         MacRow(tr("Send files"), tr("Saved to Downloads on {name}.", "name" to name), first = true, icon = Ico.files) { Primary(tr("Choose…")) { pick.launch("*/*") } }
         MacRow(tr("Copy files"), tr("Paste on {name} with ⌃⌥V", "name" to name), icon = Ico.clipboard) { Secondary(tr("Choose…")) { pickCopy.launch("*/*") } }
@@ -1818,7 +1846,10 @@ private fun FilesPage(core: Core, v: Int) {
     }
     MacCard(tr("From {name}", "name" to name)) {
         MacRow(tr("Drag across the screen edge"), tr("Saved to Downloads › TwinDesk"), first = true, icon = Ico.cursor)
-        if (core.pointer.allowed) SwitchRow(tr("Show files as they come in"), tr("Light at the edge, and the files coming out of it"), core.flickIn.on, icon = Ico.files) { core.store.setFlag("flick.in", it); core.changed() }
+        if (core.pointer.allowed) {
+            SwitchRow(tr("Show animations when files are flicked"), tr("Light and a wave over the screen, and the files coming out of it"), core.flickIn.on, icon = Ico.files) { core.store.setFlag("flick.in", it); core.changed() }
+            SwitchRow(tr("Show animations when dragging files"), tr("Only at the edge, where they come in"), core.flickIn.drags, icon = Ico.cursor) { core.store.setFlag("flick.drag", it); core.changed() }
+        }
         MacRow(tr("Copy on {name} with ⌃⌥C", "name" to name), tr("Paste or save here"), icon = Ico.clipboard)
         MacRow(tr("Drop on the phone window"), tr("Files dropped on its window on {name} save here", "name" to name), icon = Ico.display)
     }
@@ -2037,10 +2068,11 @@ private fun GeneralPage(core: Core, v: Int) {
     var dev by remember { mutableStateOf(core.store.deviceName) }
     // Settings in sections: the list first; only the open one's cards are built (and asked for what they show).
     var tab by rememberSaveable { mutableStateOf("") }
-    val sections = listOf(
+    val sections = listOfNotNull(
         SettingsSection("general", tr("General"), tr("Startup, device, pages, modules"), Ico.general, listOf(Color(0xFFAEAEB2), Color(0xFF636366))),
         SettingsSection("connections", tr("Connections"), tr("Reconnect, network, Bluetooth, Tailscale"), Ico.link, listOf(Color(0xFF5AC8FA), Color(0xFF0A84FF))),
         SettingsSection("permissions", tr("Permissions"), tr("What TwinDesk may use on this device"), Ico.shield, listOf(Color(0xFF5EE07A), Color(0xFF30B94D))),
+        if (core.host != null && core.pluginPages.offered.isNotEmpty()) SettingsSection("plugins", tr("Plugins"), tr("Which plugins show on this phone"), Ico.apps, listOf(Color(0xFFA48BFF), Color(0xFF7C5CFF))) else null,
         SettingsSection("unlock", tr("Unlock"), tr("Biometric unlock"), Ico.lock, listOf(Color(0xFFFFB340), Color(0xFFFF9500))),
         SettingsSection("security", tr("Security"), tr("Banking apps"), Ico.shield, listOf(Color(0xFFFF6961), Color(0xFFFF3B30))),
         SettingsSection("appearance", tr("Appearance"), tr("Theme, accent colour and language"), Ico.display, listOf(Color(0xFFBF5AF2), Color(0xFF5E5CE6))),
@@ -2080,6 +2112,14 @@ private fun GeneralPage(core: Core, v: Int) {
         }
         ModulesCard(core)
     }
+    // The plugins on the computer with a page for the phone (PluginPages.kt): on by themselves, each can go from here and come back.
+    if (tab == "plugins") {
+        MacCard(tr("Plugins")) {
+            @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
+            core.pluginPages.offered.forEachIndexed { i, p -> SwitchRow(p.title, p.desc, core.pluginPages.shown(p.id), first = i == 0, icon = p.icon) { core.pluginPages.setShown(p.id, it) } }
+            MacRow(tr("Added on {name}", "name" to name), tr("A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.", "name" to name))
+        }
+    }
     val pm = ctx.getSystemService(PowerManager::class.java)
     @Composable
     fun Setup(label: String, hint: String, done: Boolean, action: String, first: Boolean = false, onClick: () -> Unit) =
@@ -2117,6 +2157,7 @@ private fun GeneralPage(core: Core, v: Int) {
                 if (core.notifs.allowedButUnbound) core.notifs.requestRebind()
                 ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             } else MacRow(tr("Notification access"), tr("Requires the full version (from {name})", "name" to name))
+            if (xiaomi) MacRow(tr("Autostart"), tr("HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.")) { Secondary(tr("Open")) { openAutostart(ctx) } }
             Setup(tr("Battery optimization"), tr("Exempt from battery optimization", "name" to name), pm.isIgnoringBatteryOptimizations(ctx.packageName), tr("Allow")) {
                 @Suppress("BatteryLife")
                 ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
@@ -2399,6 +2440,7 @@ private fun AboutPage(core: Core, v: Int) {
         Logo(110)
         Text(tr("TwinDesk for Android"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = pal.text, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
         Text(tr("All your computers and phones as one desk"), color = pal.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+        Text(tr("by inukaasith"), color = pal.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
         Text(tr("Version {version}", "version" to BuildConfig.VERSION_NAME), color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 20.dp))
     }
     val ctx = LocalContext.current

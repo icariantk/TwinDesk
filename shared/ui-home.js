@@ -287,7 +287,8 @@
       const web = link('globe', tr('TwinDesk Web'), () => UI.go('web'));
       const c = card(tr('Share without connecting'), '', [qr, shelf, web]);
       return { el: c, paint(s) { // the first two are the Files plugin's, the last TwinDesk Web's: both off, no card
-        qr.hidden = shelf.hidden = UI.pageOff('files', s);
+        qr.hidden = UI.pageOff('files', s);
+        shelf.hidden = qr.hidden || !!(window.TdModules && TdModules.off.includes('fileshelf')); // a module of its own
         web.hidden = UI.pageOff('web', s);
         c.hidden = qr.hidden && web.hidden;
       } };

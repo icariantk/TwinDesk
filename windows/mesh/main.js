@@ -494,16 +494,19 @@ function start() {
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) require('electron').screen.on(ev, () => layoutSync.displaysChanged());
   kvm = new Kvm({ hub, layoutSync, helper, clip, fileDrop, fileRecv, dragRecv, settings, save: saveSettings, onChange: onKvmChange });
   // Flick (shared/flick.js, docs/flick.md): the animation where files leave or come in over an edge. It only listens until then.
-  flick = new (require('../../shared/flick.js').Flick)({ dragging: () => dragRecv.dragging, settings: () => settings, hub, takes: (id) => consent.get(id, 'files', 'in'), language: () => i18n.locale });
-  flick.still = async (b) => (await helper.request('screenStill', require('electron').screen.dipToScreenRect(null, b), 400)).image || ''; // for ours to bend (Still.cs)
-  kvm.onFlick = (e) => flick.cross(e);
-  kvm.onStrip = (m) => flick.strip(m, (side, at) => kvm.flickTo(side, at), (paths, to) => { const u = fileDrop.unit(to); if (u) u.send(paths); });
+  if (modulesAtStart.includes('edgeflick')) require('../../shared/flick-land.js').turnOff(); // General › Modules
+  else {
+    flick = new (require('../../shared/flick.js').Flick)({ dragging: () => dragRecv.dragging, settings: () => settings, hub, takes: (id) => consent.get(id, 'files', 'in'), language: () => i18n.locale });
+    flick.still = async (b) => (await helper.request('screenStill', require('electron').screen.dipToScreenRect(null, b), 400)).image || ''; // for ours to bend (Still.cs)
+    kvm.onFlick = (e) => flick.cross(e);
+    kvm.onStrip = (m) => flick.strip(m, (side, at) => kvm.flickTo(side, at), (paths, to) => { const u = fileDrop.unit(to); if (u) require('../../shared/flick-land.js').sendFlick(u, paths); });
+  }
   const shadow = new MeshShadow({ hub, kvm: () => kvm, sound: () => sound, mic: () => mic, settings: () => settings }).start(); // the graph beside today's routing, logs only (docs/mesh-graph.md, step 1)
   dbg = startDebug({ // Debug: any device of the mesh, from here or the code agent's MCP server (docs/debug.md)
     // The Android phones connected here: Debug answers for them (shared/phone-debug.js).
     phones: () => (phone ? phone.all : []).filter((u) => u.link.current && u.link.current.os === P.OS.ANDROID).map((u) => ({
       id: u.link.current.deviceId, name: u.link.current.name, info: u.phone.info || {},
-      adb: () => (u.bridge.serial && u.bridge.state === 'ready' ? { bin: u.bridge.adb.bin, serial: u.bridge.serial } : null),
+      adb: () => (u.bridge.rest.nudge(), u.bridge.serial && u.bridge.state === 'ready' ? { bin: u.bridge.adb.bin, serial: u.bridge.serial } : null),
       bridge: { state: u.bridge.state, message: u.bridge.message },
     })),
     app, hub, device, settings, save: saveSettings, kvm: () => kvm, shadow, helper, onChange: () => pushState(),
@@ -647,7 +650,7 @@ function start() {
   const liveFor = { recv: null, send: null }; // the device each progress notification is about
   fileRecv.onBatchProgress = (b) => {
     liveFor.recv = b.from || null;
-    if (Date.now() - b.at < 400) return; // small batches: only the "Pasted" / "Received" popup
+    if (!b.flick && Date.now() - b.at < 400) return; // small batches: only the "Pasted" / "Received" popup
     const part = b.total ? pct(b.got, b.total) : pct(b.done, b.count);
     const key = b.kind === 'paste'
       ? b.count === 1 ? 'Pasting {count} file from {name}' : 'Pasting {count} files from {name}'
@@ -658,10 +661,11 @@ function start() {
   };
   // Sending: Send files, drags and pastes other devices asked for, each named by the device it goes to.
   const sendProgress = (b, name = peerName()) => {
-    if (!(b.bytes > 5 * 1024 * 1024)) return;
+    if (!b.flick && !(b.bytes > 5 * 1024 * 1024)) return; // a flick: always
     const file = b.itemCount > 1 ? { key: '{count} items', vars: { count: b.itemCount } } : b.name;
     const label = b.itemCount > 1 ? t('{count} items', { count: b.itemCount }) : b.name;
     if (b.done) {
+      if (b.flick) live.send ||= 1;
       liveDone('send', b.ok ? t('Sent {file}', { file: label }) : t('Not everything arrived'), t(b.ok ? 'On {name}' : 'On {name}: some files didn’t make it', { name }));
       return progressPopup('away', { key: b.ok ? 'Sent {file} to {name}' : 'Not everything arrived on {name}', vars: { file, name } }, true);
     }
@@ -677,6 +681,7 @@ function start() {
   });
   fileRecv.onBatch = (b) => {
     if (filesRelay.done(b)) return; // a phone's batch for another device: passed on
+    if (b.flick) live.recv ||= 1; // said also when it was in at once
     liveDone('recv', b.files ? t(b.files === 1 ? 'Received {count} file' : 'Received {count} files', { count: b.files }) : t('Nothing arrived'), b.files ? t('From {name}', { name: fromName(b) }) : '');
     if (b.kind === 'send' && phonePhoto && phonePhoto.arrived(b.placed)) return; // photo: copied; scan: the PDF stays in received files
     if (Hooks.call('fileReceived', b)) return; // a plugin took it (ReZume's document: it opens)
@@ -773,7 +778,7 @@ function start() {
   // plugin turns on, shut down when it turns off. The Deck plugin (shared/plugins/deck) joins its Deck bus (deck).
   Hooks.serve('web', {
     make: () => {
-      if (!web) web = require('../web').setupWeb({ deck: (bus) => { deckWebBus = bus; Hooks.emit('deckWeb', bus); }, settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip,
+      if (!web) web = require('../web').setupWeb({ flick: () => flick, deck: (bus) => { deckWebBus = bus; Hooks.emit('deckWeb', bus); }, settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip,
         kvm: () => kvm, devctl: () => devctl });
       return web;
     },
@@ -1756,7 +1761,7 @@ function applyLocalApi() {
 // File Shelf (shared/file-shelf.js): the last files received, opened from the tray or Files › Recent.
 // view 'recent' (the tray, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
 function showFileShelf(o = {}) {
-  if (!fileRecv || !FilesGate.on) return;
+  if (!fileRecv || !FilesGate.on || modulesAtStart.includes('fileshelf')) return;
   fileShelf ||= new (require('../../shared/file-shelf.js').FileShelves)({ recent: () => (fileRecv && fileRecv.recent) || [], t,
     devices: () => (hub ? hub.peers().filter((d) => d.connected).map((d) => ({ id: d.id, name: d.name, os: d.os })) : []),
     send: (paths, id) => { const u = fileDrop.unit && fileDrop.unit(id); (u || fileDrop).send(paths); },
@@ -1769,7 +1774,7 @@ let shelfWatcher = null;
 function applyShelfWatch() {
   if (!helper || (!shelfWatcher && settings.files.shelf !== true)) return;
   shelfWatcher ||= require('../../shared/shelf-watch.js').shelfWatch({ helper: () => helper,
-    on: () => settings.files.shelf === true && FilesGate.on, open: (at) => showFileShelf({ view: 'shelf', at }) });
+    on: () => settings.files.shelf === true && FilesGate.on && !modulesAtStart.includes('fileshelf'), open: (at) => showFileShelf({ view: 'shelf', at }) });
   shelfWatcher.apply();
 }
 

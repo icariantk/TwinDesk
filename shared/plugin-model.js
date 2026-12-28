@@ -356,7 +356,7 @@
     let phone = null;
     if (raw.phone && typeof raw.phone === 'object') {
       if (!insidePath(raw.phone.html, /\.html$/) || !raw.phone.html.includes('/')) return bad('phone.html: an .html file in a folder of the plugin');
-      phone = { title: str(raw.phone.title, 40) || name, desc: str(raw.phone.desc, 200), html: raw.phone.html, uses: PHONE_USES.filter((u) => Array.isArray(raw.phone.uses) && raw.phone.uses.includes(u)) };
+      phone = { title: str(raw.phone.title, 40) || name, desc: str(raw.phone.desc, 200), html: raw.phone.html, uses: PHONE_USES.filter((u) => Array.isArray(raw.phone.uses) && raw.phone.uses.includes(u)), away: raw.phone.away === true, ...(raw.phone.scene === true ? { scene: true } : {}) };
     }
     return {
       ok: true,

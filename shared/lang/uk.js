@@ -3,6 +3,8 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["uk"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Allow this device to open apps": "Дозволити цьому пристрою відкривати додатки",
+  "Opens this computer’s apps there, each in a window of its own. Needs control.": "Відкриває там додатки цього комп’ютера, кожен у власному вікні. Потрібне керування.",
   "Key presets": "Набори клавіш",
   "Customize modifier keys, shortcuts and actions": "Налаштування клавіш-модифікаторів, комбінацій клавіш та дій",
   "Works with every computer that types here. Keys are named as on {name}.": "Працює з будь-яким комп’ютером, на якому можна друкувати. Клавіші мають такі ж назви, як і на клавіатурі {name}.",
@@ -4865,7 +4867,7 @@
   "Sending": "Надсилання",
   "Receiving": "Отримання",
   "From your phone": "З телефона",
-  "In TwinDesk on the phone, open Files, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.": "У TwinDesk на телефоні відкрийте «Файли», утримуйте фото й змахніть його за будь-який край екрана. Тут воно з’явиться з протилежного боку.",
+  "Flick": "Flick",
   "Flick (file drags)": "Flick (перетягування файлів)",
   "Animation is off": "Анімацію вимкнено",
   "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures": "Змінювати анімацію під час перетягування чи кидання файлів на інший пристрій, з їхніми назвами й мініатюрами",
@@ -5027,4 +5029,18 @@
   "It’s paired. TwinDesk reads its notifications from here on.": "Сполучено. Відтепер TwinDesk читає його сповіщення.",
   "Everything goes through the TwinDesk app.": "Усе йде через застосунок TwinDesk.",
   "It connects when the iPhone is near.": "Підключається, коли iPhone поруч.",
+  "Keep ADB connected": "Не від’єднувати ADB",
+  "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "Якщо вимкнено: через Wi-Fi ADB від’єднується після хвилини без використання і під’єднується знову, коли потрібен. Текст, скопійований на телефоні, тоді надходить лише з TwinDesk на ньому.",
+  "Connect a device, then set where it sits on the {page} page.": "Під’єднайте пристрій, а потім укажіть його місце на сторінці «{page}».",
+  "Throw at the edge where the device is. Change where it sits on the {page} page.": "Кидайте до того краю, де розташований пристрій. Його місце змінюється на сторінці «{page}».",
+  "Drag animation": "Анімація перетягування",
+  "Drop flicked files into what’s open": "Поміщати кинуті файли в те, що відкрито",
+  "Edge only": "Лише край",
+  "Flick animation": "Анімація Flick",
+  "In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.": "У TwinDesk на телефоні відкрийте Flick і перетягніть фото за будь-який край екрана. Тут воно з’явиться з протилежного боку.",
+  "Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads": "У папку або програму, що тут попереду. У програму вони вставляються через буфер обміну. Вимкнено: потрапляють у «Завантаження»",
+  "Only at the edge, as a file goes over. Dragged back, nothing shows": "Лише біля краю, коли файл переходить. Якщо повернути його, нічого не показується",
+  "Where your devices are": "Де розташовані ваші пристрої",
+  "Show animations when dragging files": "Показувати анімацію під час перетягування файлів",
+  "by inukaasith": "автор: inukaasith",
 });

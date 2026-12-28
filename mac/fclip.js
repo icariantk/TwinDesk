@@ -269,4 +269,4 @@ class FileClip extends EventEmitter {
 }
 
 
-module.exports = { FileClip };
+module.exports = { FileClip, finderFolder };

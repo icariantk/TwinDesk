@@ -30,6 +30,7 @@ class TwinService : Service() {
         // Closed (Exit, or for a banking app) and Android started the service again by itself:
         // no "Ready to connect", it stops at once. Opening TwinDesk (Core.wake) clears this.
         if (closed(core)) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+        if (!closed(core)) core.notifs.requestRebindSoon()
         core.widgets.changed() // back after Android ended the process: the home screen has a picture of before
     }
 
@@ -100,6 +101,7 @@ class NotifListener : NotificationListenerService() {
     override fun onListenerConnected() {
         running = this
         runCatching { Core.get(this).nowPlaying.retry() }
+        runCatching { Core.get(this).info.sendInfo(false) } // nothing when it said so already
         runCatching { Core.get(this).changed() }
     }
 }
@@ -220,6 +222,15 @@ class ClipTile : TileService() {
             @Suppress("DEPRECATION")
             startActivityAndCollapse(i)
         }
+    }
+}
+
+// Quick Settings: straight to Files, to send or flick one.
+class FilesTile : TileService() {
+    override fun onClick() {
+        val i = Intent(this, MainActivity::class.java).putExtra("tab", "Files").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (android.os.Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(android.app.PendingIntent.getActivity(this, 3, i, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
+        else @Suppress("DEPRECATION") startActivityAndCollapse(i)
     }
 }
 

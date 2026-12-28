@@ -3,6 +3,8 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["si"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Allow this device to open apps": "මෙම උපාංගයට apps විවෘත කිරීමට ඉඩ දෙන්න",
+  "Opens this computer’s apps there, each in a window of its own. Needs control.": "මෙම පරිගණකයේ apps එහි විවෘත කරයි, එක් එක් app එක එහිම කවුළුවක. පාලනය අවශ්‍යයි.",
   "Key presets": "යතුරු පෙරසැකසුම්",
   "Customize modifier keys, shortcuts and actions": "Modifier keys, shortcuts සහ ක්‍රියා අභිරුචිකරණය කරන්න",
   "Works with every computer that types here. Keys are named as on {name}.": "මෙහි ටයිප් කරන සෑම පරිගණකයකම ක්‍රියා කරයි. යතුරු {name} මත ඇති පරිදි නම් කර ඇත.",
@@ -4865,7 +4867,7 @@
   "Sending": "යැවීම",
   "Receiving": "ලැබීම",
   "From your phone": "ඔබේ දුරකථනයෙන්",
-  "In TwinDesk on the phone, open Files, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.": "දුරකථනයේ TwinDesk හි ගොනු විවෘත කර, ඡායාරූපයක් අල්ලාගෙන තිරයේ ඕනෑම පැත්තකින් පිටතට විසි කරන්න. එය මෙහි විරුද්ධ පැත්තෙන් පැමිණේ.",
+  "Flick": "Flick",
   "Flick (file drags)": "Flick (ගොනු ඇදීම)",
   "Animation is off": "සජීවිකරණය අක්‍රියයි",
   "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures": "ගොනු වෙනත් උපාංගයකට අදින විට හෝ විසි කරන විට පෙන්වන සජීවිකරණය, ඒවායේ නම් සහ කුඩා පින්තූර සමඟ වෙනස් කිරීම",
@@ -5027,4 +5029,18 @@
   "It’s paired. TwinDesk reads its notifications from here on.": "එය pair වී ඇත. මෙතැන් සිට TwinDesk එහි notifications කියවයි.",
   "Everything goes through the TwinDesk app.": "සියල්ල TwinDesk යෙදුම හරහා යයි.",
   "It connects when the iPhone is near.": "iPhone එක ළඟ ඇති විට එය සම්බන්ධ වේ.",
+  "Keep ADB connected": "ADB සම්බන්ධව තබන්න",
+  "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "අක්‍රිය විට: Wi-Fi හරහා, විනාඩියක් භාවිත නොකළ පසු ADB විසන්ධි වී අවශ්‍ය විට නැවත සම්බන්ධ වේ. එවිට දුරකථනයේ පිටපත් කළ පෙළ පැමිණෙන්නේ එහි ඇති TwinDesk වෙතින් පමණි.",
+  "Connect a device, then set where it sits on the {page} page.": "උපාංගයක් සම්බන්ධ කර, එය තිබෙන තැන {page} පිටුවේ සකසන්න.",
+  "Throw at the edge where the device is. Change where it sits on the {page} page.": "උපාංගය ඇති දාරයට විසි කරන්න. එය තිබෙන තැන {page} පිටුවේ වෙනස් කරන්න.",
+  "Drag animation": "ඇදීමේ සජීවිකරණය",
+  "Drop flicked files into what’s open": "විසි කළ ගොනු විවෘතව ඇති දේට දමන්න",
+  "Edge only": "දාරය පමණි",
+  "Flick animation": "Flick සජීවිකරණය",
+  "In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.": "දුරකථනයේ TwinDesk හි Flick විවෘත කර, ඡායාරූපයක් තිරයේ ඕනෑම පැත්තකින් පිටතට අදින්න. එය මෙහි විරුද්ධ පැත්තෙන් පැමිණේ.",
+  "Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads": "මෙහි ඉදිරියෙන් ඇති ෆෝල්ඩරයට හෝ යෙදුමට. යෙදුමකට ඒවා පසුරු පුවරුව හරහා අලවනු ලැබේ. අක්‍රිය: ඒවා බාගැනීම් වෙත යයි",
+  "Only at the edge, as a file goes over. Dragged back, nothing shows": "ගොනුවක් මාරු වන විට දාරයේ පමණි. ආපසු ඇදගත් විට කිසිවක් නොපෙන්වයි",
+  "Where your devices are": "ඔබගේ උපාංග තිබෙන තැන්",
+  "Show animations when dragging files": "ගොනු අදින විට සජීවිකරණ පෙන්වන්න",
+  "by inukaasith": "inukaasith විසින්",
 });
