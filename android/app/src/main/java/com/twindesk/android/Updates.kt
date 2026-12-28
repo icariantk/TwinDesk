@@ -240,6 +240,10 @@ class Updates(private val core: Core) {
             return Version(nums, pre)
         }
 
+        // The computers' TwinDesk of this fork is upstream's version with its own number after it (3.6.3-fork.1:
+        // shared/fork.js), not a version before it: held against the app's as 3.6.3.
+        fun plain(v: String) = v.trim().replace(Regex("""^(v?\d+\.\d+\.\d+)-fork\.\d+$"""), "$1")
+
         // > 0 when a is newer than b. A pre-release is older than the same version without one, and
         // its parts compare one by one: numbers as numbers (beta.10 after beta.2), a number before
         // a word, the shorter list first (alpha before alpha.1).
