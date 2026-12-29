@@ -268,7 +268,8 @@ function start() {
   device = loadDevice();
   settings = loadSettings(store); // settings.json and the mesh's own in multi.json (settings.js)
   modulesAtStart = require('../../shared/modules.js').normalize(settings.modules).off.filter((id) => id !== 'multi'); // the window's scripts are fixed at load
-  require('../../shared/inputlane.js').setLaneProtocol(settings.app.inputProtocol); // General › Advanced, before any lane binds
+  require('../../shared/ports.js').use(settings.app); // General › Advanced: the TCP and UDP ports, before anything listens
+  require('../../shared/inputlane.js').setLaneProtocol(require('../../shared/ports.js').one() ? 'tcp' : settings.app.inputProtocol); // General › Advanced, before any lane binds
   hideShares(); // before the first window
   // Quiet links (#143): an idle session stops pinging every second; General › Advanced › Keep pinging.
   require('../../shared/quiet.js').use(() => !!(settings && settings.app && settings.app.keepPinging === true));
@@ -535,6 +536,9 @@ function start() {
   new PeerLogs({ bus: hub.bus, nameOf: (id) => { const s = hub.sessions.get(id); return s ? s.displayName() : id; }, dir: () => require('../../shared/applog.js').dir(), share: () => settings.mesh.shareLogs !== false, collect: () => settings.mesh.collectLogs !== false }).start(); // the other devices' logs, copied here (docs/peer-logs.md)
   require('../../shared/applog.js').linkStats(() => kvm.linkSample()); // the link's line in the log every 30 s
   hud = new Hud(() => settings);
+  hud.keep = () => hub._connectedIds().length > 0;
+  hub.on('peerAdded', () => hud.warm());
+  hub.on('peerRemoved', () => hud.idle());
   // Cursor sharing switched on/off (hotkey double-tap, tray, or the other computer): the big card.
   // ble: Over Bluetooth was switched (kvm.setShared through Bluetooth).
   kvm.onLinked = (on, here, ble) => {
@@ -941,7 +945,7 @@ function start() {
     get proximityLock() { return proximityLock; },
     get phoneState() { return phoneState; },
     get net() { return net; }, get ancs() { return ancs; }, tellBond, deviceName: () => device.name, applyNet, joinHotspot, applyMesh: () => autoJoin && autoJoin.schedule(),
-    checkFirewall, fixFirewall, setStartup, onApp: () => { hideShares(); updateTray(); applyLocalApi(); }, onMenu: () => { if (shellMenu) shellMenu.apply(); if (explorer) explorer.apply(); }, onLanguage: changeLanguage, onLook: () => { Look.applyTheme(nativeTheme, settings.ui.theme); applyTray(); } });
+    checkFirewall, fixFirewall, setStartup, onApp: () => { hideShares(); updateTray(); applyLocalApi(); }, onMenu: () => { if (shellMenu) shellMenu.apply(); if (explorer) explorer.apply(); }, onLanguage: changeLanguage, onLook: () => { applyLogo(); Look.applyTheme(nativeTheme, settings.ui.theme); applyTray(); } });
   Look.applyTheme(nativeTheme, settings.ui.theme);
   // Two-way switches per pair (shared/pairsync-mesh.js): every device's pair on its own session; the
   // settings hold the pair of the device the pages show (no ReZume or Remote here).
@@ -1980,6 +1984,7 @@ function buildState() {
     ui: settings.ui,
     look: Look.view(settings.ui, systemPreferences),
     app: settings.app,
+    ports: require('../../shared/ports.js').now(), // the ones this run uses (General › Advanced)
     proximityLockSupported: proximityLock?.supported === true,
     phoneState: phoneState ? phoneState.view() : [],
     engines: enginesView(),
@@ -2102,6 +2107,11 @@ function statusLine(s) {
 
 // The main window exists only while it's open: closing it (to the tray) frees its page, about
 // 50-100 MB; opening it again makes it anew (showMain).
+// The window's and the taskbar's: General › Appearance › Logo.
+// The taskbar: the mark without a box, each size of it (shared/icon/make-icon.py), unless another logo is picked.
+function windowIcon() { return Look.logoFile(path.join(__dirname, '..', 'assets'), settings.ui.logo) || path.join(__dirname, '..', 'assets', 'window.ico'); }
+function applyLogo() { if (mainWin && !mainWin.isDestroyed()) mainWin.setIcon(windowIcon()); }
+
 function createMainWindow(tab) {
   if (quitting) return;
   startupSeen = null; // General › Start at login as it is now (getStartup)
@@ -2114,8 +2124,8 @@ function createMainWindow(tab) {
     minWidth: 720,
     minHeight: 480,
     title: 'TwinDesk',
-    icon: path.join(__dirname, '..', 'assets', 'icon.png'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#2b2b2e' : '#e9e9ee',
+    icon: windowIcon(),
+    backgroundColor: Look.ground(settings.ui, nativeTheme.shouldUseDarkColors),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload-app.js'),
@@ -2124,21 +2134,22 @@ function createMainWindow(tab) {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), plugins: plugins ? plugins.pageQuery() : '', off: modulesAtStart.join(','), ...(plugins && plugins.query()) } });
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), accent: Look.view(settings.ui, systemPreferences).color, plugins: plugins ? plugins.pageQuery() : '', off: modulesAtStart.join(','), ...(plugins && plugins.query()) } });
   const win = mainWin;
+  if (tab) win.webContents.once('did-finish-load', () => { if (!win.isDestroyed()) win.webContents.send('go', tab); });
+  win.on('close', () => saveBounds());
+  win.on('closed', () => { if (mainWin === win) mainWin = null; });
+  // As soon as its page is there, before the page's scripts have run: the first thing it paints is TwinDesk's icon
+  // (shared/boot.css), over which the rest loads.
   let shown = false;
   const show = () => {
     if (shown || win.isDestroyed()) return;
     shown = true;
-    if (tab) win.webContents.send('go', tab);
     win.show();
     win.focus();
   };
-  win.once('ready-to-show', show);
-  // Hidden-window painting can stall; a loaded page can already be shown on our background.
+  win.webContents.once('did-navigate', show);
   win.webContents.once('did-finish-load', show);
-  win.on('close', () => saveBounds());
-  win.on('closed', () => { if (mainWin === win) mainWin = null; });
 }
 
 // A new language restarts TwinDesk: every window then loads English and that language only

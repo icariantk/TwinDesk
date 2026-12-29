@@ -6,8 +6,10 @@
 const { BrowserWindow, ipcMain, session, desktopCapturer } = require('electron');
 const path = require('path');
 const P = require('../shared/protocol.js');
+const OnePort = require('../shared/oneport.js');
 const { Routes } = require('../shared/sound-route.js');
 const Extras = require('../shared/sound-extras.js');
+const Idle = require('../shared/idlewindow.js');
 const syscap = require('./syscapture');
 
 let capNames = 0;
@@ -39,7 +41,7 @@ class Sound {
     this.extras = Extras.feed({ win: () => this.win && !this.win.isDestroyed() && this.win.webContents, send: (m) => this._toWin(m) }); // a plugin's player, sent with it
     this.lastApply = '';      // the last apply() decision logged
     link.on('welcome', () => { this._log('with', this._who()); this.macAccepts = false; this.apply(); this._syncAudioSticky(); this.routes.hello(); }); // our speakers, said at once (the mixer lists them before any sound)
-    link.on('closed', (v) => { this._log('left', (v && v.name) || this._who()); this.macAccepts = false; this._stopSend(false); this._toWin({ t: 'stop-all' }); this.routes.reset(); this.saidSync = null; this._syncAudioSticky(); });
+    link.on('closed', (v) => { this._log('left', (v && v.name) || this._who()); this.macAccepts = false; this._stopSend(false); this._toWin({ t: 'stop-all' }); this.routes.reset(); this.saidSync = null; this._syncAudioSticky(); this._idle(); });
     link.on(T.AUDIO_POLICY, (m) => {
       const accept = m.accept === true;
       this._log('policy from', this._who(), 'accept', accept);
@@ -177,7 +179,7 @@ class Sound {
   // A phone on the USB cable: WebRTC through the relay (wired.js), else null.
   _ice() {
     const c = this.link.hosting && this.link.server && this.link.server.current;
-    return (c && c.ice) || null;
+    return (c && c.ice) || OnePort.of(this.link);
   }
 
   _toWin(m) {
@@ -189,9 +191,15 @@ class Sound {
     else this.queue.push(m);
   }
 
+  // The device left: the window goes unless it is back by then. While it's connected the window stays, as it
+  // follows this computer's speakers (routes.duplicateSend).
+  _idle() {
+    Idle.soon(this, () => !!this.sending || this.status.receiving || this.link.status.state === 'connected', () => { this.ready = false; this.queue = []; });
+  }
+
   _create() {
     this.ready = false;
-    this.win = new BrowserWindow({
+    const win = this.win = new BrowserWindow({
       show: false,
       webPreferences: {
         preload: path.join(__dirname, 'preload-sound.js'),
@@ -203,7 +211,7 @@ class Sound {
       },
     });
     this.win.loadFile(path.join(__dirname, 'sound.html'));
-    this.win.on('closed', () => { this.win = null; this.ready = false; });
+    win.on('closed', () => { if (this.win === win) { this.win = null; this.ready = false; } });
   }
 
   view() {

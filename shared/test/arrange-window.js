@@ -188,7 +188,7 @@ async function run() {
   await drag(row(far), row('overview'), 0.1);
   await shot('4-android');
   await click('.arrange-kinds button', 'Android TV');
-  assert.ok(await js(`!document.querySelector('${row('mirror')}') && !!document.querySelector('${row('files')}')`), 'only what a TV has');
+  assert.ok(await js(`!document.querySelector('${row('clipboard')}') && !!document.querySelector('${row('mirror')}') && !!document.querySelector('${row('files')}')`), 'only what a TV has');
   await click('.arrange-kinds button', 'Web');
   assert.ok(await js(`!!document.querySelector('${row('wd-overview')}') && !document.querySelector('${row('mirror')}')`));
   await drag(row('wd-files'), row('wd-overview'), 0.1);

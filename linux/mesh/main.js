@@ -12,7 +12,7 @@
 // Extend (a virtual monitor from Mutter on Wayland, a spare output on X11).
 const { lanType } = require('../../shared/lantype.js'); // Wi-Fi or Ethernet for Overview (#140)
 const FolderMenu = require('../../shared/foldermenu.js'); // the file manager's Share this folder
-const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification, shell, systemPreferences } = require('electron');
 require('../../shared/wallpaper.js').install(); // Home's This computer card: the desktop picture, small
 const { Updates } = require('../../shared/updates.js');
 const { aboutInfo } = require('../../shared/about.js');
@@ -63,6 +63,7 @@ const Kvm = require('./kvm');
 const { AutoJoin } = require('./autojoin');
 const LayoutSync = require('./layout-sync'); // the mesh's shared layout (docs/mesh.md)
 const Hud = require('../hud');
+const IdleWindow = require('../../shared/idlewindow.js');
 const Sound = require('../sound');
 const FileDrop = require('../filedrop');
 const FileRecv = require('../filerecv');
@@ -240,7 +241,8 @@ function start() {
   device = loadDevice();
   settings = loadSettings(store); // settings.json and the mesh's own in multi.json (settings.js)
   modulesAtStart = require('../../shared/modules.js').normalize(settings.modules).off.filter((id) => id !== 'multi'); // the window's scripts are fixed at load
-  require('../../shared/inputlane.js').setLaneProtocol(settings.app.inputProtocol); // General › Advanced, before any lane binds
+  require('../../shared/ports.js').use(settings.app); // General › Advanced: the TCP and UDP ports, before anything listens
+  require('../../shared/inputlane.js').setLaneProtocol(require('../../shared/ports.js').one() ? 'tcp' : settings.app.inputProtocol); // General › Advanced, before any lane binds
   // Quiet links (#143): an idle session stops pinging every second; General › Advanced › Keep pinging.
   require('../../shared/quiet.js').use(() => !!(settings && settings.app && settings.app.keepPinging === true));
   require('../../shared/tailnet.js').use(() => !(settings && settings.net && settings.net.tailscale === false)); // General › Tailscale (#161)
@@ -407,6 +409,9 @@ function start() {
   helper = new Helper(() => system.inputBlocker(session));
   if (require('../../shared/edition.js').fullKvm()) require('../fullkvm/manager.js').attach({ helper, hub, name: () => device.name, settings: () => settings, save: saveSettings, may: (id, cls) => (cls === 'phone' ? true : !!mgr && mgr.mayUnlock(id)) }); // phones: only directly connected; computers: mesh managers it accepted for Unlock (shared/mesh-mgr.js) // the Full KVM build: its tab and service (docs/full-kvm.md)
   hud = new Hud(() => settings);
+  hud.keep = () => hub._connectedIds().length > 0;
+  hub.on('peerAdded', () => hud.warm());
+  hub.on('peerRemoved', () => hud.idle());
   // Files from every device, each on its own link: the computer driving this one isn't selected here
   // (shared/files-mesh.js). fileRecv and dragRecv are the set's single-receiver API.
   // A phone's Send to another computer of the mesh: taken here and passed on (shared/files-relay.js).
@@ -467,7 +472,9 @@ function start() {
   // Flick (shared/flick.js, docs/flick.md): the animation where files leave or come in over an edge. It only listens until then.
   if (modulesAtStart.includes('edgeflick')) require('../../shared/flick-land.js').turnOff(); // General › Modules
   else {
-    flick = new (require('../../shared/flick.js').Flick)({ dragging: () => dragRecv.dragging, settings: () => settings, hub, takes: (id) => consent.get(id, 'files', 'in'), language: () => i18n.locale, why: () => (process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland' ? 'Wayland doesn’t let an app draw at the edge of the screen' : helper.composited === false ? 'This desktop can’t draw see-through windows' : '') });
+    const flickLayer = process.env.WAYLAND_DISPLAY ? require('../flick-layer.js') : null;
+    if (flickLayer) setTimeout(() => flickLayer.check().then(pushState), 3000).unref(); // it starts GTK: once the window is up
+    flick = new (require('../../shared/flick.js').Flick)({ dragging: () => dragRecv.dragging, settings: () => settings, hub, takes: (id) => consent.get(id, 'files', 'in'), language: () => i18n.locale, layer: () => (flickLayer && flickLayer.able ? new flickLayer.FlickLayer() : null), why: () => (flickLayer && flickLayer.able ? '' : process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland' ? 'Wayland doesn’t let an app draw at the edge of the screen' : helper.composited === false ? 'This desktop can’t draw see-through windows' : '') });
     kvm.onFlick = (e) => flick.cross(e);
     kvm.onStrip = (m) => flick.strip(m, (side, at) => kvm.flickTo(side, at), (paths, to) => { const u = fileDrop.unit(to); if (u) require('../../shared/flick-land.js').sendFlick(u, paths); });
   }
@@ -898,7 +905,7 @@ function start() {
     get proximityLock() { return proximityLock; },
     get phoneState() { return phoneState; },
     get net() { return net; }, get wifi() { return wifi; }, get ancs() { return ancs; }, tellBond, deviceName: () => device.name, applyNet, joinHotspot, openBluetoothSettings,
-    checkFirewall, fixFirewall, fixInput, leaveInputGroup, removeInput, setStartup, onApp: () => { updateTray(buildState()); applyLocalApi(); }, onLanguage: changeLanguage, onLook: () => { theme.setPref(settings.ui.theme); if (tray) tray.setImage(trayIcon()); } });
+    checkFirewall, fixFirewall, fixInput, leaveInputGroup, removeInput, setStartup, onApp: () => { updateTray(buildState()); applyLocalApi(); }, onLanguage: changeLanguage, onLook: () => { applyLogo(); theme.setPref(settings.ui.theme); if (tray) tray.setImage(trayIcon()); } });
   // Two-way switches per pair (shared/pairsync-mesh.js): every device's pair on its own session; the
   // settings hold the pair of the device the pages show (no ReZume or Remote here).
   {
@@ -1905,6 +1912,7 @@ function buildState() {
     ui: settings.ui,
     look: Look.view(settings.ui, null), // Linux has no system accent colour to read
     app: settings.app,
+    ports: require('../../shared/ports.js').now(), // the ones this run uses (General › Advanced)
     proximityLockSupported: proximityLock?.supported === true,
     phoneState: phoneState ? phoneState.view() : [],
     engines: enginesView(),
@@ -1965,10 +1973,16 @@ function onKvmChange() {
 
 // ---- firewall, open at login ----
 
+// ufw was fixed, and for the ports in use now.
+function fixedFor() {
+  const f = store.read('firewall.json', {});
+  return !!f.fixed && (f.ports || '47800/47801') === system.portsKey();
+}
+
 async function checkFirewall() {
   fw = { ...fw, checking: true };
   pushState();
-  fw = { ...(await system.checkFirewall(!!store.read('firewall.json', {}).fixed)), checking: false };
+  fw = { ...(await system.checkFirewall(fixedFor())), checking: false };
   pushState();
 }
 
@@ -1977,7 +1991,7 @@ async function fixFirewall() {
   pushState();
   try {
     await system.fixFirewall(fw.tool);
-    if (fw.tool === 'ufw') store.write('firewall.json', { fixed: true });
+    if (fw.tool === 'ufw') store.write('firewall.json', { fixed: true, ports: system.portsKey() });
     fw = { ...(await system.checkFirewall(true)), checking: false };
   } catch (e) {
     fw = { ...fw, checking: false, message: 'Not fixed: ' + e.message };
@@ -2041,6 +2055,10 @@ function statusLine(s) {
 
 // ---- windows and tray ----
 
+// The window's and the taskbar's: General › Appearance › Logo.
+function windowIcon() { return Look.logoFile(path.join(__dirname, '..', 'assets'), settings.ui.logo) || path.join(__dirname, '..', 'assets', 'icon.png'); }
+function applyLogo() { if (mainWin && !mainWin.isDestroyed()) mainWin.setIcon(windowIcon()); }
+
 function createMainWindow() {
   const b = settings.windows.main || {};
   mainWin = new BrowserWindow({
@@ -2051,8 +2069,8 @@ function createMainWindow() {
     minWidth: 720,
     minHeight: 480,
     title: 'TwinDesk',
-    icon: path.join(__dirname, '..', 'assets', 'icon.png'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#2b2b2e' : '#e9e9ee',
+    icon: windowIcon(),
+    backgroundColor: Look.ground(settings.ui, nativeTheme.shouldUseDarkColors),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload-app.js'),
@@ -2061,17 +2079,8 @@ function createMainWindow() {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), plugins: plugins ? plugins.pageQuery() : '', off: modulesAtStart.join(','), ...(plugins && plugins.query()) } });
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), accent: Look.view(settings.ui, systemPreferences).color, plugins: plugins ? plugins.pageQuery() : '', off: modulesAtStart.join(','), ...(plugins && plugins.query()) } });
   const win = mainWin;
-  let shown = false;
-  const show = () => {
-    if (shown || win.isDestroyed()) return;
-    shown = true;
-    if (!startHidden) win.show();
-  };
-  win.once('ready-to-show', show);
-  // Match the ordinary window's fallback without revealing a start-to-tray launch.
-  win.webContents.once('did-finish-load', show);
   for (const ev of ['show', 'hide', 'minimize', 'restore']) mainWin.on(ev, () => applyBle()); // Bluetooth looks only while it's open
   mainWin.on('show', () => lookForPhones());
   mainWin.on('close', (e) => {
@@ -2081,6 +2090,16 @@ function createMainWindow() {
       mainWin.hide();
     }
   });
+  // As soon as its page is there, before the page's scripts have run: the first thing it paints is TwinDesk's icon
+  // (shared/boot.css), over which the rest loads.
+  let shown = false;
+  const show = () => {
+    if (shown || win.isDestroyed()) return;
+    shown = true;
+    if (!startHidden) win.show();
+  };
+  win.webContents.once('did-navigate', show);
+  win.webContents.once('did-finish-load', show);
 }
 
 // A new language restarts TwinDesk: every window then loads English and that language only
@@ -2337,3 +2356,4 @@ app.on('before-quit', () => {
 
 // Closing the main window only hides it while there is a tray; the app lives there until Quit.
 app.on('window-all-closed', () => { if (!tray) app.quit(); });
+IdleWindow.allowed = () => !!tray; // no tray: the last hidden window going would quit the app

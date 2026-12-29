@@ -62,7 +62,7 @@ async function testMode(mode) {
   // opens the settings window in the saved language, as startup does.
   const reload = vm.createContext({ app: { relaunch() {}, quit: () => win.loadFile(path.join(dir, 'control.html'), { query: { language: settings.ui.language } }) } });
   require(path.join(dir, 'ipc')).setupIpc({ settings, state, pushState: push,
-    onLanguage: () => vm.runInContext('"use strict";\n' + reloadCode + '\nchangeLanguage();', reload),
+    onLanguage: () => vm.runInContext('(function () { "use strict";\n' + reloadCode + '\nchangeLanguage(); })();', reload),
     phone: { assetsView: () => ({ apps: [], wallpaper: '' }) },
     server: Object.assign(new (require('events').EventEmitter)(), { current: null, server: { current: null } }), // #76's Connect by address
     hub: () => ({ act() {} }),

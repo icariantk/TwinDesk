@@ -67,6 +67,10 @@ assert.strictEqual(I18n.resolveLanguage('', 'fan'), 'en', 'fan is not Persian');
 assert.strictEqual(I18n.resolveLanguage('fa', 'en-US'), 'fa');
 assert.strictEqual(I18n.isRtl('fa'), true);
 assert.strictEqual(I18n.create('fa').dir, 'rtl');
+for (const system of ['ko', 'ko-KR', 'ko_KR', 'ko-KP']) assert.strictEqual(I18n.resolveLanguage('', system), 'ko', `${system} selects Korean`);
+assert.strictEqual(I18n.resolveLanguage('', 'kok'), 'en', 'kok (Konkani) is not Korean');
+assert.strictEqual(I18n.resolveLanguage('ko', 'en-US'), 'ko');
+assert.strictEqual(I18n.isRtl('ko'), false);
 assert.strictEqual(I18n.create('en').dir, 'ltr');
 
 const catalogs = { en: { hello: 'Hello {name}', missing: 'English fallback', empty: 'English empty' }, 'zh-CN': { hello: '你好，{name}', empty: '' } };
@@ -104,10 +108,10 @@ for (const locale of I18n.LANGUAGES.filter((l) => l !== 'en')) {
   const catalog = require(`../lang/${locale}.js`);
   const extraKeys = Object.keys(catalog).filter((key) => !Object.hasOwn(en, key));
   // en.js lists every text: one another language translates but en.js lacks is English in all the others.
-  // French, Arabic and Persian came whole from upstream, with texts en.js there doesn't list either.
-  if (!['fr', 'ar', 'fa'].includes(locale)) assert.deepStrictEqual(extraKeys, [], `${locale} has no keys missing from en.js`);
+  // French, Arabic, Persian and Korean came whole from upstream, with texts en.js there doesn't list either.
+  if (!['fr', 'ar', 'fa', 'ko'].includes(locale)) assert.deepStrictEqual(extraKeys, [], `${locale} has no keys missing from en.js`);
   for (const [key, text] of Object.entries(en)) {
-    if (['ar', 'fa'].includes(locale) && !Object.hasOwn(catalog, key)) continue; // came whole from upstream: our own features' texts are English there
+    if (['ar', 'fa', 'ko'].includes(locale) && !Object.hasOwn(catalog, key)) continue; // came whole from upstream: our own features' texts are English there
     assert.ok(typeof catalog[key] === 'string' && catalog[key].trim(), `${locale} translation for ${key}`);
     assert.deepStrictEqual(placeholders(catalog[key]), placeholders(text), `${locale} placeholders for ${key}`);
   }

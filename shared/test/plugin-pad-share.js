@@ -116,7 +116,7 @@ function windowTest() {
   const tab = tabs.find((d) => d.id === 'controller');
   assert.ok(tab && typeof ctx.UI.padCard === 'function');
   assert.strictEqual(tab.title, 'Controller');
-  assert.strictEqual(tab.icon, 'gamepad');
+  assert.strictEqual(tab.icon, 'pad');
   assert.strictEqual(JSON.stringify(placed['pad-share']), '["controller"]', 'it lights up there when turned on or off');
   const st = (pads, more = {}) => ({ peers: [], plugins: { state: pads ? { 'pad-share': pads } : {} }, ...more });
   assert.strictEqual(tab.hidden(st(null)), true, 'the plugin off: no page');

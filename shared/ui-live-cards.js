@@ -114,10 +114,10 @@
         there && { name: tr('{count} open there', { count: there }), acts: [open('apps')] }];
     })],
     ['pad', 'Controller', 'Shows while a controller plays here', ['computer', ...PHONES], () => has('controller') || has('remote'), () => lines('Controller', has('remote') ? 'remote' : 'controller', (s) => {
-      const phone = !!(s.remote && s.remote.pad && s.remote.pad.live);
+      const phone = !!(s.remote && s.remote.pad && s.remote.pad.used);
       const pads = of(s, 'pad-share');
       const from = pads.playing && ((pads.devices || []).find((d) => d.id === pads.playing) || {}).name;
-      return phone || pads.playing ? [{ name: tr('In use'), hint: tr('From {name}', { name: (!phone && from) || them(s) }), acts: [open(phone && has('remote') ? 'remote' : 'controller')] }] : [];
+      return phone || (pads.playing && pads.used) ? [{ name: tr('In use'), hint: tr('From {name}', { name: (!phone && from) || them(s) }), acts: [open(phone && has('remote') ? 'remote' : 'controller')] }] : [];
     })],
     ['messages', 'Messages', 'Shows when new texts came in', ['android'], () => has('messages'), () => lines('Messages', 'messages', (s) => (s.hub && s.hub.messages && of(s, 'messages').unread
       ? [{ name: tr('{count} new', { count: of(s, 'messages').unread }), acts: [open('messages')] }] : []))],
@@ -152,7 +152,7 @@
     receive: () => pageOf('receive', 'mac-pc'),
     share: () => pageOf('share', 'pc-mac'),
     apps: () => 'apps',
-    pad: () => has('remote') ? 'remote' : 'camera',
+    pad: () => has('remote') ? 'remote' : 'controller',
     messages: () => 'messages',
     drop: () => 'drop',
     waiting: () => 'files',

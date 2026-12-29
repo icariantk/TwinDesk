@@ -7,18 +7,16 @@
 // helper's uinput backend); L7 packages (package.json "build"); L8 the shared folder (Samba + GVFS),
 // copy/paste of files with shortcuts, file drags across the edge, the file managers' Send to, and
 // Extend (a virtual monitor from Mutter on Wayland, a spare output on X11).
-// Launch: the compiled code of every module after this one is kept on disk (Node's compile cache).
-try {
-  const m = require('module');
-  if (typeof m.enableCompileCache === 'function') m.enableCompileCache();
-} catch {}
+// Launch: a package's modules come from one file, their compiled code kept on disk (shared/apppack.js).
+// Nothing changes where neither can be: they're read and compiled one by one.
+try { require('../shared/apppack.js').start(require('path').join(__dirname, '..')); } catch {}
 const Mods = require('../shared/modules.js'); // General › Modules: the ones off at start aren't loaded
 const FolderMenu = require('../shared/foldermenu.js'); // the file manager's Share this folder
 let ownSound = null; // This device's extra speakers (shared/own-sound.js)
 let modulesAtStart = [];
 const Engines = require('../shared/engines.js'); // General › Advanced › Engines in use
 const { lanType } = require('../shared/lantype.js'); // Wi-Fi or Ethernet for Overview (#140)
-const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification, shell, systemPreferences } = require('electron');
 require('../shared/wallpaper.js').install(); // Home's This computer card: the desktop picture, small
 const { Updates } = require('../shared/updates.js');
 const { aboutInfo } = require('../shared/about.js');
@@ -63,6 +61,7 @@ const Clip = require('./clip');
 const Helper = require('./helper');
 const Kvm = require('./kvm');
 const Hud = require('./hud');
+const IdleWindow = require('../shared/idlewindow.js');
 const Sound = require('./sound');
 const FileDrop = require('./filedrop');
 const FileRecv = require('./filerecv');
@@ -237,7 +236,8 @@ function start() {
   device = loadDevice();
   settings = normalize(store.read('settings.json', {}));
   modulesAtStart = settings.modules.off; // fixed for this run: the window's scripts are
-  require('../shared/inputlane.js').setLaneProtocol(settings.app.inputProtocol); // General › Advanced, before any lane binds
+  require('../shared/ports.js').use(settings.app); // General › Advanced: the TCP and UDP ports, before anything listens
+  require('../shared/inputlane.js').setLaneProtocol(require('../shared/ports.js').one() ? 'tcp' : settings.app.inputProtocol); // General › Advanced, before any lane binds
   // Quiet links (#143): an idle session stops pinging every second; General › Advanced › Keep pinging.
   require('../shared/quiet.js').use(() => !!(settings && settings.app && settings.app.keepPinging === true));
   require('../shared/tailnet.js').use(() => !(settings && settings.net && settings.net.tailscale === false)); // General › Tailscale (#161)
@@ -308,14 +308,16 @@ function start() {
     show: () => goTab('files'),
     open: (f) => require('electron').shell.openPath(f),
   });
-  // The files engine (shared/fx2.js) stays up while another TwinDesk computer is on the network: a
-  // session with it then starts without waiting for it. Alone, it isn't running at all.
-  const fx2Nearby = () => { if (link.fx2) link.fx2.need('nearby', discovery.found.size > 0); };
+  // The files engine (shared/fx2.js) stays up while a paired computer is on the network: a session with it
+  // then starts without waiting for it. Otherwise it isn't running (19 MB): a connection coming or going starts it.
+  const fx2Known = (d) => !!(guest.pairing && guest.pairing.macId === d.id) || !!(link.pairing && link.pairing.list().some((p) => p.id === d.id));
+  const fx2Nearby = () => { if (link.fx2) link.fx2.need('nearby', [...discovery.found.values()].some(fx2Known)); };
   discovery.on('change', fx2Nearby);
   fx2Nearby();
   startHost(guest);
   link.onState(() => {
     discovery.wantProbes = link.snapshot().link.state !== 'connected'; // probe every 10 s only while not connected
+    fx2Nearby(); // paired or forgotten meanwhile
     pushState();
   });
   clip = new Clip(link, () => settings.clipboard, pushState, { popup: (kind, text) => hud && hud.show(kind, text), peerName });
@@ -353,11 +355,17 @@ function start() {
   Hooks.serve('camera', {
     on: () => cameraOn(),
     running: cameraRunning, // the Camera plugin on or off
-    peerName,
-    link: {
-      on: (t, fn) => link.on(t, fn), send: (m) => link.send(m), closed: (fn) => link.on('closed', fn),
-      connected: () => link.status.state === 'connected' && !(link.current && link.current.os === P.OS.ANDROID),
-      ble: () => !!(link.current && link.current.transport === 'ble'),
+    peerName: () => (camComputer() ? peerName() : (phoneServer && phoneServer.current && phoneServer.current.name) || peerName()),
+    link: { // a computer's session, or an Android TV's (it shows this computer's camera)
+      on: (t, fn) => {
+        link.on(t, fn);
+        camOnPhones((pl) => (t === 'welcome' ? pl.on(`t:${P.T.PHONE_INFO}`, (m) => m && Array.isArray(m.caps) && m.caps.includes('tv') && fn()) : pl.on(`t:${t}`, (m) => camTv() && fn(m))));
+      },
+      send: (m) => (camComputer() ? link.send(m) : camTv() ? phoneServer.sendToClient(m) : false),
+      get current() { return camComputer() ? link.current : null; }, // its one port, if it has only that (shared/oneport.js)
+      connected: () => camComputer() || camTv(),
+      ble: () => !!(camComputer() && link.current && link.current.transport === 'ble'),
+      closed: (fn) => { link.on('closed', fn); camOnPhones((pl) => pl.on('closed', fn)); },
     },
   });
   screen = new Screen({
@@ -412,12 +420,17 @@ function start() {
   fileRecv = new FileRecv({ link, helper, settings, onChange: pushState, tx: transfers.tx, partials: transfers.partials, peer: () => { const v = link.snapshot().session; return v ? { id: v.id || v.name || '', name: v.name || '' } : null; } });
   fileQueue = transfers.list(fileDrop, () => [fileRecv]);
   hud = new Hud(() => settings);
+  hud.keep = () => link.status.state === 'connected';
+  link.on('welcome', () => hud.warm());
+  link.on('closed', () => hud.idle());
   const dragRecv = new DragRecv({ link, helper, settings, isDriven: () => kvm && kvm.mode === 'driven', popup: (kind, text) => hud.show(kind, text), onChange: pushState });
   kvm = new Kvm({ link, helper, clip, fileDrop, fileRecv, dragRecv, settings, save: saveSettings, onChange: onKvmChange });
   // Flick (shared/flick.js, docs/flick.md): the animation where files leave or come in over an edge. It only listens until then.
   if (modulesAtStart.includes('edgeflick')) require('../shared/flick-land.js').turnOff(); // General › Modules
   else {
-    flick = new (require('../shared/flick.js').Flick)({ dragging: () => dragRecv.dragging, settings: () => settings, link, language: () => i18n.locale, why: () => (process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland' ? 'Wayland doesn’t let an app draw at the edge of the screen' : helper.composited === false ? 'This desktop can’t draw see-through windows' : '') });
+    const flickLayer = process.env.WAYLAND_DISPLAY ? require('./flick-layer.js') : null;
+    if (flickLayer) setTimeout(() => flickLayer.check().then(pushState), 3000).unref(); // it starts GTK: once the window is up
+    flick = new (require('../shared/flick.js').Flick)({ dragging: () => dragRecv.dragging, settings: () => settings, link, language: () => i18n.locale, layer: () => (flickLayer && flickLayer.able ? new flickLayer.FlickLayer() : null), why: () => (flickLayer && flickLayer.able ? '' : process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland' ? 'Wayland doesn’t let an app draw at the edge of the screen' : helper.composited === false ? 'This desktop can’t draw see-through windows' : '') });
     kvm.onFlick = (e) => flick.cross(e);
     kvm.onStrip = (m) => flick.strip(m, (side, at) => kvm.flickTo(side, at), (paths) => require('../shared/flick-land.js').sendFlick(fileDrop, paths));
   }
@@ -607,7 +620,7 @@ function start() {
     get proximityLock() { return proximityLock; },
     get phoneState() { return phoneState; },
     get net() { return net; }, get wifi() { return wifi; }, get ancs() { return ancs; }, tellBond, deviceName: () => device.name, applyNet, joinHotspot, openBluetoothSettings,
-    checkFirewall, fixFirewall, fixInput, leaveInputGroup, removeInput, setStartup, onApp: () => { updateTray(buildState()); applyLocalApi(); }, onLanguage: changeLanguage, onLook: () => { theme.setPref(settings.ui.theme); if (tray) tray.setImage(trayIcon()); } });
+    checkFirewall, fixFirewall, fixInput, leaveInputGroup, removeInput, setStartup, onApp: () => { updateTray(buildState()); applyLocalApi(); }, onLanguage: changeLanguage, onLook: () => { applyLogo(); theme.setPref(settings.ui.theme); if (tray) tray.setImage(trayIcon()); } });
   pairSync = new PairSync({ link, settings, save: saveSettings, set: ipc.set }); // Two-way switches per pair
   nativeTheme.on('updated', pushState);
   // ReZume and other plugins (shared/plugins/rezume): what only this app has, served once (shared/app-hooks.js).
@@ -912,6 +925,7 @@ function startPhone(server, pairing) {
   phoneState.add({ link: pl, phone, views: phoneViews });
   server.on('forget', () => phoneState.forget());
   phoneServer = pl;
+  for (const f of camWaiting.splice(0)) f(pl);
   Hooks.emit('deckPhone', phoneServer); // the phones' Deck (the Deck plugin, shared/plugins/deck)
   // The phone, for the plugins (Phone media: what plays there, this computer as its Bluetooth speaker).
   Hooks.serve('phones', {
@@ -975,6 +989,12 @@ function loadVcam() {
 function loadCamera() {
   if (cameraOn()) loadVcam();
 }
+
+// What the camera's link reaches: a computer, or an Android TV on the phones' server.
+const camWaiting = []; // listeners for the phones' server, which starts after the plugins
+function camOnPhones(f) { if (phoneServer) f(phoneServer); else camWaiting.push(f); }
+function camComputer() { return link.status.state === 'connected' && !(link.current && link.current.os === P.OS.ANDROID); }
+function camTv() { return !!(phoneServer && phoneServer.current && phone && phone.info && Array.isArray(phone.info.caps) && phone.info.caps.includes('tv')); }
 
 // Camera's switch, while the Camera plugin runs.
 function cameraOn() {
@@ -1624,6 +1644,7 @@ function buildState() {
     ui: settings.ui,
     look: Look.view(settings.ui, null), // Linux has no system accent colour to read
     app: settings.app,
+    ports: require('../shared/ports.js').now(), // the ones this run uses (General › Advanced)
     proximityLockSupported: proximityLock?.supported === true,
     phoneState: phoneState ? phoneState.view() : [],
     engines: enginesView(),
@@ -1712,10 +1733,16 @@ function onKvmChange() {
 
 // ---- firewall, open at login ----
 
+// ufw was fixed, and for the ports in use now.
+function fixedFor() {
+  const f = store.read('firewall.json', {});
+  return !!f.fixed && (f.ports || '47800/47801') === system.portsKey();
+}
+
 async function checkFirewall() {
   fw = { ...fw, checking: true };
   pushState();
-  fw = { ...(await system.checkFirewall(!!store.read('firewall.json', {}).fixed)), checking: false };
+  fw = { ...(await system.checkFirewall(fixedFor())), checking: false };
   pushState();
 }
 
@@ -1724,7 +1751,7 @@ async function fixFirewall() {
   pushState();
   try {
     await system.fixFirewall(fw.tool);
-    if (fw.tool === 'ufw') store.write('firewall.json', { fixed: true });
+    if (fw.tool === 'ufw') store.write('firewall.json', { fixed: true, ports: system.portsKey() });
     fw = { ...(await system.checkFirewall(true)), checking: false };
   } catch (e) {
     fw = { ...fw, checking: false, message: 'Not fixed: ' + e.message };
@@ -1790,6 +1817,10 @@ function statusLine(s) {
 
 // The main window exists only while it's open: closing it (to the tray) frees its page, about
 // 50-100 MB; opening it again makes it anew (showMain).
+// The window's and the taskbar's: General › Appearance › Logo.
+function windowIcon() { return Look.logoFile(path.join(__dirname, 'assets'), settings.ui.logo) || path.join(__dirname, 'assets', 'icon.png'); }
+function applyLogo() { if (mainWin && !mainWin.isDestroyed()) mainWin.setIcon(windowIcon()); }
+
 function createMainWindow(tab) {
   const b = settings.windows.main || {};
   mainWin = new BrowserWindow({
@@ -1800,8 +1831,8 @@ function createMainWindow(tab) {
     minWidth: 720,
     minHeight: 480,
     title: 'TwinDesk',
-    icon: path.join(__dirname, 'assets', 'icon.png'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#2b2b2e' : '#e9e9ee',
+    icon: windowIcon(),
+    backgroundColor: Look.ground(settings.ui, nativeTheme.shouldUseDarkColors),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload-app.js'),
@@ -1810,19 +1841,9 @@ function createMainWindow(tab) {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), plugins: plugins ? plugins.pageQuery() : '', off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), accent: Look.view(settings.ui, systemPreferences).color, plugins: plugins ? plugins.pageQuery() : '', off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
   const win = mainWin;
-  let shown = false;
-  const show = () => {
-    if (shown || win.isDestroyed()) return;
-    shown = true;
-    if (tab) win.webContents.send('go', tab);
-    win.show();
-    win.focus();
-  };
-  win.once('ready-to-show', show);
-  // Hidden-window painting can stall; a loaded page can already be shown on our background.
-  win.webContents.once('did-finish-load', show);
+  if (tab) win.webContents.once('did-finish-load', () => { if (!win.isDestroyed()) win.webContents.send('go', tab); });
   for (const ev of ['show', 'hide', 'minimize', 'restore']) win.on(ev, () => applyBle()); // Bluetooth looks only while it's open
   win.on('show', () => lookForPhones());
   // No tray on this desktop: closing quits (window-all-closed), or nothing would bring it back.
@@ -1831,6 +1852,17 @@ function createMainWindow(tab) {
     if (mainWin === win) mainWin = null;
     applyBle();
   });
+  // As soon as its page is there, before the page's scripts have run: the first thing it paints is TwinDesk's icon
+  // (shared/boot.css), over which the rest loads.
+  let shown = false;
+  const show = () => {
+    if (shown || win.isDestroyed()) return;
+    shown = true;
+    win.show();
+    win.focus();
+  };
+  win.webContents.once('did-navigate', show);
+  win.webContents.once('did-finish-load', show);
 }
 
 // A new language restarts TwinDesk: every window then loads English and that language only
@@ -2018,3 +2050,4 @@ app.on('before-quit', () => {
 
 // Closing the main window only hides it while there is a tray; the app lives there until Quit.
 app.on('window-all-closed', () => { if (!tray) app.quit(); });
+IdleWindow.allowed = () => !!tray; // no tray: the last hidden window going would quit the app

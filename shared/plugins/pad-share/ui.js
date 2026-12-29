@@ -145,7 +145,7 @@
       update(s) {
         last = s;
         // Computers only: with a phone, an iPhone or iPad (or a TV) in session or picked in the sidebar, the
-        // Controller tab is gone.
+        // Controller page is hidden.
         const phone = phoneShown(s);
         sendCard.hidden = recvCard.hidden = !padsOf(s) || phone;
         if (padsOf(s) && !phone) paint(s);
@@ -161,8 +161,8 @@
     group: 'More',
     order: 76,
     title: t('Controller'),
-    icon: 'gamepad',
-    color: 'linear-gradient(#30d158, #248a3d)',
+    icon: 'pad',
+    color: 'linear-gradient(#bf5af2, #8944ab)',
     desc: t('A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.'),
     hidden: (s) => !padsOf(s) || phoneShown(s),
     badge: (s) => { const p = padsOf(s); return p && p.on && (p.playing || (p.share && (p.to || []).length)) ? 'on' : ''; },

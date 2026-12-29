@@ -49,7 +49,13 @@ features moved into plugins, the Agent and Computer use. It has to go on working
    - `shared/notifpop.js`: our one wiring for every popup, with upstream's rule in it (an act, a reply or a dismiss that
      answers false keeps the window);
    - a plugin's flick scene on the phones (`drawn` in `ctx.flick`'s host part) goes through our host's `_phones()`;
-   - Arabic and Persian came whole from upstream: our own texts are in English there;
+   - Arabic, Persian and Korean came whole from upstream: our own texts are in English there;
+   - packages (`tools/join-scripts.js`, `make-apppack.js`, upstream's): the window's scripts are joined into a few files, all but
+     `shared/plugin-ui.js` (`ALONE`), which finds the plugins' window scripts by its own address. From source nothing shows
+     if that breaks: try a built package after a merge;
+   - upstream's Controller module and page (`shared/ui-pads.js`) are the Controller sharing plugin's here;
+   - an Android TV sees this computer's camera through the `camera` service's link in each main (`camTv`);
+   - `Store.unzip` (`shared/plugin-store.js`) is async: `shared/plugin-shop.js` waits for it;
    - texts upstream has in no language yet are listed in `shared/test/i18n-untranslated.json`;
    - stays out: `shared/plugins-app.js`, `plugins-window.js` and `.html`, `plugins-preload.js` (a second host and its window),
      and the Plugins entry above General (`UI.pluginsWindow` in `shared/ui-arrange.js`);

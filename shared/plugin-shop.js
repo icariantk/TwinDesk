@@ -108,7 +108,7 @@ class Shop {
     const tmp = path.join(host.dataDir, 'plugin-incoming', `store-${process.pid}-${Date.now()}`);
     try {
       fs.mkdirSync(tmp, { recursive: true });
-      this._store().unzip(buf, tmp);
+      await this._store().unzip(buf, tmp);
       let raw = null;
       try { raw = JSON.parse(fs.readFileSync(path.join(tmp, 'twindesk-plugin.json'), 'utf8')); } catch (_) { throw new Error('The plugin’s file is damaged'); }
       const r = M.manifest(raw);

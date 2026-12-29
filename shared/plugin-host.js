@@ -130,8 +130,9 @@ const inside = (dir, p) => { const r = path.relative(dir, p); return !!r && !r.s
 // the modules that required them (their children), so they can go. Turned on again: loaded afresh.
 // (What a main serves it, as callaudio.js or the controller driver, is the app's: loaded only when asked.)
 function unload(dir) {
-  const mine = Object.keys(require.cache).filter((f) => inside(dir, f));
-  if (!mine.length) return;
+  let real = dir; // Node names a module by its real path: the settings folder may be behind a link
+  try { real = fs.realpathSync(dir); } catch { /* removed already */ }
+  const mine = Object.keys(require.cache).filter((f) => inside(dir, f) || inside(real, f));
   const gone = new Set(mine.map((f) => require.cache[f]));
   for (const f of mine) delete require.cache[f];
   for (const m of Object.values(require.cache)) if (m && m.children) m.children = m.children.filter((c) => !gone.has(c));
