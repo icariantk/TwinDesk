@@ -281,7 +281,7 @@ class PluginHost {
   // Every plugin here, on or not, as the other devices are told (plugin.hi ps): {id: [version, state]}, state as
   // shared/plugin-pairs.js reads it. An older app ignores it (it reads pl only).
   _states() {
-    const out = {};
+    const out = require('./switches-out.js').states(); // no plugins any more, for a TwinDesk that still has them
     for (const [id, p] of this.plugins) out[id] = [p.m.version, this._stateOf(p)];
     return out;
   }

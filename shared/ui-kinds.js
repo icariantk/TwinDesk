@@ -35,7 +35,7 @@
   UI.osOf = (d) => (d && (d.tv || (d.id && tvIds.has(d.id)) || (d.deviceId && tvIds.has(d.deviceId))) ? 'tv' : d ? d.os : '');
   // The plugin a page comes with (docs/plugins.md): its own page, a tab its window script made (TdPlugin.owners), or
   // one of the app's pages a plugin switches. '' : none.
-  const PAGE_PLUGIN = { files: 'files', clipboard: 'clipboard', notifications: 'notifications', audio: 'audio', camera: 'camera', remote: 'remote', apps: 'apps', debug: 'debug',
+  const PAGE_PLUGIN = { files: 'files', clipboard: 'clipboard', notifications: 'notifications', audio: 'audio', camera: 'camera',
     share: 'share-screen', 'pc-mac': 'share-screen', receive: 'receive-screen', 'mac-pc': 'receive-screen', mirror: 'phone-screen', 'ios-mirror': 'phone-screen',
     fullkvm: 'full-kvm', biounlock: 'phone-unlock', web: 'web' };
   UI.pagePlugin = (id) => (String(id).startsWith('plugin-') ? String(id).slice(7) : (window.TdPlugin && window.TdPlugin.owners && window.TdPlugin.owners[id]) || PAGE_PLUGIN[id] || '');

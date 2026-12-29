@@ -70,7 +70,6 @@ const trayMenu = require('../../shared/traymenu.js');
 const I18n = require('../../shared/i18n.js');
 const Look = require('../../shared/look.js');
 let pcNowRef = null; // what plays here (shared/pcnow.js), for Calls › Pause what plays here
-let remotePlugin = false; // the Remote plugin runs (shared/plugins/remote): off, Remote is as if its switch were off
 let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let i18n = I18n.create('en');
 const t = (...args) => i18n.t(...args);
@@ -318,7 +317,7 @@ function publishState() {
     // The device the pointer is with, for the Overview's sentence (not the selected one; docs/mesh-graph.md).
     if (kvm && state.input) { const ps = kvm.partner ? hub.sessions.get(kvm.partner) : null; state.input = { ...state.input, partnerName: ps ? ps.displayName() : '' }; }
     if (kvm && jumpKeys) jumpKeys.sync(kvm.hub.bus.connectedIds().length > 0 ? settings.kvm.jumps : null); // jump shortcuts at home
-    if (kvm && sendWin) sendWin.sync(!!(svc.appsView && svc.appsView.apps.moveWindows) && kvm.hub.bus.connectedIds().length > 0);
+    if (kvm && sendWin) sendWin.sync(!!settings.apps.moveWindows && kvm.hub.bus.connectedIds().length > 0);
     if (kvm && lockKey) {
       lockKey.sync(kvm.hub.bus.connectedIds().length > 0 ? settings.keys.lockKeys : '');
       state.input.lockError = lockKey.error;
@@ -802,6 +801,7 @@ app.whenReady().then(() => {
   settings = store.loadSettings();
   // Dock app bundles nothing keeps any more (#389): a while after start, off the start path.
   setTimeout(() => { try { require('../dockstub').sweep().catch(() => {}); } catch {} }, 20000);
+  require('../../shared/switches-out.js').take(settings, require('path').join(app.getPath('userData'), 'plugins-host.json'), () => store.saveSettings(settings)); // plugins that are modules again
   modulesAtStart = require('../../shared/modules.js').normalize(settings.modules).off.filter((id) => id !== 'multi'); // General › Modules: fixed for this run (the window's scripts are)
   require('../../shared/ports.js').use(settings.app); // General › Advanced: the TCP and UDP ports, before anything listens
   require('../../shared/inputlane.js').setLaneProtocol(require('../../shared/ports.js').one() ? 'tcp' : settings.app.inputProtocol); // General › Advanced, before any lane binds
@@ -1089,7 +1089,7 @@ app.whenReady().then(() => {
   svc.kvm.onMoveWindow = (m, to) => {
     const wid = Number(m.moving);
     if (!wid || svc.pcApps.returnWindow(wid)) return;
-    if (!svc.appsView.apps.moveWindows) return;
+    if (!settings.apps.moveWindows) return;
     const unit = svc.appSend.unit(to); // the device the pointer went to: its own AppSend (windows may be on others too)
     if (!unit) return;
     if (!meshMoves.ready(to, (v) => { unit.accepts = v; })) return;
@@ -1163,9 +1163,9 @@ app.whenReady().then(() => {
   // or Keyboard's voice typing is on; the Remote page shows the active phone's.
   svc.remotes = require('../../shared/perphone.js').phoneRemote({
     PhoneRemote: require('../../shared/phone-remote.js').PhoneRemote,
-    opts: { helper: svc.helper, getSettings: () => settings, atHome: () => svc.kvm.mode === 'home', onChange: pushState, remoteOff: () => !remotePlugin,
+    opts: { helper: svc.helper, getSettings: () => settings, atHome: () => svc.kvm.mode === 'home', onChange: pushState,
       padNote: 'Real gamepad isn’t on the Mac. To use {name} as a gamepad, turn on Remote › As a Bluetooth gamepad on {name}, then pair it with this Mac in System Settings › Bluetooth' },
-    wanted: () => !!((remotePlugin && settings.remote.allow !== false) || settings.kvm.keyboard),
+    wanted: () => !!(settings.remote.allow !== false || settings.kvm.keyboard),
     phones: () => svc.phone,
   });
   svc.loadRemote = () => (svc.remotes.load() ? svc.remotes : null);
@@ -1314,17 +1314,6 @@ app.whenReady().then(() => {
   // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
   Hooks.serve('clipboard', { on: (v) => svc.clipboard.setOff(!v) });
   // The Audio plugin (shared/plugins/audio) switches sound both ways, the microphone and this device's extra speakers.
-  // The Remote plugin (shared/plugins/remote): Remote as if its switch were off while it's off (its setting kept;
-  // Keyboard's voice typing goes on).
-  Hooks.serve('remote', {
-    running: (on) => {
-      remotePlugin = !!on;
-      const r = svc.loadRemote();
-      if (r) r.pluginChanged();
-      pushState();
-    },
-  });
-  // The Apps plugin (shared/plugins/apps): its engines' switches read off while it's off (services.js appsView).
   // The Files plugin (shared/plugins/files): its engines read their switches off while it's off (shared/files-gate.js).
   // Their policies go again (drags, the shared folder); what waited to be sent goes once it's on; Drive pauses.
   Hooks.serve('files', {
@@ -1389,12 +1378,6 @@ app.whenReady().then(() => {
     running: (on) => {
       unlockerPlugin = !!on;
       if (unlocker) unlocker.changed();
-      pushState();
-    },
-  });
-  Hooks.serve('apps', {
-    running: (on) => {
-      svc.appsRunning(on);
       pushState();
     },
   });

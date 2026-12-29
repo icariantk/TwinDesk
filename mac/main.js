@@ -38,7 +38,6 @@
 try { require('../shared/apppack.js').start(require('path').join(__dirname, '..')); } catch {}
 
 let qrPair = null; // Connection's phone pairing QR code: {nonce, until}
-let remotePlugin = false; // the Remote plugin runs (shared/plugins/remote): off, Remote is as if its switch were off
 let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let adbQr = null; // wireless debugging's pairing QR code while shown (shared/adbqr.js)
 const qrKnows = (nonce) => !!qrPair && typeof nonce === 'string' && nonce === qrPair.nonce && Date.now() < qrPair.until;
@@ -753,6 +752,7 @@ app.whenReady().then(() => {
   settings = store.loadSettings();
   // Dock app bundles nothing keeps any more (#389): a while after start, off the start path.
   setTimeout(() => { try { require('./dockstub').sweep().catch(() => {}); } catch {} }, 20000);
+  require('../shared/switches-out.js').take(settings, require('path').join(app.getPath('userData'), 'plugins-host.json'), () => store.saveSettings(settings)); // plugins that are modules again
   modulesAtStart = Mods.normalize(settings.modules).off; // fixed for this run: the window's scripts are
   require('../shared/ports.js').use(settings.app); // General › Advanced: the TCP and UDP ports, before anything listens
   require('../shared/inputlane.js').setLaneProtocol(require('../shared/ports.js').one() ? 'tcp' : settings.app.inputProtocol); // General › Advanced, before any lane binds
@@ -964,7 +964,7 @@ app.whenReady().then(() => {
   svc.kvm.onMoveWindow = (m) => {
     const wid = Number(m.moving);
     if (!wid || svc.pcApps.returnWindow(wid)) return;
-    if (svc.appsView.apps.moveWindows) svc.appSend.moveOut(wid, Number(m.movingPid));
+    if (settings.apps.moveWindows) svc.appSend.moveOut(wid, Number(m.movingPid));
   };
   afterLane().then(() => {
     server.listen();
@@ -1193,9 +1193,9 @@ app.whenReady().then(() => {
   // No Real gamepad: a virtual controller on macOS needs a DriverKit driver, which needs Apple's paid signing.
   // Loaded only while Remote or Keyboard (voice typing) is on (both off, its page hears so); ipc reaches it through svc.remote().
   svc.loadRemote = () => {
-    if (svc.phoneRemote || (!(remotePlugin && settings.remote.allow !== false) && !settings.kvm.keyboard)) return svc.phoneRemote || null;
+    if (svc.phoneRemote || (settings.remote.allow === false && !settings.kvm.keyboard)) return svc.phoneRemote || null;
     const { PhoneRemote } = require('../shared/phone-remote.js');
-    svc.phoneRemote = new PhoneRemote({ server: peer, helper: svc.helper, getSettings: () => settings, atHome: () => svc.kvm.mode === 'home', onChange: pushState, remoteOff: () => !remotePlugin,
+    svc.phoneRemote = new PhoneRemote({ server: peer, helper: svc.helper, getSettings: () => settings, atHome: () => svc.kvm.mode === 'home', onChange: pushState,
       padNote: 'Real gamepad isn’t on the Mac. To use {name} as a gamepad, turn on Remote › As a Bluetooth gamepad on {name}, then pair it with this Mac in System Settings › Bluetooth' });
     svc.phoneRemote.refresh(); // its page may be open already
     return svc.phoneRemote;
@@ -1214,17 +1214,6 @@ app.whenReady().then(() => {
   // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
   Hooks.serve('clipboard', { on: (v) => svc.clipboard.setOff(!v) });
   // The Audio plugin (shared/plugins/audio) switches sound both ways, the microphone and this device's extra speakers.
-  // The Remote plugin (shared/plugins/remote): Remote as if its switch were off while it's off (its setting kept;
-  // Keyboard's voice typing goes on).
-  Hooks.serve('remote', {
-    running: (on) => {
-      remotePlugin = !!on;
-      const r = svc.loadRemote();
-      if (r) r.pluginChanged();
-      pushState();
-    },
-  });
-  // The Apps plugin (shared/plugins/apps): its engines' switches read off while it's off (services.js appsView).
   // The Files plugin (shared/plugins/files): its engines read their switches off while it's off (shared/files-gate.js).
   // Their policies go again (drags, the shared folder); what waited to be sent goes once it's on; Drive pauses.
   Hooks.serve('files', {
@@ -1287,12 +1276,6 @@ app.whenReady().then(() => {
     running: (on) => {
       unlockerPlugin = !!on;
       if (unlocker) unlocker.changed();
-      pushState();
-    },
-  });
-  Hooks.serve('apps', {
-    running: (on) => {
-      svc.appsRunning(on);
       pushState();
     },
   });

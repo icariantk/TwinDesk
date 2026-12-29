@@ -163,11 +163,6 @@ let vcam = null; // Camera: the running camera's picture, to the tab and the vir
 let helper = null;
 let kvm = null;
 let sound = null;
-let remotePlugin = false; // the Remote plugin runs (shared/plugins/remote): off, Remote is as if its switch were off
-let appsPlugin = false; // the Apps plugin runs (shared/plugins/apps): off, its engines read their switches off
-// The settings as the Apps engines read them: while the plugin is off, letting another open this computer's apps,
-// Move windows and Open its apps here read off (shared/feature-off.js gatedSettings; the settings kept).
-const appsSettings = require('../shared/feature-off.js').gatedSettings(() => settings, () => !appsPlugin, { pcApps: { allow: false, moveWindows: false }, macApps: { on: false } });
 let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let mic = null; // Audio › Microphone (shared/mic.js), loaded only while one of its switches is on
 let fileDrop = null;
@@ -235,6 +230,7 @@ function start() {
   autostart.refresh(); // an older entry gets the output redirect (#162)
   device = loadDevice();
   settings = normalize(store.read('settings.json', {}));
+  require('../shared/switches-out.js').take(settings, require('path').join(app.getPath('userData'), 'plugins-host.json'), saveSettings); // plugins that are modules again
   modulesAtStart = settings.modules.off; // fixed for this run: the window's scripts are
   require('../shared/ports.js').use(settings.app); // General › Advanced: the TCP and UDP ports, before anything listens
   require('../shared/inputlane.js').setLaneProtocol(require('../shared/ports.js').one() ? 'tcp' : settings.app.inputProtocol); // General › Advanced, before any lane binds
@@ -552,23 +548,23 @@ function start() {
   vdd = new Vdd({ onChange: pushState });
   pcScreen = new PcScreen({ link, helper, sender, vdd, settings, popup: (kind, text) => hud.show(kind, text), inputAllowed: () => kvm.mode === 'home', onChange: pushState , needDriver: () => goTab('pc-mac') });
   vdd.check(); // Extend: can this desktop add a virtual monitor? (and one left on by a crash goes)
-  apps = new Apps({ link, allowed: () => appsSettings.macApps.on, getLanguage: () => i18n.locale, getMonitor: () => screen.win, popup: (kind, text) => hud.show(kind, text), peerName, onChange: pushState, onWatch: () => screen.policy() });
+  apps = new Apps({ link, allowed: () => settings.macApps.on, getLanguage: () => i18n.locale, getMonitor: () => screen.win, popup: (kind, text) => hud.show(kind, text), peerName, onChange: pushState, onWatch: () => screen.policy() });
   screen.apps = apps;
   if (require('../shared/edition.js').fullKvm() && process.env.XDG_SESSION_TYPE === 'wayland' &&
       require('fs').existsSync(path.join(__dirname, './kde/kde-capture'))) { // built apart (kde/build.sh): not there, nothing is loaded
     kdeMoves = require('./kde/moves').create({
       window: () => mainWin,
-      kvm, helper, settings: appsSettings, apps: () => pcApps, peers: () => peerApps, onChange: pushState,
+      kvm, helper, settings, apps: () => pcApps, peers: () => peerApps, onChange: pushState,
     });
   }
-  pcApps = new PcApps({ kdeMoves, link, helper, sender, settings: appsSettings, inputAllowed: () => kvm.mode === 'home', onChange: pushState });
-  peerApps = new PeerApps({ link, settings: appsSettings, popup: (kind, text) => hud.show(kind, text), peerName, onChange: pushState });
+  pcApps = new PcApps({ kdeMoves, link, helper, sender, settings, inputAllowed: () => kvm.mode === 'home', onChange: pushState });
+  peerApps = new PeerApps({ link, settings, popup: (kind, text) => hud.show(kind, text), peerName, onChange: pushState });
   // Apps › Move windows: a window grabbed with the move key crossed with the pointer. A
   // copy of the other computer's window goes home there (peerapps.js); one of this PC's goes over (pcapps.js).
   kvm.onMoveWindow = (m) => {
     const wid = Number(m.moving);
     if (!wid || peerApps.returnWindow(wid)) return;
-    if (appsSettings.pcApps.moveWindows) pcApps.moveOut(wid, m.fromX !== undefined ? { x: Number(m.fromX), y: Number(m.fromY) } : undefined);
+    if (settings.pcApps.moveWindows) pcApps.moveOut(wid, m.fromX !== undefined ? { x: Number(m.fromX), y: Number(m.fromY) } : undefined);
   };
   helper.on('exit', pushState);
   helper.on('ready', () => { sendScreens(); pushState(); });
@@ -630,17 +626,6 @@ function start() {
   // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
   Hooks.serve('clipboard', { on: (v) => clip.setOff(!v) });
   // The Audio plugin (shared/plugins/audio) switches sound both ways, the microphone and this device's extra speakers.
-  // The Remote plugin (shared/plugins/remote): Remote as if its switch were off while it's off (its setting kept;
-  // Keyboard's voice typing goes on).
-  Hooks.serve('remote', {
-    running: (on) => {
-      remotePlugin = !!on;
-      const r = loadRemote();
-      if (r) r.pluginChanged();
-      pushState();
-    },
-  });
-  // The Apps plugin (shared/plugins/apps): its engines' switches read off while it's off (appsSettings).
   // The Files plugin (shared/plugins/files): its engines read their switches off while it's off (shared/files-gate.js).
   // Their policies go again (drags, the shared folder); what waited to be sent goes once it's on; Drive pauses.
   Hooks.serve('files', {
@@ -704,15 +689,6 @@ function start() {
       if (!FullKvmGate.set(on)) return;
       if (helper && helper.useService) helper.useService(on);
       if (require('../shared/edition.js').fullKvm()) require('./fullkvm/manager.js').unlockChanged(); // the phones and computers hear it
-      pushState();
-    },
-  });
-  Hooks.serve('apps', {
-    running: (on) => {
-      appsPlugin = !!on;
-      pcApps.apply();
-      pcApps.input.release();
-      peerApps.apply();
       pushState();
     },
   });
@@ -1025,10 +1001,10 @@ function setCamera(on) {
 
 // Remote: the phone's Remote page here (shared/phone-remote.js). Off, the page hears why (remote.state).
 function loadRemote() {
-  if (phoneRemote || !phoneServer || (!(remotePlugin && settings.remote.allow) && !settings.kvm.keyboard)) return phoneRemote; // Keyboard: voice typing
+  if (phoneRemote || !phoneServer || (!settings.remote.allow && !settings.kvm.keyboard)) return phoneRemote; // Keyboard: voice typing
   const { PhoneRemote } = require('../shared/phone-remote.js');
   phoneRemote = new PhoneRemote({ server: phoneServer, helper, getSettings: () => settings, atHome: () => !kvm || kvm.mode === 'home', onChange: pushState,
-    loadPad: () => require('./gamepad'), save: saveSettings, remoteOff: () => !remotePlugin }); // Real gamepad: loaded when turned on
+    loadPad: () => require('./gamepad'), save: saveSettings }); // Real gamepad: loaded when turned on
   phoneRemote.refresh(); // its page may be open already
   return phoneRemote;
 }

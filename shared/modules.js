@@ -17,11 +17,14 @@
   const LIST = [
     { id: 'home', label: 'Home', pages: ['home'] }, // off: TwinDesk opens to Connection (shared/ui-home.js)
     { id: 'explore', label: 'Explore', pages: ['explore'] }, // off: no Explore page, card or preview (shared/ui-explore.js)
+    { id: 'apps', label: 'Apps', pages: ['apps'] },
     { id: 'cursor', label: 'Cursor', pages: ['cursor'] },
     { id: 'keyboard', label: 'Keyboard', pages: ['keyboard'] },
+    { id: 'remote', label: 'Remote', pages: ['remote'] },
     // Parts of the Files page, without a page of their own (part: whose). Their ids aren't the store's Flick plugin's ('flick').
     { id: 'edgeflick', label: 'Flick (file drags)', pages: [], part: 'files' }, // off: no Flick tab, nothing drawn, files flicked here are refused (shared/flick-land.js)
     { id: 'fileshelf', label: 'File Shelf', pages: [], part: 'files' }, // off: no tab, no window, no tray item, the pointer isn't watched
+    { id: 'debug', label: 'Debug', pages: ['debug'] }, // off: no Debug page (remote debugging of this device stays as set)
     { id: 'multi', label: 'Multi-device', pages: ['multi'] },
   ];
   // Always there: not modules.
@@ -31,11 +34,12 @@
     'kvm-geom.js': ['cursor'], 'kvm-map-ui.js': ['cursor'], 'cursor-portals.js': ['cursor'], 'ui-cursor-portals.js': ['cursor'], 'ui-cursor.js': ['cursor'], 'mesh-intro.js': ['cursor', 'multi'],
     'ui-keyboard.js': ['keyboard'], 'key-presets.js': ['keyboard'], 'ui-key-presets.js': ['keyboard'],
     'ui-multi.js': ['multi'], 'ui-flick.js': ['edgeflick'], 'ui-shelf.js': ['fileshelf'],
+    'ui-remote.js': ['remote'], 'ui-apps.js': ['apps'], 'ui-debug.js': ['debug'],
   };
   const IDS = LIST.map((m) => m.id);
   // Modules that became plugins (Plugins): kept in settings.modules as they were, so each plugin's migrate sees
   // it was off and stays off (shared/plugin-host.js); never listed here again.
-  const MOVED = ['drop', 'rezume', 'iossign', 'terminal', 'messages', 'calls', 'media', 'pfiles', 'mount', 'activity', 'deck', 'papps', 'web', 'notifications', 'clipboard', 'audio', 'camera', 'remote', 'debug', 'apps', 'files', 'airplay', 'mirror', 'phoneunlock', 'share', 'receive', 'fullkvm'];
+  const MOVED = ['drop', 'rezume', 'iossign', 'terminal', 'messages', 'calls', 'media', 'pfiles', 'mount', 'activity', 'deck', 'papps', 'web', 'notifications', 'clipboard', 'audio', 'camera', 'files', 'airplay', 'mirror', 'phoneunlock', 'share', 'receive', 'fullkvm'];
   const byPage = {};
   for (const m of LIST) for (const p of m.pages) byPage[p] = m.id;
 

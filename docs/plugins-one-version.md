@@ -15,7 +15,7 @@ the same.
 | | Today |
 |---|---|
 | Upstream's 17 store plugins on ours | all accepted, on Mac, Windows and Linux |
-| Our 41 bundled plugins on upstream | 38 refused; Activity, Agent and Debug pass the manifest check, which doesn't mean they work |
+| Our 41 bundled plugins on upstream (38 since step A, part 1) | 38 refused; Activity, Agent and Debug pass the manifest check, which doesn't mean they work |
 | Permissions | upstream 21; ours has those and 16 more (`page` and `remote` are also in our list, upstream covers them its own way) |
 | Host | `shared/plugin-host.js`: 2,312 lines here, 646 there |
 | All that differs from v3.6.5 | 904 files, +71,268 −25,021 |
@@ -125,7 +125,7 @@ These need nobody's yes and make every merge smaller. The merge of 3.6.5 had to 
 
 | | Step | Status |
 |---|---|---|
-| A | Take the 14 switches out: the features go back to upstream's code and its Modules ([how](#taking-the-14-switches-out)). Decided 2026-12-29 | `todo`, next |
+| A | Take the 14 switches out: the features go back to upstream's code and its Modules ([how](#taking-the-14-switches-out)). Decided 2026-12-29 | part 1 of 4 done: debug, remote, apps |
 | B | No more built-in features moved into plugins here before step 5 is answered | `todo` |
 | C | Plugins of ours for everyone use only the 21 shared permissions | `todo` |
 | D | At each merge, write the numbers of [Measure](#measure) in the log | `todo` |
@@ -135,7 +135,8 @@ These need nobody's yes and make every merge smaller. The merge of 3.6.5 had to 
 Meeting upstream in the middle: what gives only a switch goes, what gives a feature stays. 67 of the app's own files read
 these switches today, and most can go back to upstream's text.
 
-1. **Nobody's choice is lost:** at the first start, one of the 12 that was off becomes a module that is off.
+1. **Nobody's choice is lost:** at the first start, one of the 12 that was off becomes a module that is off, with its
+   feature's switches off, for each pair too.
    proximity-lock and unlocker have no module: one that was off gets its own setting turned off.
 2. Out go the 14 folders and their tests, then the parts only they used: `files-gate.js`, `fullkvm-gate.js`,
    `phone-screen-gate.js`, `proximity-gate.js`, `screen-gate.js`, their `Hooks.serve`. `feature-off.js` stays while
@@ -143,9 +144,13 @@ these switches today, and most can go back to upstream's text.
 3. Their ids come back to `shared/modules.js` as upstream has them, and their scripts to `modload.js`.
 4. What asks about them has to follow: the pair status (`receive-screen`, `share-screen`, `full-kvm`), `plugin-pages.js`,
    the sidebar's animation, and `plugins-off.js`, `plugins-freed.js`.
-5. An older version of ours on another computer still lists them as plugins: try 3.6.5-fork.1 against the new one.
-6. In three parts, each tried by itself: the four without a gate in the app's engines (debug, remote, web, apps), then
-   the security ones (proximity-lock, unlocker, phone-unlock, full-kvm), then clipboard, audio, files and the screens.
+5. An older version of ours on another computer still has them as plugins, and would say this one lacks them: they're
+   still named to it (`plugin.hi`). Try 3.6.5-fork.1 against the new one.
+6. In four parts, each tried by itself: debug, remote and apps; then the security ones (proximity-lock, unlocker,
+   phone-unlock, full-kvm); then clipboard, audio, files and the screens; then web, which is more than a switch: its state
+   and its actions go through the plugin, and AirPlay's card is on its page (`shared/ui-web.js` differs by over 300 lines).
+7. `shared/switches-out.js` does 1 and 5 for all of them: add the ids to `OUT`, their switches to `SWITCHES` and `MASTER`.
+   It goes too, once no computer runs 3.6.5-fork.1 or older.
 
 What it costs: turning one of them on or off needs a restart again.
 
@@ -207,3 +212,4 @@ Not posted. For step 2, after #987 has an answer.
 |---|---|
 | 2026-12-29 | Plan written. 904 files, +71,268 −25,021; host 2,312 lines against 646; the six `main.js` +2235 −1947. #987 open, no answer yet |
 | 2026-12-29 | Decided: the 14 switch-only plugins go (step A) |
+| 2026-12-29 | Part 1 of step A: debug, remote and apps are modules again. 897 files, +70972 −24973; the six `main.js` +2069 −1911. 38 plugins left |

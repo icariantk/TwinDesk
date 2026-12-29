@@ -162,11 +162,6 @@ let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelv
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let layoutSync = null; // layout-sync.js: where every paired device sits; the kvm's edges come from it
 let sound = null;
-let remotePlugin = false; // the Remote plugin runs (shared/plugins/remote): off, Remote is as if its switch were off
-let appsPlugin = false; // the Apps plugin runs (shared/plugins/apps): off, its engines read their switches off
-// The settings as the Apps engines read them: while the plugin is off, letting another open this computer's apps,
-// Move windows and Open its apps here read off (shared/feature-off.js gatedSettings; the settings kept).
-const appsSettings = require('../../shared/feature-off.js').gatedSettings(() => settings, () => !appsPlugin, { pcApps: { allow: false, moveWindows: false }, macApps: { on: false } });
 let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let mic = null; // Audio › Microphone (shared/mic.js), loaded only while one of its switches is on
 let rzSolo = null; // shared/rezume-solo.js: the device ReZume is with (picked on its page; a phone alone without a pick)
@@ -240,6 +235,7 @@ function start() {
   autostart.refresh(); // an older entry gets the output redirect (#162)
   device = loadDevice();
   settings = loadSettings(store); // settings.json and the mesh's own in multi.json (settings.js)
+  require('../../shared/switches-out.js').take(settings, require('path').join(app.getPath('userData'), 'plugins-host.json'), saveSettings); // plugins that are modules again
   modulesAtStart = require('../../shared/modules.js').normalize(settings.modules).off.filter((id) => id !== 'multi'); // the window's scripts are fixed at load
   require('../../shared/ports.js').use(settings.app); // General › Advanced: the TCP and UDP ports, before anything listens
   require('../../shared/inputlane.js').setLaneProtocol(require('../../shared/ports.js').one() ? 'tcp' : settings.app.inputProtocol); // General › Advanced, before any lane binds
@@ -657,7 +653,7 @@ function start() {
   vdd.check(); // Extend: can this desktop add a virtual monitor? (and one left on by a crash goes)
   // On Monitor 2's link (the device it shows), not the facade: its windows are drawn there, so an app list
   // or windows from the selected device while Monitor 2 showed another were the wrong device's.
-  apps = new Apps({ link: screenLink, allowed: () => appsPlugin && consent.get(screenLink.id, 'apps', 'in'), getLanguage: () => i18n.locale, getMonitor: () => screen.win, popup: (kind, text) => hud.show(kind, text), peerName: () => { const x = screenLink.id && hub.sessions.get(screenLink.id); return x ? x.displayName() : peerName(); }, onChange: pushState, onWatch: () => screen.policy() });
+  apps = new Apps({ link: screenLink, allowed: () => consent.get(screenLink.id, 'apps', 'in'), getLanguage: () => i18n.locale, getMonitor: () => screen.win, popup: (kind, text) => hud.show(kind, text), peerName: () => { const x = screenLink.id && hub.sessions.get(screenLink.id); return x ? x.displayName() : peerName(); }, onChange: pushState, onWatch: () => screen.policy() });
   screen.apps = apps;
   // Apps from this computer and Move windows: a PcApps per device, each on its own link and sender
   // (shared/papps-mesh.js pcAppsSet), so windows go to several devices at once and each lists and opens this
@@ -666,7 +662,7 @@ function start() {
       require('fs').existsSync(path.join(__dirname, '../kde/kde-capture'))) { // built apart (kde/build.sh): not there, nothing is loaded
     kdeMoves = require('../kde/moves').create({
       window: () => mainWin,
-      kvm, helper, settings: appsSettings, apps: () => pcApps, peers: () => peerApps, onChange: pushState,
+      kvm, helper, settings, apps: () => pcApps, peers: () => peerApps, onChange: pushState,
     });
   }
   let appSenders = 0;
@@ -675,7 +671,7 @@ function start() {
     empty: () => ({ wayland: session.type === 'wayland', allow: false, macAccepts: false, open: 0, streaming: 0, moved: 0, moveWindows: settings.pcApps.moveWindows, moveKey: settings.pcApps.moveKey, hidden: settings.pcApps.hidden || [], message: '' }),
     make: (l, pid) => new PcApps({
       kdeMoves,
-      link: l, allows: () => appsPlugin && consent.get(pid, 'apps', 'out'), helper, settings: appsSettings, inputAllowed: () => kvm.mode === 'home', onChange: pushState,
+      link: l, allows: () => consent.get(pid, 'apps', 'out'), helper, settings, inputAllowed: () => kvm.mode === 'home', onChange: pushState,
       sender: new (require('./sender'))(l, 500000000 + 1000000 * ++appSenders), // its windows' rtc2 sessions, numbered apart from the screens'
     }),
   });
@@ -688,9 +684,9 @@ function start() {
     all: ['apply', 'acceptReZume', 'shutdown'], selected: ['refresh', 'launch'], any: ['returnWindow'],
   });
   require('../../shared/scoped-link.js').eachDevice(hub, (pid, l) => peerApps.ensure(pid, () => new PeerApps({
-    link: l, settings: appsSettings, popup: (kind, text) => hud.show(kind, text), onChange: pushState,
+    link: l, settings, popup: (kind, text) => hud.show(kind, text), onChange: pushState,
     peerName: () => { const x = hub.sessions.get(pid); return x ? x.displayName() : peerName(); },
-    allowed: () => appsPlugin && consent.get(pid, 'apps', 'in'), // its own pair's "Open its apps here"
+    allowed: () => consent.get(pid, 'apps', 'in'), // its own pair's "Open its apps here"
   })));
   // Apps › Move windows: a window grabbed with the move key crossed with the pointer. A
   // copy of the other computer's window goes home there (peerapps.js); one of this PC's goes over (pcapps.js).
@@ -700,7 +696,7 @@ function start() {
   kvm.onMoveWindow = (m, to) => {
     const wid = Number(m.moving);
     if (!wid || peerApps.returnWindow(wid)) return;
-    if (!appsSettings.pcApps.moveWindows) return;
+    if (!settings.pcApps.moveWindows) return;
     const unit = pcApps.unit(to); // the device the pointer went to: its own PcApps (windows may be on others too)
     if (!unit) return;
     if (!meshMoves.ready(to, (v) => { unit.macAccepts = v; })) return;
@@ -770,17 +766,6 @@ function start() {
   // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
   Hooks.serve('clipboard', { on: (v) => clip.setOff(!v) });
   // The Audio plugin (shared/plugins/audio) switches sound both ways, the microphone and this device's extra speakers.
-  // The Remote plugin (shared/plugins/remote): Remote as if its switch were off while it's off (its setting kept;
-  // Keyboard's voice typing goes on).
-  Hooks.serve('remote', {
-    running: (on) => {
-      remotePlugin = !!on;
-      if (on) loadRemote();
-      if (phoneRemote) phoneRemote.pluginChanged(); // every phone's made so far: off, what each held is let go
-      pushState();
-    },
-  });
-  // The Apps plugin (shared/plugins/apps): its engines' switches read off while it's off (appsSettings).
   // The Files plugin (shared/plugins/files): its engines read their switches off while it's off (shared/files-gate.js).
   // Their policies go again (drags, the shared folder); what waited to be sent goes once it's on; Drive pauses.
   Hooks.serve('files', {
@@ -846,15 +831,6 @@ function start() {
       if (!FullKvmGate.set(on)) return;
       if (helper && helper.useService) helper.useService(on);
       if (require('../../shared/edition.js').fullKvm()) require('../fullkvm/manager.js').unlockChanged(); // the phones and computers hear it
-      pushState();
-    },
-  });
-  Hooks.serve('apps', {
-    running: (on) => {
-      appsPlugin = !!on;
-      pcApps.apply();
-      pcApps.input.release();
-      peerApps.apply();
       pushState();
     },
   });
@@ -1104,8 +1080,8 @@ function startPhone(server, pairing) {
   // Remote or Keyboard's voice typing is on; the Remote page shows the active phone's.
   phoneRemote = require('../../shared/perphone.js').phoneRemote({
     PhoneRemote: require('../../shared/phone-remote.js').PhoneRemote,
-    opts: { helper, getSettings: () => settings, atHome: () => !kvm || kvm.mode === 'home', onChange: pushState, loadPad: () => require('../gamepad'), save: saveSettings, remoteOff: () => !remotePlugin },
-    wanted: () => !!((remotePlugin && settings.remote.allow) || settings.kvm.keyboard),
+    opts: { helper, getSettings: () => settings, atHome: () => !kvm || kvm.mode === 'home', onChange: pushState, loadPad: () => require('../gamepad'), save: saveSettings },
+    wanted: () => !!(settings.remote.allow || settings.kvm.keyboard),
     phones: () => phone,
   });
   // TwinDesk iPhone is a plugin (shared/plugins/iossign): what it asks for, served once (shared/app-hooks.js),
@@ -1748,7 +1724,7 @@ function pushState() {
       if (kvm && app.isReady()) {
         if (!jumpKeys) jumpKeys = new (require('../../shared/jumpkeys.js').GlobalJumps)(require('electron').globalShortcut, (id) => kvm.jumpTo(id));
         jumpKeys.sync(kvm.hub.bus.connectedIds().length > 0 ? settings.kvm.jumps : null);
-        if (sendWin) sendWin.sync(process.env.XDG_SESSION_TYPE !== 'wayland' && !!appsSettings.pcApps.moveWindows && kvm.hub.bus.connectedIds().length > 0); // Wayland: no window to tell
+        if (sendWin) sendWin.sync(process.env.XDG_SESSION_TYPE !== 'wayland' && !!settings.pcApps.moveWindows && kvm.hub.bus.connectedIds().length > 0); // Wayland: no window to tell
         if (s.kvmState) s.kvmState.jumpErrors = jumpKeys.errors;
       }
       if (pcScreen) pcScreen.sendState(); // the viewer learns what we share
@@ -2308,7 +2284,7 @@ function setCamera(on) {
 // Remote: made for every phone once it's turned on (or Keyboard's voice typing is).
 const REMOTE_OFF = { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: true, live: false, busy: '', message: '', name: '' } };
 function loadRemote() {
-  if (!phoneRemote || (!(remotePlugin && settings.remote.allow) && !settings.kvm.keyboard)) return null;
+  if (!phoneRemote || (!settings.remote.allow && !settings.kvm.keyboard)) return null;
   phoneRemote.load();
   return phoneRemote;
 }
