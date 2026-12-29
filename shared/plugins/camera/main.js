@@ -61,7 +61,7 @@ exports.activate = async (ctx, o = {}) => {
     } else {
       const l = cam.link;
       share = new CamShare({
-        link: { on: (t, fn) => l.on(t, gate(fn)), send: (m) => l.send(m), connected: () => l.connected(), ble: () => l.ble(), closed: (fn) => l.closed(gate(fn)) },
+        link: { on: (t, fn) => l.on(t, gate(fn)), send: (m) => l.send(m), get current() { return l.current; }, connected: () => l.connected(), ble: () => l.ble(), closed: (fn) => l.closed(gate(fn)) },
         peerName: cam.peerName, ...common,
       });
       share.sendPolicy(); // connected already: the other device hears whether it's shared

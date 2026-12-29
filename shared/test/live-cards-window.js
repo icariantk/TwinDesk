@@ -157,7 +157,7 @@ async function testMode(mode) {
     await win.loadFile(path.join(dir, 'app.html'), { query: { language: 'en', plugins: PLUGINS } });
     for (let i = 0; i < 100 && !(await read('!!UI.state')); i++) await delay(30);
     await as('computer'); await go('overview');
-    await having({ ...of({ camera: { viewing: true, sending: true, sources: [{ id: 'pc2', name: 'Other PC', os: 'win' }] }, 'pad-share': { on: true, playing: 'pc2', devices: [{ id: 'pc2', name: 'Other PC' }] } }), camera: { on: true }, stream: { ...state.stream, state: 'on' },
+    await having({ ...of({ camera: { viewing: true, sending: true, sources: [{ id: 'pc2', name: 'Other PC', os: 'win' }] }, 'pad-share': { on: true, playing: 'pc2', used: true, devices: [{ id: 'pc2', name: 'Other PC' }] } }), camera: { on: true }, stream: { ...state.stream, state: 'on' },
       apps: { ...state.apps, open: 2 }, audio: { ...state.audio, mic: { sending: true, receiving: true } } });
     assert.deepStrictEqual(await live(), ['webcam', 'camera', 'mic', 'receive', 'apps', 'pad']);
     const order = await read(`[...document.querySelectorAll('.page:not([hidden]) .hg-card')].map((f) => f.dataset.id)`);

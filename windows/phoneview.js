@@ -20,6 +20,7 @@ const Img = require('../shared/imgsize.js');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
 const PhoneScreenGate = require('../shared/phone-screen-gate.js'); // the Phone screen plugin's switch: screen windows only
+require('../shared/viewer-close.js'); // Close in the middle of its window while there is no picture
 const I18n = require('../shared/i18n.js');
 const { Session, ACTION, TYPE } = require('./scrcpy');
 const { NativeScreen } = require('../shared/nativescreen.js');
@@ -454,7 +455,7 @@ class PhoneViews extends EventEmitter {
     const win = new BrowserWindow({
       width, height, minWidth: 220, minHeight: 300, title, show: false,
       titleBarStyle: 'hidden', titleBarOverlay: { color: '#1c1c1e', symbolColor: '#f5f5f7', height: 32 }, backgroundColor: '#000000',
-      icon: path.join(__dirname, 'assets', 'icon.png'), autoHideMenuBar: true,
+      icon: path.join(__dirname, 'assets', 'window.ico'), autoHideMenuBar: true,
       // autoplayPolicy: the phone's sound plays without a click (its sound window is hidden, so a
       // click never comes: without this its AudioContext stays suspended and silent).
       webPreferences: { preload: path.join(__dirname, 'preload-phoneview.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },

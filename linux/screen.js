@@ -12,6 +12,7 @@ const path = require('path');
 const Place = require('../shared/screen-place.js');
 const P = require('../shared/protocol.js');
 const ScreenGate = require('../shared/screen-gate.js'); // the Share and Receive screen plugins' switches
+require('../shared/viewer-close.js'); // Close in the middle of its window while there is no picture
 const I18n = require('../shared/i18n.js');
 
 const T = P.T;
