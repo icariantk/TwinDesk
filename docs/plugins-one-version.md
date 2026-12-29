@@ -125,10 +125,29 @@ These need nobody's yes and make every merge smaller. The merge of 3.6.5 had to 
 
 | | Step | Status |
 |---|---|---|
-| A | Decide whether to keep the 14 switches. Without them upstream's Modules do the job, but a change needs a restart. **The person decides** | `todo` |
+| A | Take the 14 switches out: the features go back to upstream's code and its Modules ([how](#taking-the-14-switches-out)). Decided 2026-12-29 | `todo`, next |
 | B | No more built-in features moved into plugins here before step 5 is answered | `todo` |
 | C | Plugins of ours for everyone use only the 21 shared permissions | `todo` |
 | D | At each merge, write the numbers of [Measure](#measure) in the log | `todo` |
+
+### Taking the 14 switches out
+
+Meeting upstream in the middle: what gives only a switch goes, what gives a feature stays. 67 of the app's own files read
+these switches today, and most can go back to upstream's text.
+
+1. **Nobody's choice is lost:** at the first start, one of the 12 that was off becomes a module that is off.
+   proximity-lock and unlocker have no module: one that was off gets its own setting turned off.
+2. Out go the 14 folders and their tests, then the parts only they used: `files-gate.js`, `fullkvm-gate.js`,
+   `phone-screen-gate.js`, `proximity-gate.js`, `screen-gate.js`, their `Hooks.serve`. `feature-off.js` stays while
+   another plugin uses it.
+3. Their ids come back to `shared/modules.js` as upstream has them, and their scripts to `modload.js`.
+4. What asks about them has to follow: the pair status (`receive-screen`, `share-screen`, `full-kvm`), `plugin-pages.js`,
+   the sidebar's animation, and `plugins-off.js`, `plugins-freed.js`.
+5. An older version of ours on another computer still lists them as plugins: try 3.6.5-fork.1 against the new one.
+6. In three parts, each tried by itself: the four without a gate in the app's engines (debug, remote, web, apps), then
+   the security ones (proximity-lock, unlocker, phone-unlock, full-kvm), then clipboard, audio, files and the screens.
+
+What it costs: turning one of them on or off needs a restart again.
 
 ### Stays in the fork, unless asked for
 
@@ -187,3 +206,4 @@ Not posted. For step 2, after #987 has an answer.
 | Date | What happened |
 |---|---|
 | 2026-12-29 | Plan written. 904 files, +71,268 −25,021; host 2,312 lines against 646; the six `main.js` +2235 −1947. #987 open, no answer yet |
+| 2026-12-29 | Decided: the 14 switch-only plugins go (step A) |
