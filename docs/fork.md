@@ -70,6 +70,8 @@ computer without GStreamer: `TWINDESK_NO_KDE=1 TWINDESK_EDITION=full-kvm npm run
 
 ## Sending work to upstream
 
+The plugin system's own plan, what was done and what is missing: [plugins-one-version.md](plugins-one-version.md).
+
 Tried in the fork first, then only that change on a `pr-<what>` branch from `main`, tested there again. Fixes as small
 pull requests; general plugins to the [store](https://github.com/InukaAsith/twindesk-plugins). When upstream takes one, it comes back
 through `main`: the merge keeps upstream's version of it.
