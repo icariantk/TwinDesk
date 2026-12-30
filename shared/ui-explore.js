@@ -14,9 +14,9 @@
   // The plugin each feature comes with (its name in TwinFeatures). A feature whose plugin is off is still told about,
   // with a button to Plugins. Not here: always there (Shared Mouse, Shared Keyboard).
   const PLUGIN = { Calls: 'calls', Messages: 'messages', 'Notification Sync': 'notifications', 'Photo Sync': 'photos', 'File Browser': 'phone-files', 'Network Drive': 'mount',
-    'File Transfer': 'files', 'Drag and Drop': 'files', 'Clipboard Sync': 'clipboard', 'Audio Sharing': 'audio', 'Camera Sharing': 'camera', 'Remote Input': 'remote',
+    'File Transfer': 'files', 'Drag and Drop': 'files', 'Clipboard Sync': 'clipboard', 'Audio Sharing': 'audio', 'Camera Sharing': 'camera',
     'Biometric Unlock': 'phone-unlock', Handoff: 'rezume', 'Files Integration': 'files', 'Display Extension': 'receive-screen', 'Remote Terminal': 'terminal', 'Screen Casting': 'share-screen' };
-  const ONLY = { android: { 'Screen Sharing': 'phone-screen', 'App Sharing': 'phone-apps' }, ios: { 'Screen Sharing': 'phone-screen' }, computer: { 'Screen Sharing': 'receive-screen', 'App Sharing': 'apps' } };
+  const ONLY = { android: { 'Screen Sharing': 'phone-screen', 'App Sharing': 'phone-apps' }, ios: { 'Screen Sharing': 'phone-screen' }, computer: { 'Screen Sharing': 'receive-screen' } };
   const featOff = (kind, name) => UI.pluginOff(kind === 'web' ? 'web' : (ONLY[kind] || {})[name] || PLUGIN[name] || '');
   // A page to open, or Plugins while the plugin it comes with is off.
   const there = (page) => (UI.pageOff(page) ? 'plugins' : page);

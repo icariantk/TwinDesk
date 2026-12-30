@@ -46,10 +46,6 @@
 //             (shared/plugins/clipboard)
 //   audio     on(v): sound both ways, the microphone and this device's extra speakers (each engine's setOff)
 //             switched by the Audio plugin (shared/plugins/audio)
-//   remote    running(v): the Remote plugin on or off (Remote and its gamepad as if switched off while it's off;
-//             Keyboard's voice typing goes on) (shared/plugins/remote)
-//   apps      running(v): the Apps plugin on or off (its engines read their switches off while it's off)
-//             (shared/plugins/apps)
 //   phoneScreen running(v): the Phone screen plugin on or off (shared/phone-screen-gate.js: no phone screen window,
 //             and none served to the others, while it's off) (shared/plugins/phone-screen)
 //   phoneUnlock running(v): the Phone unlock plugin on or off (mirrored into settings.fullkvm.phonePlugin: no phone

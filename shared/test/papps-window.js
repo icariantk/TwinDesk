@@ -67,12 +67,10 @@ async function page(mode) {
   // The Phone apps plugin runs for real (its page and phoneapps.js); the Apps plugin too, for Share apps.
   Hooks._reset();
   const views = { openApp: (id, name) => opened.push([id, name]), pin() {} };
-  const running = [];
   Hooks.serve('phoneLink', { apps: () => ({ bridge: () => phone.bridge, views: () => views, settings: () => settings.phone, save: (p) => Object.assign(settings.phone, p) }) });
-  Hooks.serve('apps', { running: (v) => running.push(v) });
   const host = new PluginHost({ system: PLATFORM === 'linux' ? 'linux' : 'win', version: '3.4.0', bundledDir: path.join(ROOT, 'shared', 'plugins'), userDir: path.join(temp, 'plugins'), dataDir: path.join(temp, mode.replace('/', '-')), services: {}, push() {}, log() {} });
   host.scan();
-  for (const id of ['phone-apps', 'apps']) await host.act({ do: 'set', id, on: true });
+  await host.act({ do: 'set', id: 'phone-apps', on: true });
   assert.ok(host.stateOf('phone-apps'), 'Phone apps runs');
   const conn = { id: 'ph', name: 'Pixel', os: 'android' };
   const build = () => ({
@@ -116,14 +114,14 @@ async function page(mode) {
     await read(`${tile(1)}.click()`);
     assert.deepStrictEqual(opened.pop(), ['com.whatsapp@999', 'WhatsApp (Clone)']);
 
-    // Share apps goes with the Apps plugin; the page's own apps stay.
+    // Share apps goes with the Apps module (its page isn't in the window then); the page's own apps stay.
     const share = () => read(`[...document.querySelectorAll('#page-papps .row .label')].some((l) => /apps on/.test(l.textContent) && l.getClientRects().length > 0)`);
     assert.strictEqual(await share(), true, 'Share apps is on it');
-    await host.act({ do: 'set', id: 'apps', on: false });
+    await read(`window.appsTab = UI.tabs.splice(UI.tabs.findIndex((d) => d.id === 'apps'), 1)[0]; 0`);
     push(); await delay(150);
-    assert.strictEqual(await share(), false, 'the Apps plugin off: gone');
+    assert.strictEqual(await share(), false, 'the Apps module off: gone');
     assert.strictEqual((await tiles()).length, 3);
-    await host.act({ do: 'set', id: 'apps', on: true });
+    await read(`UI.tabs.push(window.appsTab); 0`);
     push(); await delay(150);
 
     // The menu: right-click, the Menu key, a long press (which doesn't open the app).

@@ -58,7 +58,7 @@ function windowOf() {
     nav.append(b);
     navItems[id] = b;
   };
-  ['clipboard', 'apps', 'pc-mac', 'cursor', 'plugin-ping'].forEach(page);
+  ['clipboard', 'audio', 'pc-mac', 'cursor', 'plugin-ping'].forEach(page);
   const open = (id) => { for (const [k, b] of Object.entries(navItems)) b.classList.toggle('active', k === id); };
   const document = {
     getElementById: (id) => (id === 'nav' ? nav : pages[id.replace(/^page-/, '')] || null),
@@ -77,12 +77,13 @@ const lines = (sec) => {
 };
 const st = (o) => ({ mode: 'both', here: 'on', there: 'on', ok: true, fix: '', ...o });
 
-function run({ permAct = true, extra = [], i18n = null } = {}) {
+function run({ permAct = true, extra = [], i18n = null, tabs = [] } = {}) {
   const w = windowOf();
   const calls = { perm: [], plugin: [], go: [], pick: [], wake: [], connect: [] };
   const UI = {
     api: { plugin: (a) => { calls.plugin.push(a); return Promise.resolve(); }, connectPhone: (id) => { calls.connect.push(id); }, ...(permAct ? { permAct: (a) => { calls.perm.push(a); return Promise.resolve(); } } : {}) },
     isPhone: () => false,
+    tabs,
     go: (id) => calls.go.push(id),
     debugPick: (id) => calls.pick.push(id),
   };
@@ -99,15 +100,15 @@ function run({ permAct = true, extra = [], i18n = null } = {}) {
     plugins: {
       list: [
         { id: 'clipboard', name: 'Clipboard', places: ['clipboard'], pair: { mode: 'both' } },
-        { id: 'apps', name: 'Apps', places: ['apps'], pair: { mode: 'both' } },
+        { id: 'audio', name: 'Audio', places: ['audio'], pair: { mode: 'both' } },
         { id: 'share-screen', name: 'Share screen', places: ['pc-mac'], pair: { mode: 'with', with: 'receive-screen' } },
         { id: 'receive-screen', name: 'Receive screen', places: ['mac-pc'], pair: { mode: 'with', with: 'share-screen' } },
         { id: 'ping', name: 'Ping', page: {}, places: [], pair: { mode: 'both' } },
         ...extra,
       ],
       pairs: { devices: [
-        { id: 'mac', name: 'Mac', os: 'mac', online: true, plugins: { clipboard: st(), apps: st(), 'share-screen': st({ mode: 'with' }), ping: st({ there: 'off', ok: false, fix: 'askThere' }) } },
-        { id: 'pc', name: 'PC', os: 'win', online: true, plugins: { clipboard: st({ there: 'off', ok: false, fix: 'askThere' }), apps: st({ there: 'missing', ok: false, fix: 'updateThere' }), 'share-screen': st({ mode: 'with', there: 'off', ok: false, fix: 'askThere' }), ping: st() } },
+        { id: 'mac', name: 'Mac', os: 'mac', online: true, plugins: { clipboard: st(), audio: st(), 'share-screen': st({ mode: 'with' }), ping: st({ there: 'off', ok: false, fix: 'askThere' }) } },
+        { id: 'pc', name: 'PC', os: 'win', online: true, plugins: { clipboard: st({ there: 'off', ok: false, fix: 'askThere' }), audio: st({ there: 'missing', ok: false, fix: 'updateThere' }), 'share-screen': st({ mode: 'with', there: 'off', ok: false, fix: 'askThere' }), ping: st() } },
         { id: 'ph', name: 'Pixel', os: 'android', online: false, plugins: { clipboard: st({ there: 'offline', ok: false, fix: 'connect' }) } },
       ] },
     },
@@ -141,12 +142,12 @@ async function main() {
   assert.deepStrictEqual(lines(a.w.pages.clipboard)[1], '! Clipboard is off on PC [Asked]', 'asked: the button says so');
 
   // A page about the selected device: works with the Mac; with the PC selected, what's wrong there.
-  a.w.open('apps');
+  a.w.open('audio');
   a.render(a.state);
-  assert.deepStrictEqual(lines(a.w.pages.apps), ['ok Apps works with Mac']);
+  assert.deepStrictEqual(lines(a.w.pages.audio), ['ok Audio works with Mac']);
   const pcSel = { ...a.state, peers: [{ id: 'mac', name: 'Mac' }, { id: 'pc', name: 'PC', selected: true }] };
   a.render(pcSel);
-  assert.deepStrictEqual(lines(a.w.pages.apps), ['! PC doesn’t have Apps: update TwinDesk there'], 'not there: update it (no button)');
+  assert.deepStrictEqual(lines(a.w.pages.audio), ['! PC doesn’t have Audio: update TwinDesk there'], 'not there: update it (no button)');
   // Share screen needs Receive screen there: named, and asked for.
   a.w.open('pc-mac');
   a.render(pcSel);
@@ -154,9 +155,9 @@ async function main() {
   a.w.pages['pc-mac'].querySelector(':scope > .pair-head').children[0].children[1].click();
   await new Promise((r) => setTimeout(r, 5));
   assert.strictEqual(a.calls.perm[1].request.args.plugin, 'receive-screen', 'the plugin needed there');
-  // The sidebar: Apps and Share screen marked for the PC; Clipboard too (off there); Cursor not (no plugin).
-  assert.ok(a.w.navItems.apps.classList.contains('pair-warn') && a.w.navItems['pc-mac'].classList.contains('pair-warn') && a.w.navItems.clipboard.classList.contains('pair-warn'));
-  assert.strictEqual(a.w.navItems.apps.dataset.pairWarn, 'Apps', 'its reason in the tooltip');
+  // The sidebar: Audio and Share screen marked for the PC; Clipboard too (off there); Cursor not (no plugin).
+  assert.ok(a.w.navItems.audio.classList.contains('pair-warn') && a.w.navItems['pc-mac'].classList.contains('pair-warn') && a.w.navItems.clipboard.classList.contains('pair-warn'));
+  assert.strictEqual(a.w.navItems.audio.dataset.pairWarn, 'Audio', 'its reason in the tooltip');
   assert.ok(!a.w.navItems.cursor.classList.contains('pair-warn'));
   // A page of no plugin that needs another device: nothing.
   a.w.open('cursor');
@@ -169,57 +170,57 @@ async function main() {
 
   // Off here: Turn on; failed there; a phone off-line; no Ask without permAct (one-to-one).
   const b = run({ permAct: false });
-  b.state.plugins.pairs.devices[0].plugins.apps = st({ here: 'off', ok: false, fix: 'turnOnHere' });
-  b.w.open('apps');
+  b.state.plugins.pairs.devices[0].plugins.audio = st({ here: 'off', ok: false, fix: 'turnOnHere' });
+  b.w.open('audio');
   b.render(b.state);
-  assert.deepStrictEqual(lines(b.w.pages.apps), ['! Apps is off on this computer [Turn on]']);
-  b.w.pages.apps.querySelector(':scope > .pair-head').children[0].children[1].click();
+  assert.deepStrictEqual(lines(b.w.pages.audio), ['! Audio is off on this computer [Turn on]']);
+  b.w.pages.audio.querySelector(':scope > .pair-head').children[0].children[1].click();
   await new Promise((r) => setTimeout(r, 5));
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(b.calls.plugin)), [{ do: 'set', id: 'apps', on: true }], 'Turn on: on here'); // made in the window's context
-  b.state.plugins.pairs.devices[0].plugins.apps = st({ there: 'error', ok: false, fix: 'checkThere' });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(b.calls.plugin)), [{ do: 'set', id: 'audio', on: true }], 'Turn on: on here'); // made in the window's context
+  b.state.plugins.pairs.devices[0].plugins.audio = st({ there: 'error', ok: false, fix: 'checkThere' });
   b.render(b.state);
-  assert.deepStrictEqual(lines(b.w.pages.apps), ['! Apps failed to start on Mac']);
+  assert.deepStrictEqual(lines(b.w.pages.audio), ['! Audio failed to start on Mac']);
   b.w.open('clipboard');
   b.render({ ...b.state, peers: [] });
   assert.deepStrictEqual(lines(b.w.pages.clipboard), ['ok Clipboard works with Mac', '! Clipboard is off on PC'], 'one-to-one: no Ask, the reason only');
   const phoneSel = { ...b.state, peers: [{ id: 'ph', name: 'Pixel', selected: true }] };
-  b.w.open('apps');
+  b.w.open('audio');
   b.render(phoneSel);
-  assert.deepStrictEqual(lines(b.w.pages.apps), [], 'a phone selected: Apps isn’t for phones (no status)');
+  assert.deepStrictEqual(lines(b.w.pages.audio), [], 'a phone selected: Audio isn’t for phones (no status)');
   assert.ok(!b.w.navItems.clipboard.classList.contains('pair-warn'), 'off-line only: not marked');
   // The fixes that need another plugin: Update and Show its log (Debug on that device), Wake (Power), Connect.
-  const c = run({ extra: [{ id: 'debug', name: 'Debug', running: true }, { id: 'power', name: 'Power', running: true }] });
-  c.w.open('apps');
+  const c = run({ tabs: [{ id: 'debug' }], extra: [{ id: 'power', name: 'Power', running: true }] });
+  c.w.open('audio');
   const pcSel2 = { ...c.state, peers: [{ id: 'mac', name: 'Mac' }, { id: 'pc', name: 'PC', selected: true }] };
   c.render(pcSel2);
-  assert.deepStrictEqual(lines(c.w.pages.apps), ['! PC doesn’t have Apps: update TwinDesk there [Update it from Debug]']);
-  c.w.pages.apps.querySelector(':scope > .pair-head').children[0].children[1].click();
+  assert.deepStrictEqual(lines(c.w.pages.audio), ['! PC doesn’t have Audio: update TwinDesk there [Update it from Debug]']);
+  c.w.pages.audio.querySelector(':scope > .pair-head').children[0].children[1].click();
   await new Promise((r) => setTimeout(r, 5));
   assert.deepStrictEqual([c.calls.go, c.calls.pick], [['debug'], ['pc']], 'Debug, on that device');
-  c.state.plugins.pairs.devices[1].plugins.apps = st({ there: 'error', ok: false, fix: 'checkThere' });
+  c.state.plugins.pairs.devices[1].plugins.audio = st({ there: 'error', ok: false, fix: 'checkThere' });
   c.render(pcSel2);
-  assert.deepStrictEqual(lines(c.w.pages.apps), ['! Apps failed to start on PC [Show its log]']);
+  assert.deepStrictEqual(lines(c.w.pages.audio), ['! Audio failed to start on PC [Show its log]']);
   // A computer off-line, selected: Wake; it never said how: the line says so, no button.
-  c.state.plugins.pairs.devices[1] = { ...c.state.plugins.pairs.devices[1], online: false, plugins: { ...c.state.plugins.pairs.devices[1].plugins, apps: st({ there: 'offline', ok: false, fix: 'wake' }) } };
+  c.state.plugins.pairs.devices[1] = { ...c.state.plugins.pairs.devices[1], online: false, plugins: { ...c.state.plugins.pairs.devices[1].plugins, audio: st({ there: 'offline', ok: false, fix: 'wake' }) } };
   c.render(pcSel2);
-  assert.deepStrictEqual(lines(c.w.pages.apps), ['! PC isn’t connected [Wake PC]']);
-  c.w.pages.apps.querySelector(':scope > .pair-head').children[0].children[1].click();
+  assert.deepStrictEqual(lines(c.w.pages.audio), ['! PC isn’t connected [Wake PC]']);
+  c.w.pages.audio.querySelector(':scope > .pair-head').children[0].children[1].click();
   await new Promise((r) => setTimeout(r, 10));
   assert.deepStrictEqual(c.calls.wake, [['power', 'wake', 'pc']], 'the Power plugin’s Wake, for that device');
-  assert.deepStrictEqual(lines(c.w.pages.apps), ['! PC isn’t connected, and never said how to wake it']);
+  assert.deepStrictEqual(lines(c.w.pages.audio), ['! PC isn’t connected, and never said how to wake it']);
   // A phone off-line but nearby: Connect; not nearby: only its app can.
   c.w.open('clipboard');
   c.state.plugins.pairs.devices[2].plugins.clipboard = st({ there: 'offline', ok: false, fix: 'connect' });
   const phone = { ...c.state, phone: { nearby: [{ id: 'ph', name: 'Pixel' }] }, peers: [{ id: 'ph', name: 'Pixel', selected: true }] };
-  c.w.open('apps');
-  c.state.plugins.list.find((p) => p.id === 'apps').places.push('apps');
-  c.state.plugins.pairs.devices[2].plugins.apps = st({ there: 'offline', ok: false, fix: 'connect' });
+  c.w.open('audio');
+  c.state.plugins.list.find((p) => p.id === 'audio').places.push('audio');
+  c.state.plugins.pairs.devices[2].plugins.audio = st({ there: 'offline', ok: false, fix: 'connect' });
   c.render(phone);
-  assert.deepStrictEqual(lines(c.w.pages.apps), ['! Pixel isn’t connected: open TwinDesk on it [Connect]']);
-  c.w.pages.apps.querySelector(':scope > .pair-head').children[0].children[1].click();
+  assert.deepStrictEqual(lines(c.w.pages.audio), ['! Pixel isn’t connected: open TwinDesk on it [Connect]']);
+  c.w.pages.audio.querySelector(':scope > .pair-head').children[0].children[1].click();
   assert.deepStrictEqual(c.calls.connect, ['ph'], 'connected here');
   c.render({ ...phone, phone: { nearby: [] } });
-  assert.deepStrictEqual(lines(c.w.pages.apps), ['! Pixel isn’t connected: open TwinDesk on it'], 'not nearby: only its app can');
+  assert.deepStrictEqual(lines(c.w.pages.audio), ['! Pixel isn’t connected: open TwinDesk on it'], 'not nearby: only its app can');
 
   // Every window loads it and calls it with every state, once its sidebar is drawn.
   const root = path.join(__dirname, '..', '..');

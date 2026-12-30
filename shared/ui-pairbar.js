@@ -22,7 +22,7 @@
   const noWake = new Set(); // devices Wake couldn't wake (they never said how): the line says so
   const running = (s, id) => ((s.plugins && s.plugins.list) || []).some((p) => p.id === id && p.running);
   // Debug on that device (Multi-device: Debug's page, while its plugin runs).
-  const debugOn = (s, id) => (running(s, 'debug') && window.UI && UI.go ? () => { UI.go('debug'); setTimeout(() => { if (UI.debugPick) UI.debugPick(id); }, 0); } : null);
+  const debugOn = (s, id) => (window.UI && UI.go && (UI.tabs || []).some((d) => d.id === 'debug') ? () => { UI.go('debug'); setTimeout(() => { if (UI.debugPick) UI.debugPick(id); }, 0); } : null);
 
   function openPage() {
     const a = document.querySelector(':is(#nav, #nav-pins) :is(.nav-item.active, [aria-selected="true"])');

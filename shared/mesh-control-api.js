@@ -15,7 +15,7 @@ const AUDIO_BOOL = ['send', 'receive', 'muteLocal', 'micSend', 'micReceive'];
 // The Multi-device tab's matrix (shared/mesh-edges.js): the switches GET/POST /v1/pair know.
 const MATRIX = ['clipboard', 'notifs', 'audio', 'files', 'cursor', 'terminal', 'apps'];
 // The plugin each switch belongs to (shared/plugins/<id>); cursor is the app's own.
-const PLUGIN = { clipboard: 'clipboard', notifs: 'notifications', audio: 'audio', files: 'files', terminal: 'terminal', apps: 'apps' };
+const PLUGIN = { clipboard: 'clipboard', notifs: 'notifications', audio: 'audio', files: 'files', terminal: 'terminal' };
 
 function setPair({ hub, consent, syncAction }, id, feature, dir, on) {
   if (hub && id === hub.selectedId) {

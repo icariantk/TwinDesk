@@ -28,7 +28,7 @@ for (const src of ['../shared/cursor-portals.js', 'ui-cursor-portals.js']) {
   assert.ok(M.scriptOn([], src), `${src} loads when the cursor module is enabled`);
 }
 assert.ok(M.scriptOn(['files'], '../shared/ui-drive.js'), 'Files is a plugin: its page scripts always load');
-assert.ok(M.scriptOn(['debug'], '../shared/ui-debug.js'), 'Debug is a plugin: its page script always loads');
+for (const id of ['debug', 'remote', 'apps']) assert.ok(M.ofPage(id) === id && !M.scriptOn([id], `../shared/ui-${id}.js`) && !M.MOVED.includes(id), `${id} is a module again (shared/switches-out.js)`);
 assert.ok(M.scriptOn(['cursor'], '../shared/mesh-intro.js'), 'Multi-device still needs it');
 assert.ok(!M.scriptOn(['cursor', 'multi'], '../shared/mesh-intro.js'));
 assert.ok(M.scriptOn(['mirror'], '../shared/ui-mirror.js'), 'Phone screen is a plugin: its page scripts always load');

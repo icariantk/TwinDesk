@@ -12,7 +12,7 @@
 (() => {
   if (!window.TdPlugin) return;
   const Apps = window.TdPlugin('phone-apps');
-  const sharing = (s) => window.TdPlugin('apps').running(s);
+  const sharing = () => (UI.tabs || []).some((d) => d.id === 'apps'); // the Apps module is on
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars)
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
