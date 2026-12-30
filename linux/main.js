@@ -194,6 +194,7 @@ let kdeMoves = null;
 let peerApps = null;
 let pendingMacApp = null; // {id, until}: opened once the Mac connects (2 min)
 let wired = null; // wired.js, with the phone
+let tailTurn = null; // shared/tailturn.js, WebRTC relay bound only to Tailscale IPv4
 let hostServer = null; // server.js, once the certificate exists
 let proximityLock = null;
 let phoneState = null; // each phone's Do Not Disturb, near or away (shared/phonestate.js)
@@ -866,6 +867,11 @@ function startPhone(server, pairing) {
   phone.bridge.on('save', saveSettings);
   // A phone on a USB cable: pairing, the session, screen and sound through it (no Wi-Fi needed).
   wired = new Wired({ adb: phone.bridge.adb, raw: server, peer: pl, getId: () => device.id, getName: () => device.name });
+  tailTurn = new (require('../shared/tailturn.js').TailTurn)({
+    enabled: () => !(settings && settings.net && settings.net.tailscale === false),
+  });
+  server.tailTurnWait = (ctx) => tailTurn.waitFor(ctx);
+  server.tailIceFor = (ctx) => tailTurn.iceFor(ctx);
   pairing.isWired = (nonce) => wired.knows(nonce) || qrKnows(nonce); // the cable, or Connection's QR code (Allow only)
   pairing.isQr = qrKnows;
   pairing.consumeQr = () => { qrPair = null; }; // a QR pairing that went through: the link is single-use
@@ -1808,6 +1814,9 @@ function createMainWindow(tab) {
     minHeight: 480,
     title: 'TwinDesk',
     icon: windowIcon(),
+    frame: false,
+    titleBarStyle: 'hidden',
+    autoHideMenuBar: true,
     backgroundColor: Look.ground(settings.ui, nativeTheme.shouldUseDarkColors),
     show: false,
     webPreferences: {
@@ -1817,7 +1826,8 @@ function createMainWindow(tab) {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), accent: Look.view(settings.ui, systemPreferences).color, plugins: plugins ? plugins.pageQuery() : '', off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
+  if (typeof require === 'function') require('../shared/titlebar-main.js').attach(mainWin, require('electron'));
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), brand: Look.brand(settings.ui.brand), accent: Look.view(settings.ui, systemPreferences).color, plugins: plugins ? plugins.pageQuery() : '', off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
   const win = mainWin;
   if (tab) win.webContents.once('did-finish-load', () => { if (!win.isDestroyed()) win.webContents.send('go', tab); });
   for (const ev of ['show', 'hide', 'minimize', 'restore']) win.on(ev, () => applyBle()); // Bluetooth looks only while it's open
@@ -2018,6 +2028,7 @@ app.on('before-quit', () => {
   if (notifs) notifs.shutdown();
   if (phoneViews) phoneViews.shutdown();
   if (wired) wired.stop();
+  if (tailTurn) tailTurn.stop();
   if (phone) phone.bridge.adb.killServer();
   if (ancsCalls) ancsCalls.stop();
   if (kvm) kvm.shutdown(); // gives back any captured input and stops the helper

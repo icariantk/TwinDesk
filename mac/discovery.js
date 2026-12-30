@@ -9,7 +9,7 @@
 const dgram = require('dgram');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
-const nics = require('../shared/nics.js');
+const Ifaces = require('../shared/ifaces.js');
 const Ports = require('../shared/ports.js');
 const { rankOf, onPortsUpdated } = require('../shared/lantype.js');
 
@@ -30,7 +30,7 @@ function intToIp(n) {
 // Non-internal IPv4 interfaces: [{address, broadcast}]
 function interfaces() {
   const out = [];
-  for (const [name, list] of Object.entries(nics())) {
+  for (const [name, list] of Object.entries(Ifaces.interfaces())) {
     for (const i of list || []) {
       if (i.family !== 'IPv4' || i.internal) continue;
       const bc = (ipToInt(i.address) | ~ipToInt(i.netmask)) >>> 0;
@@ -46,7 +46,7 @@ const isIPv4 = (s) => /^(\d{1,3})(\.\d{1,3}){3}$/.test(s) && s.split('.').every(
 // Reuses one networkInterfaces snapshot per pass. On an equal-rank tie, keeps `current` when
 // still fresh so dual same-tier interfaces never flap.
 function pickBestAddress(addrs, current, rankFn) {
-  const ifaces = rankFn ? null : nics();
+  const ifaces = rankFn ? null : Ifaces.interfaces();
   const score = rankFn || ((addr) => rankOf(addr, { ifaces }));
   let best = null;
   let bestRank = -1;
