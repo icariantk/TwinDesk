@@ -171,4 +171,9 @@ contextBridge.exposeInMainWorld('macshare', {
   ancsMedia: call('ancsMedia'),
   ancsCall: call('ancsCall'),
   ancsDo: call('ancsDo'),
+  winMinimize: () => ipcRenderer.send('win:minimize'),
+  winMaximize: () => ipcRenderer.send('win:maximize'),
+  winClose: () => ipcRenderer.send('win:close'),
+  winIsMaximized: () => ipcRenderer.invoke('win:isMaximized'),
+  onWinMaximized: (fn) => { const h = (_e, v) => fn(v); ipcRenderer.on('win:maximized', h); return () => ipcRenderer.removeListener('win:maximized', h); },
 });

@@ -20,7 +20,7 @@
     { id: 'apps', label: 'Apps', pages: ['apps'] },
     { id: 'cursor', label: 'Cursor', pages: ['cursor'] },
     { id: 'keyboard', label: 'Keyboard', pages: ['keyboard'] },
-    { id: 'remote', label: 'Remote', pages: ['remote'] },
+    { id: 'remote', label: 'Remote', pages: ['remote', 'gamepad'] },
     // Parts of the Files page, without a page of their own (part: whose). Their ids aren't the store's Flick plugin's ('flick').
     { id: 'edgeflick', label: 'Flick (file drags)', pages: [], part: 'files' }, // off: no Flick tab, nothing drawn, files flicked here are refused (shared/flick-land.js)
     { id: 'fileshelf', label: 'File Shelf', pages: [], part: 'files' }, // off: no tab, no window, no tray item, the pointer isn't watched

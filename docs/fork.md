@@ -54,6 +54,9 @@ features moved into plugins, the Agent and Computer use. It has to go on working
      `shared/plugin-ui.js` (`ALONE`), which finds the plugins' window scripts by its own address. From source nothing shows
      if that breaks: try a built package after a merge;
    - upstream's Controller module and page (`shared/ui-pads.js`) are the Controller sharing plugin's here;
+   - the phone's Gamepad page (in `shared/ui-remote.js`) is upstream's, in the Remote module; the title bar (`shared/ui-titlebar.*`,
+     `titlebar-main.js`) too, with our device bar under it;
+   - this computer's network adapters come from upstream's `shared/ifaces.js`, in our discovery and multicast DNS as well;
    - an Android TV sees this computer's camera through the `camera` service's link in each main (`camTv`);
    - `Store.unzip` (`shared/plugin-store.js`) is async: `shared/plugin-shop.js` waits for it;
    - texts upstream has in no language yet are listed in `shared/test/i18n-untranslated.json`;
